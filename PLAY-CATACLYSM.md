@@ -32,7 +32,7 @@ Adventure 2-10 opens the regular seed chooser and uses sun and seed recharge. It
 
 Cherry Bomb deals 1,800 ordinary damage per affected zombie, with armor absorbing damage normally. It no longer uses burn logic or instantly incinerates zombies based on body health. Its blast range, fuse, cost, recharge, and explosion effects are unchanged. Other explosives retain their existing behavior.
 
-Adventure sun pickups are worth 25, 50, or 100 for small, regular, or large sun. Day starts with 200 sun on 1-1 and 150 on other levels with a regular seed bank.
+Small, regular, and large sun pickups are collected automatically during active gameplay, using the normal pickup animation and crediting each pickup once. This includes sky sun and sun dropped by plants or zombies; collection rules for coins and other pickups are unchanged. Adventure sun pickups are worth 25, 50, or 100 for small, regular, or large sun. Day starts with 200 sun on 1-1 and 150 on other levels with a regular seed bank.
 
 Puff-shroom costs -25 sun. Planting it from a regular seed packet adds 25 sun to the bank. Sun-shrooms produce 25 sun when small and 50 when fully grown in Adventure. An awake Hypno-shroom instantly kills the zombie that eats it.
 
@@ -40,7 +40,7 @@ Fume-shroom costs 150 sun. Every attack deals 40 damage to zombies in its lane f
 
 Scaredy-shroom is a support plant that costs 100 sun. Every 10 seconds while awake, it ducks and rises to give plants on its own tile and the eight surrounding tiles +5% damage and +5% sun production speed. Scaredy-shroom and the main plant can be planted in either order on the same tile, with one Scaredy-shroom per tile. Normal terrain and support requirements still apply. Each individual Scaredy-shroom can grant each recipient up to +250% of each bonus. Contributions add together: two fully stacked sources give +500% (6x base), three give +750% (8.5x base). Earned bonuses last for the recipient's lifetime, even after the source is removed; a newly planted replacement has its own cap. Saving preserves each source's contribution. Older saves keep their earned bonus as an unattributed bonus and start source tracking with new pulses. Plants flash when they gain a stack.
 
-Doom-shroom deals 1,800 ordinary damage to each targetable zombie across the entire lawn. Armor absorbs damage normally. The blast leaves a crater on its own tile.
+Doom-shroom deals 1,800 ordinary damage to each targetable zombie across the entire lawn. Armor absorbs damage normally. The blast no longer leaves a crater, but still destroys plants sharing its tile. Existing craters and craters created by breaches are unchanged.
 
 Every silver coin, gold coin, and diamond adds $100,000 to the wallet. The wallet holds up to $999,999,990.
 

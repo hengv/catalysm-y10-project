@@ -4634,7 +4634,6 @@ void Plant::DoSpecial()
 		KillAllPlantsNearDoom();
 
 		mApp->AddPvzpParticle(aPosX, aPosY, static_cast<int>(RenderLayer::RENDER_LAYER_TOP), ParticleEffect::PARTICLE_DOOM);
-		mBoard->AddACrater(mPlantCol, mRow)->mGridItemCounter = 18000;
 		mBoard->ShakeBoard(3, -4);
 
 		Die();
@@ -5426,7 +5425,7 @@ std::string Plant::GetToolTip(SeedType theSeedType)
 	if (theSeedType == SEED_SCAREDYSHROOM)
 		return "Plant on top of it. Pulses boost damage and sun production by +5%, up to +250%.";
 	if (theSeedType == SEED_DOOMSHROOM)
-		return "Deals 1,800 damage across the whole board and leaves a crater.";
+		return "Deals 1,800 damage across the whole board without leaving a crater.";
 
 	const PlantDefinition& aPlantDef = GetPlantDefinition(theSeedType);
 	std::string aToolTip = std::format("[{}_TOOLTIP]", aPlantDef.mPlantName);

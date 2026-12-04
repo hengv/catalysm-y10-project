@@ -23,8 +23,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Test Night finale spawn budget
-        run: python3 tests/check_night_finale_budget.py
+      - name: Test gameplay regressions
+        run: |
+          python3 tests/check_night_finale_budget.py
+          python3 tests/check_sun_and_doom.py
 
       - name: Set up Emscripten
         uses: emscripten-core/setup-emsdk@v16

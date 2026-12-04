@@ -388,7 +388,7 @@ void AlmanacDialog::DrawPlants(Graphics* g)
 	else if (mSelectedSeed == SEED_SCAREDYSHROOM)
 		aDescriptionName = "Scaredy-shroom can share a tile with another plant, planted in either order. One Scaredy-shroom per tile; normal terrain requirements apply. Every 10 seconds while awake, it gives plants on its tile and the eight surrounding tiles +5% damage and +5% sun production speed. Each Scaredy-shroom has its own +250% cap per recipient. Bonuses add together and last for the recipient's lifetime, even after a source is removed. Replacements have fresh caps.";
 	else if (mSelectedSeed == SEED_DOOMSHROOM)
-		aDescriptionName = "Deals 1,800 damage to each targetable zombie across the lawn. Armor absorbs damage normally. Leaves a crater and destroys any plants sharing its tile.";
+		aDescriptionName = "Deals 1,800 damage to each targetable zombie across the lawn. Armor absorbs damage normally. Leaves no crater, but still destroys any plants sharing its tile.";
 	else if (mSelectedSeed == SEED_TWINSUNFLOWER)
 		aDescriptionName = "Cataclysm Adventure\n\nProduces two 50-sun pickups per drop. Each living Twin Sunflower adds +50% plant attack speed across the lawn. Two give 2x speed.";
 

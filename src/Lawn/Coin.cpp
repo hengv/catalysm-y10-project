@@ -737,6 +737,13 @@ void Coin::Update()
 		return;
 	}
 
+	if (mApp->mGameScene == GameScenes::SCENE_PLAYING && mBoard && !mBoard->mPaused &&
+		!mDead && !mIsBeingCollected && IsSun() && mType != COIN_RAINBOW_SUN)
+	{
+		PlayCollectSound();
+		Collect();
+	}
+
 	if (mFadeCount != 0)
 	{
 		UpdateFade();
