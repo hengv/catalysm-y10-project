@@ -162,7 +162,7 @@ const char* ZombieAbility(ZombieType theType)
 {
     switch (theType)
     {
-    case ZOMBIE_FLAG: return "Has five times normal health. Starts at 2.5 times vanilla walking speed and gains 1% of vanilla walking and biting speed every 0.1 seconds. Bite rate starts normal. Instantly creates three graves on random empty land or water tiles when it spawns.";
+    case ZOMBIE_FLAG: return "Has five times normal health. Starts at 2.5 times vanilla walking speed and gains 1% of vanilla walking and biting speed every 0.1 seconds. Bite rate starts normal. Raises graves on open tiles as it walks.";
     case ZOMBIE_POLEVAULTER: return "Has twice normal health. Vaults four tiles and crushes the plant on its landing tile. Tall-nut can stop the vault. Costs 4 wave points.";
     case ZOMBIE_PAIL: return "Has 2,700 total health in regular Cataclysm Adventure: 1,600 body health and a 1,100-health bucket.";
     case ZOMBIE_NEWSPAPER: return "Has 150 paper health and 1,200 body health. Walks and bites at normal speed while reading. After losing the paper, walks at 14 times and bites at 12.5 times the vanilla rates.";

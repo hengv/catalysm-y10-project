@@ -2774,14 +2774,6 @@ Zombie* Board::AddZombieInRow(ZombieType theZombieType, int theRow, int theFromW
 		aZombie->mCataclysmRole = aVariant.role;
 		if (aVariant.role == CataclysmZombieRole::CONE_THROWER)
 			aZombie->ApplyDayVariantArt();
-		if (theZombieType == ZOMBIE_FLAG && Cataclysm::HasZombieAbilities(this))
-		{
-			for (int i = 0; i < 3; ++i)
-			{
-				if (!SpawnRandomGrave())
-					break;
-			}
-		}
 	}
 	if (theZombieType == ZombieType::ZOMBIE_BOBSLED && aZombie->IsOnBoard())
 	{

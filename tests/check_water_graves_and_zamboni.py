@@ -65,11 +65,14 @@ struct GridItem {
 struct Items : std::vector<GridItem*> {
     std::deque<GridItem> storage;
     bool room = true;
+    int mSize = 0, mMaxSize = 64;
     bool DataArrayCanFit(int) { return room; }
 };
 struct LawnApp {
     GameMode mGameMode = GAMEMODE_ADVENTURE;
     bool whack = false;
+    int graveParticles = 0;
+    void AddPvzpParticle(int, int, int, ParticleEffect) { ++graveParticles; }
     bool IsAdventureMode() { return mGameMode == GAMEMODE_ADVENTURE; }
     bool IsWhackAZombieLevel() { return whack; }
     bool IsSurvivalMode() { return false; }
@@ -94,6 +97,8 @@ struct Board {
     bool StageHasPool() { return mPlantRow[2] == PLANTROW_POOL; }
     int GetNumWavesPerSurvivalStage() { return 10; }
     int PixelToGridX(int x, int) { return x / 80; }
+    int GridToPixelX(int col, int) { return col * 80; }
+    int GridToPixelY(int, int row) { return row * 100; }
     Plant* GetTopPlantAt(int col, int row, int) {
         return planted[col][row] ? &plant : nullptr;
     }
@@ -102,6 +107,7 @@ struct Board {
         GridItem* item = &mGridItems.storage.back();
         item->mGridX = col; item->mGridY = row;
         mGridItems.push_back(item);
+        ++mGridItems.mSize;
         return item;
     }
     static int MakeRenderOrder(RenderLayer layer, int row, int offset) {
@@ -127,16 +133,20 @@ struct Zombie {
     bool dead = false, immobilized = false;
     int mFromWave = 1, mZombieAge = 1, mRow = 2, mY = 230, mRenderOrder = 0;
     int mCataclysmGraveCounter = 0, mBodyHealth = 1350;
+    int mTargetCol = -1, animUpdates = 0;
     float mPosX = 500, mPosY = 230, mAltitude = 0;
     bool IsDeadOrDying() { return dead; }
     bool IsImmobilizied() { return immobilized; }
     bool IsBouncingPogo() { return false; }
+    bool ZombieNotWalking() { return immobilized; }
+    void UpdateAnimSpeed() { ++animUpdates; }
     void SquishAllInSquare(int, int, int, bool) {}
     bool RaiseCataclysmGrave(int) { return false; }
     void ApplyDayVariantArt() {}
     void SetRow(int);
     float GetPosYBasedOnRow(int row) { return row * 100.0f + 30.0f; }
     void UpdateCataclysmAbilities();
+    void UpdateFlagGraveTrail();
     void TestStats();
     static bool ZombieTypeCanGoInPool(ZombieType);
     static bool ZombieTypeCanGoOnHighGround(ZombieType);
@@ -159,6 +169,7 @@ harness += "\n".join(
         "bool Zombie::ZombieTypeCanGoInPool(",
         "bool Zombie::ZombieTypeCanGoOnHighGround(",
         "void Zombie::SetRow(",
+        "void Zombie::UpdateFlagGraveTrail()",
     )
 )
 harness += "\nnamespace Cataclysm {\n" + active_roster + variants + "\n"
@@ -199,6 +210,8 @@ int main() {
     water.mGridSquareType[1][2] = GRIDSQUARE_POOL;
     water.mGridSquareType[2][2] = GRIDSQUARE_POOL;
     water.TestFlagSpawn(ZOMBIE_FLAG, 0);
+    assert(water.mGridItems.empty());
+    for (int i = 0; i < 3; ++i) assert(water.SpawnRandomGrave());
     assert(water.mGridItems.size() == 3 && water.mEnableGraveStones);
     for (auto* grave : water.mGridItems) {
         assert(grave->mGridY == 2 && grave->particles == 1);
@@ -213,6 +226,8 @@ int main() {
     blocked.planted[2][2] = true;
     blocked.AddAGraveStone(0, 0)->mGridItemType = GRIDITEM_CRATER;
     blocked.TestFlagSpawn(ZOMBIE_FLAG, 1);
+    assert(blocked.mGridItems.size() == 1);
+    assert(blocked.SpawnRandomGrave());
     assert(blocked.mGridItems.size() == 2);
     assert(blocked.mGridItems.back()->mGridX == 1);
 
@@ -238,6 +253,29 @@ int main() {
     early.mLevel = 13;
     early.SpawnAdventureWaveGrave();
     assert(early.mGridItems.empty());
+
+    Board trail;
+    for (int col = 0; col < 4; ++col)
+        trail.mGridSquareType[col][2] = GRIDSQUARE_POOL;
+    Zombie flag{trail.mApp, &trail};
+    flag.mZombieType = ZOMBIE_FLAG;
+    flag.mPosX = 0; flag.mZombieAge = 10;
+    flag.UpdateFlagGraveTrail();
+    assert(trail.mGridItems.size() == 1 && flag.animUpdates == 1);
+    assert(trail.mGridItems.back()->mGridX == 0);
+    flag.UpdateFlagGraveTrail();
+    assert(trail.mGridItems.size() == 1);
+    trail.planted[1][2] = true;
+    flag.mPosX = 80;
+    flag.UpdateFlagGraveTrail();
+    assert(trail.mGridItems.size() == 1);
+    flag.mPosX = 160;
+    flag.UpdateFlagGraveTrail();
+    assert(trail.mGridItems.size() == 2);
+    assert(trail.mGridItems.back()->mGridX == 2);
+    flag.immobilized = true; flag.mPosX = 240;
+    flag.UpdateFlagGraveTrail();
+    assert(trail.mGridItems.size() == 2);
 
     Board land;
     Zombie ice{land.mApp, &land};
@@ -303,7 +341,7 @@ int main() {
     land.app.whack = true;
     assert(!Cataclysm::VariantAllowed(&land, ZOMBIE_ZAMBONI));
     assert(Cataclysm::WalkMultiplier(ice) == 1.0f);
-    std::cout << "Passed: water graves, immediate three-grave flags, 6.5x Zombonis, "
+    std::cout << "Passed: water graves, restored walking Flag trails, 6.5x Zombonis, "
                  "15% Black Ice rolls and one-second legal adjacent-lane switches.\n";
 }
 """

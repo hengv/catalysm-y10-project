@@ -4883,6 +4883,28 @@ void Zombie::ApplyDayVariantArt()
 	}
 }
 
+void Zombie::UpdateFlagGraveTrail()
+{
+	if (mZombieAge % Cataclysm::FLAG_SPEED_STEP_TICKS == 0)
+		UpdateAnimSpeed();
+	if (ZombieNotWalking() || !mHasHead || mMindControlled)
+		return;
+
+	const int aCol = mBoard->PixelToGridX(static_cast<int>(mPosX) + 60, mY);
+	if (aCol < 0 || aCol >= MAX_GRID_SIZE_X || aCol == mTargetCol)
+		return;
+	mTargetCol = aCol;
+	if (mBoard->mGridItems.mSize >= mBoard->mGridItems.mMaxSize ||
+		!mBoard->CanAddGraveStoneAt(aCol, mRow) || mBoard->GetTopPlantAt(aCol, mRow, TOPPLANT_ANY))
+		return;
+
+	mBoard->mEnableGraveStones = true;
+	mBoard->AddAGraveStone(aCol, mRow);
+	const int aX = mBoard->GridToPixelX(aCol, mRow) + 40;
+	const int aY = mBoard->GridToPixelY(aCol, mRow) + 68;
+	mApp->AddPvzpParticle(aX, aY, mRenderOrder - 1, PARTICLE_GRAVE_STONE_RISE);
+}
+
 void Zombie::TryEnderTeleport()
 {
 	if (!Cataclysm::IsEnderConehead(*this) ||
@@ -4918,9 +4940,8 @@ void Zombie::UpdateActions()
 	}
 	const bool aReadyForAttack = mHasHead && !mMindControlled && !IsImmobilizied() &&
 		mZombiePhase == PHASE_ZOMBIE_NORMAL && mPosX >= 0.0f && mPosX <= 700.0f;
-	if (mFromWave >= 0 && Cataclysm::HasZombieAbilities(mBoard) && mZombieType == ZOMBIE_FLAG &&
-		mZombieAge % Cataclysm::FLAG_SPEED_STEP_TICKS == 0)
-		UpdateAnimSpeed();
+	if (mFromWave >= 0 && Cataclysm::HasZombieAbilities(mBoard) && mZombieType == ZOMBIE_FLAG)
+		UpdateFlagGraveTrail();
 	if (aReadyForAttack && mCataclysmRole == CataclysmZombieRole::CONE_THROWER && Cataclysm::ActiveVariant(*this))
 	{
 		const int aThrowTick = mZombieAge % 320;
