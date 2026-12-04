@@ -1,0 +1,48 @@
+name: Browser build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build WebAssembly
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Emscripten
+        uses: emscripten-core/setup-emsdk@v16
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+
+      - name: Build browser engine
+        run: bash wasm/build-wasm.sh --deps
+
+      - name: Package browser engine
+        run: |
+          mkdir web-dist
+          for file in pvz-portable.html pvz-portable.js pvz-portable.wasm; do
+            test -s "build-wasm/$file"
+            cp "build-wasm/$file" web-dist/
+          done
+          cp COPYING README.md PLAY-CATACLYSM.md web-dist/
+
+      - name: Upload browser build
+        uses: actions/upload-artifact@v7
+        with:
+          name: lawn-cataclysm-web
+          path: web-dist/
+          if-no-files-found: error

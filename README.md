@@ -11,8 +11,15 @@ Players must supply their own legally obtained game data. The optional custom
 King of Dancers crown image is also omitted pending confirmation of its
 redistribution rights; its image override is unavailable without that asset.
 
-The existing CI workflow is manual-only while the publication and browser build
-are being prepared. GitHub Pages deployment has not been configured.
+The [Browser build workflow](../../actions/workflows/web-build.yml) builds the
+modified WebAssembly engine on pushes to `main` or through **Run workflow**.
+After a successful run, download the `lawn-cataclysm-web` artifact, extract it,
+and serve the extracted folder over HTTP (for example,
+`python3 -m http.server 8080`). Open
+`http://localhost:8080/pvz-portable.html` and import your own game assets locally.
+The package includes only the engine and documentation, not game data or saves.
+The original multi-platform CI remains manual-only. GitHub Pages deployment has
+not been configured.
 
 ## Upstream PvZ-Portable documentation
 
