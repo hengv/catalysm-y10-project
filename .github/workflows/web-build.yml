@@ -17,6 +17,9 @@ jobs:
     name: Build WebAssembly
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@v6
 
@@ -39,6 +42,7 @@ jobs:
             cp "build-wasm/$file" web-dist/
           done
           cp COPYING README.md PLAY-CATACLYSM.md web-dist/
+          printf '<!doctype html><meta http-equiv="refresh" content="0; url=pvz-portable.html">\n' > web-dist/index.html
 
       - name: Upload browser build
         uses: actions/upload-artifact@v7
@@ -46,3 +50,27 @@ jobs:
           name: lawn-cataclysm-web
           path: web-dist/
           if-no-files-found: error
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: web-dist/
+
+  deploy:
+    name: Deploy GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy browser engine
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -4,22 +4,26 @@ This repository contains the modified engine source for Lawn Cataclysm, based on
 [PvZ-Portable](https://github.com/wszqkzqk/PvZ-Portable). Gameplay changes are
 documented in [PLAY-CATACLYSM.md](PLAY-CATACLYSM.md). The upstream documentation
 below also describes its existing WebAssembly build and local asset importer.
-The modified browser build has not yet been built or verified.
+The modified browser build compiles and passes browser startup, WebAssembly
+initialization, and local save-storage checks. Gameplay with imported assets
+still needs verification.
 
 No original PvZ game assets, personal saves, or compiled app bundles are included.
 Players must supply their own legally obtained game data. The optional custom
 King of Dancers crown image is also omitted pending confirmation of its
 redistribution rights; its image override is unavailable without that asset.
 
-The [Browser build workflow](../../actions/workflows/web-build.yml) builds the
-modified WebAssembly engine on pushes to `main` or through **Run workflow**.
+The [Browser build workflow](https://github.com/hengv/catalysm-y10-project/actions/workflows/web-build.yml)
+builds the modified WebAssembly engine on pushes to `main` or through
+**Run workflow**, then deploys it to
+[GitHub Pages](https://hengv.github.io/catalysm-y10-project/).
+In repository **Settings > Pages**, the deployment source must be **GitHub Actions**.
 After a successful run, download the `lawn-cataclysm-web` artifact, extract it,
 and serve the extracted folder over HTTP (for example,
 `python3 -m http.server 8080`). Open
 `http://localhost:8080/pvz-portable.html` and import your own game assets locally.
 The package includes only the engine and documentation, not game data or saves.
-The original multi-platform CI remains manual-only. GitHub Pages deployment has
-not been configured.
+The original multi-platform CI remains manual-only.
 
 ## Upstream PvZ-Portable documentation
 
