@@ -396,7 +396,6 @@ public:
 	void                            ReleaseCataclysmReinforcements(bool theAllowBucketSplit = false);
 	void                            SpawnElitePassengers();
 	void                            ApplyDayVariantArt();
-	void                            UpdateFlagGraveTrail();
 	void                            TryEnderTeleport();
 	void                            CallCataclysmBackup(int theRow, int theCount, float theBehind);
 	void                            CheckForBoardEdge();

@@ -57,6 +57,25 @@ void Zombie::UpdateCataclysmAbilities()
         mCataclysmGraveCounter = 0;
         RaiseCataclysmGrave(aCol);
     }
+
+    if (mZombieType == ZOMBIE_ZAMBONI && Cataclysm::ActiveVariant(*this) &&
+        mZombieAge % 100 == 0 && !mFlatTires && !IsImmobilizied() &&
+        mZombiePhase == PHASE_ZOMBIE_NORMAL)
+    {
+        std::array<int, 2> aRows;
+        int aCount = 0;
+        for (int aRow : {mRow - 1, mRow + 1})
+        {
+            if (mBoard->RowCanHaveZombieType(aRow, mZombieType))
+                aRows[aCount++] = aRow;
+        }
+        if (aCount > 0)
+        {
+            SetRow(aRows[Rand(aCount)]);
+            mPosY = GetPosYBasedOnRow(mRow);
+            mY = static_cast<int>(mPosY);
+        }
+    }
 }
 
 void Zombie::DeliverCataclysmBungee()

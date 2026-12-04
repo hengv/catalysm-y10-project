@@ -289,6 +289,7 @@ public:
 	void							RemoveAllZombies();
 	void							RemoveCutsceneZombies();
 	void							SpawnZombiesFromGraves();
+	bool                            SpawnRandomGrave();
 	Zombie*                         SpawnZombieFromGrave(int theCol, int theRow, int theWave, bool theRise = true);
 	PlantingReason					CanPlantAt(int theGridX, int theGridY, SeedType theSeedType);
 	void							MouseMove(int x, int y) override;

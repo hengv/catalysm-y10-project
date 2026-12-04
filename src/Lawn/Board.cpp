@@ -445,7 +445,9 @@ GridItem* Board::GetZenToolAt(int theGridX, int theGridY)
 
 bool Board::CanAddGraveStoneAt(int theGridX, int theGridY)
 {
-	if (mGridSquareType[theGridX][theGridY] != GridSquareType::GRIDSQUARE_GRASS && mGridSquareType[theGridX][theGridY] != GridSquareType::GRIDSQUARE_HIGH_GROUND)
+	if (mGridSquareType[theGridX][theGridY] != GridSquareType::GRIDSQUARE_GRASS &&
+		mGridSquareType[theGridX][theGridY] != GridSquareType::GRIDSQUARE_HIGH_GROUND &&
+		mGridSquareType[theGridX][theGridY] != GridSquareType::GRIDSQUARE_POOL)
 	{
 		return false;
 	}
@@ -507,6 +509,14 @@ void Board::SpawnAdventureWaveGrave()
 		mCurrentWave >= mNumWaves || mLevelComplete || HasLevelAwardDropped())
 		return;
 
+	SpawnRandomGrave();
+}
+
+bool Board::SpawnRandomGrave()
+{
+	if (!mGridItems.DataArrayCanFit(1))
+		return false;
+
 	int aChosenCol = -1;
 	int aChosenRow = -1;
 	int aCandidates = 0;
@@ -533,10 +543,11 @@ void Board::SpawnAdventureWaveGrave()
 		}
 	}
 	if (aChosenCol < 0)
-		return;
+		return false;
 
 	mEnableGraveStones = true;
 	AddAGraveStone(aChosenCol, aChosenRow)->AddGraveStoneParticles();
+	return true;
 }
 
 void Board::AddGraveStones(int theGridX, int theCount, MTRand& theLevelRNG)
@@ -2763,6 +2774,14 @@ Zombie* Board::AddZombieInRow(ZombieType theZombieType, int theRow, int theFromW
 		aZombie->mCataclysmRole = aVariant.role;
 		if (aVariant.role == CataclysmZombieRole::CONE_THROWER)
 			aZombie->ApplyDayVariantArt();
+		if (theZombieType == ZOMBIE_FLAG && Cataclysm::HasZombieAbilities(this))
+		{
+			for (int i = 0; i < 3; ++i)
+			{
+				if (!SpawnRandomGrave())
+					break;
+			}
+		}
 	}
 	if (theZombieType == ZombieType::ZOMBIE_BOBSLED && aZombie->IsOnBoard())
 	{
