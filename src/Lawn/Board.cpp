@@ -764,7 +764,7 @@ void Board::PickZombieWaves()
 		{
 			aZombiePoints *= 4;
 		}
-		else if (mApp->IsMiniBossLevel())
+		else if (mApp->IsMiniBossLevel() && mLevel != 20)
 		{
 			aZombiePoints *= 3;
 		}

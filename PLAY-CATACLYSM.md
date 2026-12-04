@@ -28,7 +28,7 @@ In Adventure 2-5, press **P** during gameplay to skip to 2-6 on first play or re
 
 The Adventure 1-10 conveyor deals only Cherry Bombs. Packets arrive twice as often and move along the belt twice as fast. Resuming an older 1-10 board converts the packets already dealt into Cherry Bombs.
 
-Adventure 2-10 opens the regular seed chooser and uses sun and seed recharge. Opening a saved 2-10 conveyor attempt starts a fresh 2-10 attempt at the seed chooser.
+Adventure 2-10 opens the regular seed chooser and uses sun and seed recharge. It uses the normal Cataclysm wave budget (8x the original regular-level budget), without the former conveyor/miniboss 3x boost. Wave and flag counts, timing, grave spawns, and breaches are unchanged. Restart an existing 2-10 attempt to regenerate its saved waves with the reduced budget. Opening a saved 2-10 conveyor attempt starts a fresh 2-10 attempt at the seed chooser.
 
 Cherry Bomb deals 1,800 ordinary damage per affected zombie, with armor absorbing damage normally. It no longer uses burn logic or instantly incinerates zombies based on body health. Its blast range, fuse, cost, recharge, and explosion effects are unchanged. Other explosives retain their existing behavior.
 

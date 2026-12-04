@@ -23,6 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Test Night finale spawn budget
+        run: python3 tests/check_night_finale_budget.py
+
       - name: Set up Emscripten
         uses: emscripten-core/setup-emsdk@v16
 
