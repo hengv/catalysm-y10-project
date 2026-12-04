@@ -27,6 +27,7 @@ jobs:
         run: |
           python3 tests/check_night_finale_budget.py
           python3 tests/check_sun_and_doom.py
+          python3 tests/check_grave_roster.py
 
       - name: Set up Emscripten
         uses: emscripten-core/setup-emsdk@v16

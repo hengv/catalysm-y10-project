@@ -265,8 +265,12 @@ Breach BreachForWave(Board& theBoard, int theWave)
 
 ZombieType RollGraveZombie()
 {
-    const int aRoll = Sexy::Rand(NUM_ZOMBIE_TYPES - 1);
-    return static_cast<ZombieType>(aRoll + (aRoll >= ZOMBIE_BOSS));
+    int aRoll = Sexy::Rand(NUM_ZOMBIE_TYPES - 2);
+    if (aRoll >= ZOMBIE_BOSS)
+        ++aRoll;
+    if (aRoll >= ZOMBIE_JALAPENO_HEAD)
+        ++aRoll;
+    return static_cast<ZombieType>(aRoll);
 }
 
 const Variant* FindVariant(ZombieType theType)
