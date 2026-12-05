@@ -42,6 +42,8 @@ Scaredy-shroom is a support plant that costs 100 sun. Every 10 seconds while awa
 
 Doom-shroom deals 1,800 ordinary damage to each targetable zombie across the entire lawn. Armor absorbs damage normally. The blast no longer leaves a crater, but still destroys plants sharing its tile. Existing craters and craters created by breaches are unchanged.
 
+Squash winds up for 1.79 seconds, then completes its actual attack in one game tick (0.01 seconds). Its total detection-to-impact delay remains 1.8 seconds. During the wind-up it retains its chosen target while that zombie is still eligible in the same lane, even after it runs past, and aims at its current position when striking. Damage, acquisition range, area damage and price are unchanged. Older saves already mid-jump finish their original attack safely; newly started attacks use the new timing.
+
 Every silver coin, gold coin, and diamond adds $100,000 to the wallet. The wallet holds up to $999,999,990.
 
 Plants from Puff-shroom onward use their vanilla seed-packet recharge and opening wait. Imitater uses the timing of the plant it copies. Peashooter, Sunflower, Chomper, and Repeater recharge in 7.5 seconds, Cherry Bomb in 45 seconds, and Snow Pea in 6 seconds. Wall-nut recharges in 15 seconds and has a 12-second opening wait. Potato Mine costs 75 sun, recharges in 15 seconds, and has a 20-second opening wait. It stays armed after its first blast. Surviving zombies can trigger the second blast on the next tick, and saving and loading preserves the remaining blast.

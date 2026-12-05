@@ -4391,7 +4391,8 @@ void Challenge::IZombieUpdate()
 		if (aPlant->mDead)
 			continue;
 		PlantState aState = aPlant->mState;
-		if (aState == STATE_SQUASH_FALLING || aState == STATE_SQUASH_DONE_FALLING || aState == STATE_CHOMPER_BITING || aState == STATE_CHOMPER_BITING_GOT_ONE)
+		if (aState == STATE_SQUASH_FALLING || aState == STATE_SQUASH_STRIKING || aState == STATE_SQUASH_DONE_FALLING ||
+			aState == STATE_CHOMPER_BITING || aState == STATE_CHOMPER_BITING_GOT_ONE)
 		{
 			anActive = true;
 		}

@@ -1531,6 +1531,9 @@ Zombie* Plant::FindSquashTarget()
 					!aZombie->IsBobsledTeamWithSled()
 				))
 			{
+				if (mState == STATE_SQUASH_PRE_LAUNCH && mBoard->ZombieGetID(aZombie) == mTargetZombieID)
+					return aZombie;
+
 				int aRange = -GetRectOverlap(aAttackRect, aZombieRect);
 				if (aRange <= (aZombie->mIsEating ? 110 : 70))
 				{
@@ -1563,7 +1566,7 @@ Zombie* Plant::FindSquashTarget()
 
 void Plant::UpdateSquash()
 {
-	[[maybe_unused]] Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);  // unused in Release mode
+	Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
 	PVZP_ASSERT(aBodyReanim);
 
 	if (mState == PlantState::STATE_NOTREADY)
@@ -1585,7 +1588,8 @@ void Plant::UpdateSquash()
 		{
 			PlayBodyReanim("anim_jumpup", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 24.0f);
 			mState = PlantState::STATE_SQUASH_PRE_LAUNCH;
-			mStateCountdown = 45;
+			// Keep the original 180-tick trigger-to-hit delay with a one-tick strike.
+			mStateCountdown = 99;
 		}
 	}
 	else if (mState == PlantState::STATE_SQUASH_PRE_LAUNCH)
@@ -1595,12 +1599,17 @@ void Plant::UpdateSquash()
 			Zombie* aZombie = FindSquashTarget();
 			if (aZombie)
 			{
-				mTargetX = aZombie->ZombieTargetLeadX(30.0f) - mWidth / 2;
+				mTargetX = aZombie->ZombieTargetLeadX(0.0f) - mWidth / 2;
 			}
 
-			mState = PlantState::STATE_SQUASH_RISING;
-			mStateCountdown = 50;
+			mState = PlantState::STATE_SQUASH_STRIKING;
+			mStateCountdown = 1;
 			mRenderOrder = Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_PARTICLE, mRow, 0);
+			mX = mTargetX;
+			const int aTargetCol = mBoard->PixelToGridXKeepOnBoard(mTargetX, mY);
+			mY = mBoard->GridToPixelY(aTargetCol, mRow) + 8 - 120;
+			PlayBodyReanim("anim_jumpdown", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 0.0f);
+			aBodyReanim->mAnimRate = aBodyReanim->mFrameCount / 0.01f;
 		}
 	}
 	else
@@ -1620,11 +1629,12 @@ void Plant::UpdateSquash()
 				mStateCountdown = 10;
 			}
 		}
-		else if (mState == PlantState::STATE_SQUASH_FALLING)
+		else if (mState == PlantState::STATE_SQUASH_FALLING || mState == PlantState::STATE_SQUASH_STRIKING)
 		{
-			mY = PvzpAnimateCurve(10, 0, mStateCountdown, aDestY - 120, aDestY, PvzpCurves::CURVE_LINEAR);
+			const bool anInstantStrike = mState == STATE_SQUASH_STRIKING;
+			mY = PvzpAnimateCurve(anInstantStrike ? 1 : 10, 0, mStateCountdown, aDestY - 120, aDestY, PvzpCurves::CURVE_LINEAR);
 
-			if (mStateCountdown == 5)
+			if (mStateCountdown == (anInstantStrike ? 0 : 5))
 			{
 				DoSquashDamage();
 			}
@@ -3172,7 +3182,8 @@ bool Plant::NotOnGround()
 {
 	if (mSeedType == SeedType::SEED_SQUASH)
 	{
-		if (mState == PlantState::STATE_SQUASH_RISING || mState == PlantState::STATE_SQUASH_FALLING || mState == PlantState::STATE_SQUASH_DONE_FALLING)
+		if (mState == PlantState::STATE_SQUASH_RISING || mState == PlantState::STATE_SQUASH_FALLING ||
+			mState == PlantState::STATE_SQUASH_STRIKING || mState == PlantState::STATE_SQUASH_DONE_FALLING)
 			return true;
 	}
 
@@ -5426,6 +5437,8 @@ std::string Plant::GetToolTip(SeedType theSeedType)
 		return "Plant on top of it. Pulses boost damage and sun production by +5%, up to +250%.";
 	if (theSeedType == SEED_DOOMSHROOM)
 		return "Deals 1,800 damage across the whole board without leaving a crater.";
+	if (theSeedType == SEED_SQUASH)
+		return "Winds up for 1.79 seconds, then strikes in 0.01 seconds.";
 
 	const PlantDefinition& aPlantDef = GetPlantDefinition(theSeedType);
 	std::string aToolTip = std::format("[{}_TOOLTIP]", aPlantDef.mPlantName);
