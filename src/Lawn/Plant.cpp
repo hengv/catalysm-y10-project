@@ -1486,19 +1486,27 @@ void Plant::DoSquashDamage()
 {
 	int aDamageRangeFlags = GetDamageRangeFlags(PlantWeapon::WEAPON_PRIMARY);
 	Rect aAttackRect = GetPlantAttackRect(PlantWeapon::WEAPON_PRIMARY);
+	const int aLandingCol = mBoard->PixelToGridXKeepOnBoard(mX + mWidth / 2, mY);
+	const int aAftershockLeft = mBoard->GridToPixelX(std::max(0, aLandingCol - 1), mRow);
+	const int aAftershockRight = mBoard->GridToPixelX(std::min(MAX_GRID_SIZE_X - 1, aLandingCol + 1), mRow) + 80;
 
 	for (Zombie* aZombie : mBoard->mZombies)
 	{
-		if (aZombie->mDead)
+		if (aZombie->mDead || !aZombie->EffectedByDamage(aDamageRangeFlags))
 			continue;
-		if ((aZombie->mRow == mRow || aZombie->mZombieType == ZombieType::ZOMBIE_BOSS) && aZombie->EffectedByDamage(aDamageRangeFlags))
-		{
-			Rect aZombieRect = aZombie->GetZombieRect();
-			if (GetRectOverlap(aAttackRect, aZombieRect) > (aZombie->mZombieType == ZombieType::ZOMBIE_FOOTBALL ? -20 : 0))
-			{
-				aZombie->TakeDamage(DamageWithScaredyPulse(1800), 18U);
-			}
-		}
+
+		const Rect aZombieRect = aZombie->GetZombieRect();
+		const bool aDirectHit = (aZombie->mRow == mRow || aZombie->mZombieType == ZombieType::ZOMBIE_BOSS) &&
+			GetRectOverlap(aAttackRect, aZombieRect) > (aZombie->mZombieType == ZombieType::ZOMBIE_FOOTBALL ? -20 : 0);
+		const int aZombieCenterX = aZombieRect.mX + aZombieRect.mWidth / 2;
+		const bool aAftershockHit = std::abs(aZombie->mRow - mRow) <= 1 &&
+			aZombieCenterX >= aAftershockLeft && aZombieCenterX < aAftershockRight;
+		if (!aDirectHit && !aAftershockHit)
+			continue;
+
+		if (aAftershockHit)
+			aZombie->HitIceTrap(400);
+		aZombie->TakeDamage(DamageWithScaredyPulse(aDirectHit ? 1800 : 300), 18U);
 	}
 }
 
@@ -5438,7 +5446,7 @@ std::string Plant::GetToolTip(SeedType theSeedType)
 	if (theSeedType == SEED_DOOMSHROOM)
 		return "Deals 1,800 damage across the whole board without leaving a crater.";
 	if (theSeedType == SEED_SQUASH)
-		return "Winds up for 1.79 seconds, then strikes in 0.01 seconds.";
+		return "1,800-damage slam with a 300-damage 3x3 aftershock that freezes for 4 seconds.";
 
 	const PlantDefinition& aPlantDef = GetPlantDefinition(theSeedType);
 	std::string aToolTip = std::format("[{}_TOOLTIP]", aPlantDef.mPlantName);

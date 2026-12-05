@@ -9135,15 +9135,20 @@ void Zombie::RemoveIceTrap()
 	StartZombieSound();
 }
 
-void Zombie::HitIceTrap()
+void Zombie::HitIceTrap(int theDuration)
 {
 	const bool aWasCold = IsChilled() || mIceTrapCounter != 0;
 
-	ApplyChill(true);
+	// Explicit durations freeze only; Ice-shroom retains its chill and damage.
+	if (theDuration <= 0)
+		ApplyChill(true);
 	if (!CanBeFrozen())
 		return;
 
-	mIceTrapCounter = mInPool ? 300 : (aWasCold ? RandRangeInt(300, 400) : RandRangeInt(400, 600));
+	if (theDuration > 0 && mIceTrapCounter == 0)
+		mApp->PlayFoley(FoleyType::FOLEY_FROZEN);
+	mIceTrapCounter = theDuration > 0 ? std::max(mIceTrapCounter, theDuration) :
+		(mInPool ? 300 : (aWasCold ? RandRangeInt(300, 400) : RandRangeInt(400, 600)));
 	StopZombieSound();
 	if (mZombieType == ZombieType::ZOMBIE_BALLOON)
 	{
@@ -9154,7 +9159,8 @@ void Zombie::HitIceTrap()
 		mBoard->RemoveParticleByType(ParticleEffect::PARTICLE_ZOMBIE_BOSS_FIREBALL);
 	}
 
-	TakeDamage(20, 1U | (1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT));
+	if (theDuration <= 0)
+		TakeDamage(20, 1U | (1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT));
 	UpdateAnimSpeed();
 }
 

@@ -11,6 +11,7 @@ root = Path(__file__).resolve().parents[1]
 source = (root / "src/Lawn/Plant.cpp").read_text()
 header = (root / "src/Lawn/Plant.h").read_text()
 board_source = (root / "src/Lawn/Board.cpp").read_text()
+zombie_source = (root / "src/Lawn/Zombie.cpp").read_text()
 
 
 def block(text, marker):
@@ -35,6 +36,10 @@ countdown = block(
 attack = block(source, "Rect Plant::GetPlantAttackRect(")
 start = attack.index("\tcase SeedType::SEED_SQUASH:")
 squash_rectangle = attack[start : attack.index("\n", start)]
+freeze_countdown = block(
+    block(zombie_source, "void Zombie::UpdatePlaying()"),
+    "if (mIceTrapCounter > 0)",
+)
 
 harness = r"""
 #include "ConstEnums.h"
@@ -45,6 +50,7 @@ harness = r"""
 #include <string>
 #include <vector>
 #define PVZP_ASSERT(condition) assert(condition)
+constexpr int MAX_GRID_SIZE_X = 9;
 """ + plant_enums + r"""
 struct Rect {
     int mX, mY, mWidth, mHeight;
@@ -53,7 +59,7 @@ struct Rect {
 };
 """ + block(board_source, "int GetRectOverlap(") + r"""
 struct Reanimation { int mFrameCount = 20; float mAnimRate = 24; };
-enum class FoleyType { FOLEY_SQUASH_HMM, FOLEY_SPLAT, FOLEY_THUMP };
+enum class FoleyType { FOLEY_SQUASH_HMM, FOLEY_SPLAT, FOLEY_THUMP, FOLEY_FROZEN };
 struct LawnApp {
     Reanimation body;
     int splash = 0, particles = 0;
@@ -65,10 +71,19 @@ struct LawnApp {
     void AddPvzpParticle(int, int, int, ParticleEffect) { ++particles; }
 };
 constexpr int SOUND_ZOMBIESPLASH = 1;
+bool useMaximumRandom = false;
+int RandRangeInt(int low, int high) { return useMaximumRandom ? high : low; }
+struct Board;
 struct Zombie {
     bool mDead = false, mHasHead = true, mIsEating = false, targetable = true;
     bool kelp = false, sled = false, backwards = false;
+    bool mMindControlled = false, mInPool = false, flying = false, bouncing = false;
     int mRow = 2, health = 3000, hits = 0;
+    int mIceTrapCounter = 0, mChilledCounter = 0;
+    unsigned lastDamageFlags = 0;
+    bool soundStopped = false;
+    LawnApp* mApp = nullptr;
+    Board* mBoard = nullptr;
     float x = 500, speed = 0;
     ZombieType mZombieType = ZOMBIE_NORMAL;
     ZombiePhase mZombiePhase = PHASE_ZOMBIE_NORMAL;
@@ -76,10 +91,28 @@ struct Zombie {
     bool IsTangleKelpTarget() { return kelp; }
     bool IsBobsledTeamWithSled() { return sled; }
     bool IsWalkingBackwards() { return backwards; }
+    bool IsDeadOrDying() { return mDead || health <= 0; }
+    bool IsChilled() { return mChilledCounter > 0; }
+    bool IsFlying() { return flying; }
+    bool IsBouncingPogo() { return bouncing; }
+    bool CanBeChilled();
+    bool CanBeFrozen();
+    void ApplyChill(bool, int duration = 0);
+    void HitIceTrap(int duration = 0);
+    void RemoveIceTrap();
+    void UpdateAnimSpeed() {}
+    void StopZombieSound() { soundStopped = true; }
+    void StartZombieSound() { soundStopped = false; }
+    void BalloonPropellerHatSpin(bool) {}
+    void AddAttachedParticle(int, int, ParticleEffect) {}
+    void TickCold() {
+""" + freeze_countdown + r"""
+    }
     Rect GetZombieRect() { return {static_cast<int>(x), 200, 40, 100}; }
     float ZombieTargetLeadX(float time) { return x + 20 - speed * time; }
     void TakeDamage(int damage, unsigned flags) {
-        assert(flags == 18U);
+        assert(flags == 18U || flags == (1U | (1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT)));
+        lastDamageFlags = flags;
         health -= damage; ++hits;
     }
 };
@@ -98,6 +131,7 @@ struct Board {
     int GridToPixelY(int col, int row) { return 100 * row - (roof ? col * 10 : 0); }
     bool IsPoolSquare(int, int) { return water; }
     bool StageHasRoof() { return roof; }
+    void RemoveParticleByType(ParticleEffect) {}
     void ShakeBoard(int, int) { ++shakes; }
     static int MakeRenderOrder(RenderLayer layer, int row, int offset) {
         return static_cast<int>(layer) + row * 10000 + offset;
@@ -119,7 +153,12 @@ struct Plant {
     ZombieID mTargetZombieID = ZombieID::ZOMBIEID_NULL;
     bool mDead = false, mSquished = false;
     PlantOnBungeeState mOnBungeeState = NOT_ON_BUNGEE;
-    explicit Plant(Board& board) : mBoard(&board), mApp(&board.app) {}
+    explicit Plant(Board& board) : mBoard(&board), mApp(&board.app) {
+        for (Zombie* zombie : board.mZombies) {
+            zombie->mApp = mApp;
+            zombie->mBoard = mBoard;
+        }
+    }
     int GetDamageRangeFlags(PlantWeapon) { return 13; }
     int DamageWithScaredyPulse(int damage) { return damage; }
     bool IsSpiky() { return false; }
@@ -147,6 +186,16 @@ struct Plant {
     }
 };
 """
+harness += "\n".join(
+    block(zombie_source, marker)
+    for marker in (
+        "bool Zombie::CanBeChilled()",
+        "bool Zombie::CanBeFrozen()",
+        "void Zombie::ApplyChill(",
+        "void Zombie::HitIceTrap(",
+        "void Zombie::RemoveIceTrap()",
+    )
+)
 harness += "\n".join(
     block(source, marker)
     for marker in (
@@ -180,7 +229,8 @@ int main() {
     }
     assert(launched == 179 && impacted == 180 && impacted - launched == 1);
     assert(runner.hits == 1 && runner.health == 1200);
-    assert(nearby.hits == 1 && otherLane.hits == 0);
+    assert(nearby.hits == 1 && nearby.health == 1200);
+    assert(otherLane.hits == 1 && otherLane.health == 2700);
     assert(squash.mDead && board.shakes == 1);
 
     Board initial;
@@ -198,6 +248,92 @@ int main() {
     assert(idle.FindSquashTarget() == nullptr);
     passed.mRow = 2; passed.mDead = true;
     assert(idle.FindSquashTarget() == nullptr);
+
+    Board area;
+    std::vector<Zombie> targets(25);
+    for (int row = 0; row < 5; ++row) {
+        for (int col = 0; col < 5; ++col) {
+            Zombie& zombie = targets[row * 5 + col];
+            zombie.mRow = row;
+            zombie.x = (col + 3) * 80 + 20;
+            area.mZombies.push_back(&zombie);
+        }
+    }
+    Plant impact(area);
+    impact.mX = 400;
+    impact.DoSquashDamage();
+    int affected = 0;
+    for (int row = 0; row < 5; ++row) {
+        for (int col = 0; col < 5; ++col) {
+            Zombie& zombie = targets[row * 5 + col];
+            const bool inside = row >= 1 && row <= 3 && col >= 1 && col <= 3;
+            assert(zombie.hits == (inside ? 1 : 0));
+            assert(zombie.health == (!inside ? 3000 : (row == 2 && col == 2 ? 1200 : 2700)));
+            assert(zombie.mIceTrapCounter == (inside ? 400 : 0));
+            assert(zombie.mChilledCounter == 0);
+            affected += inside;
+        }
+    }
+    assert(affected == 9);
+    Zombie& frozen = targets[7];
+    for (int tick = 1; tick <= 400; ++tick) {
+        frozen.TickCold();
+        assert(frozen.mIceTrapCounter == 400 - tick);
+        assert(frozen.soundStopped == (tick < 400));
+    }
+
+    Board conditions;
+    Zombie immune, unfreezable, protectedTarget, deadTarget, alreadyFrozen, poolTarget;
+    conditions.mZombies = {&immune, &unfreezable, &protectedTarget, &deadTarget,
+                          &alreadyFrozen, &poolTarget};
+    for (Zombie* zombie : conditions.mZombies) { zombie->x = 420; zombie->mRow = 1; }
+    immune.mZombieType = ZOMBIE_ZAMBONI;
+    unfreezable.mZombiePhase = PHASE_POLEVAULTER_IN_VAULT;
+    protectedTarget.targetable = false;
+    deadTarget.mDead = true;
+    alreadyFrozen.mIceTrapCounter = 600;
+    poolTarget.mInPool = true;
+    Plant conditionalImpact(conditions);
+    conditionalImpact.DoSquashDamage();
+    assert(immune.health == 2700 && immune.mIceTrapCounter == 0);
+    assert(unfreezable.health == 2700 && unfreezable.mIceTrapCounter == 0);
+    assert(protectedTarget.hits == 0 && protectedTarget.mIceTrapCounter == 0);
+    assert(deadTarget.hits == 0 && deadTarget.mIceTrapCounter == 0);
+    assert(alreadyFrozen.health == 2700 && alreadyFrozen.mIceTrapCounter == 600);
+    assert(poolTarget.health == 2700 && poolTarget.mIceTrapCounter == 400);
+
+    for (int landingCol : {0, 8}) {
+        Board edge;
+        Zombie inside, outside;
+        inside.x = (landingCol == 0 ? 1 : 7) * 80 + 20;
+        outside.x = (landingCol == 0 ? 2 : 6) * 80 + 20;
+        inside.mRow = outside.mRow = 1;
+        edge.mZombies = {&inside, &outside};
+        Plant edgeImpact(edge);
+        edgeImpact.mX = landingCol * 80;
+        edgeImpact.DoSquashDamage();
+        assert(inside.health == 2700 && inside.mIceTrapCounter == 400);
+        assert(outside.hits == 0 && outside.mIceTrapCounter == 0);
+    }
+
+    for (bool pool : {false, true}) {
+        for (bool cold : {false, true}) {
+            for (bool maximum : {false, true}) {
+                Board iceShroom;
+                Zombie original;
+                original.mApp = &iceShroom.app;
+                original.mBoard = &iceShroom;
+                original.mInPool = pool;
+                original.mChilledCounter = cold ? 100 : 0;
+                useMaximumRandom = maximum;
+                original.HitIceTrap();
+                assert(original.mIceTrapCounter ==
+                       (pool ? 300 : (cold ? (maximum ? 400 : 300) : (maximum ? 600 : 400))));
+                assert(original.health == 2980 && original.hits == 1);
+                assert(original.mChilledCounter == 2000);
+            }
+        }
+    }
 
     for (bool water : {false, true}) {
         Board saved;
@@ -230,7 +366,9 @@ int main() {
         assert(target.hits == 1);
     }
     std::cout << "Passed: 179-tick wind-up + 1-tick strike; fast passed targets "
-                 "are hit once; normal range, AoE and old in-flight saves remain safe.\n";
+                 "are hit once; 3x3 aftershock deals 300 damage without stacking "
+                 "on the 1,800 slam and freezes for 400 ticks; freeze immunity, "
+                 "Ice-shroom behavior and old in-flight saves remain safe.\n";
 }
 """
 

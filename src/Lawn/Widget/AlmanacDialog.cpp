@@ -390,7 +390,7 @@ void AlmanacDialog::DrawPlants(Graphics* g)
 	else if (mSelectedSeed == SEED_DOOMSHROOM)
 		aDescriptionName = "Deals 1,800 damage to each targetable zombie across the lawn. Armor absorbs damage normally. Leaves no crater, but still destroys any plants sharing its tile.";
 	else if (mSelectedSeed == SEED_SQUASH)
-		aDescriptionName = "Winds up for 1.79 seconds, then strikes in 0.01 seconds. Keeps tracking its chosen eligible target through the wind-up, even if it runs past. Deals 1,800 damage in its normal impact area.";
+		aDescriptionName = "Winds up for 1.79 seconds, then strikes in 0.01 seconds while tracking its chosen eligible target. The main slam deals 1,800 damage. Its 3x3 aftershock deals 300 damage outside the main hit and freezes eligible zombies for 4 seconds. Normal freeze immunities apply.";
 	else if (mSelectedSeed == SEED_TWINSUNFLOWER)
 		aDescriptionName = "Cataclysm Adventure\n\nProduces two 50-sun pickups per drop. Each living Twin Sunflower adds +50% plant attack speed across the lawn. Two give 2x speed.";
 

@@ -252,7 +252,7 @@ public:
 	void                            BungeeLiftTarget();
 	void                            UpdateYuckyFace();
 	void                            DrawIceTrap(Graphics* g, const ZombieDrawPosition& theDrawPos, bool theFront);
-	void                            HitIceTrap();
+	void                            HitIceTrap(int theDuration = 0);
 	int                             GetHelmDamageIndex();
 	int                             GetShieldDamageIndex();
 	void                            DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int theBaseRenderGroup);
