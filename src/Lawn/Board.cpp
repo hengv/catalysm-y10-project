@@ -5144,51 +5144,6 @@ int Board::TotalZombiesHealthInWave(int theWaveIndex)
 	return aTotalHealth;
 }
 
-void Board::TriggerBreachForWave(int theWave)
-{
-	const auto aBreach = Cataclysm::BreachForWave(*this, theWave);
-	if (!aBreach)
-		return;
-
-	const int aX = GridToPixelX(aBreach.col, aBreach.row);
-	const int aY = GridToPixelY(aBreach.col, aBreach.row);
-	for (Plant* aPlant : mPlants)
-	{
-		if (!aPlant->mDead && aPlant->mRow == aBreach.row && aPlant->mPlantCol == aBreach.col)
-			aPlant->Squish();
-	}
-	GridItem* aCrater = GetCraterAt(aBreach.col, aBreach.row);
-	if (!aCrater && mGridItems.mSize + 1 < mGridItems.mMaxSize)
-		aCrater = AddACrater(aBreach.col, aBreach.row);
-	if (aCrater)
-		aCrater->mGridItemCounter = std::max(aCrater->mGridItemCounter, 1350);
-
-	const bool aPool = IsPoolSquare(aBreach.col, aBreach.row);
-	const int aRenderOrder = MakeRenderOrder(RenderLayer::RENDER_LAYER_PARTICLE, aBreach.row, 5);
-	mApp->AddPvzpParticle(aX + 40.0f, aY + 52.0f, aRenderOrder, ParticleEffect::PARTICLE_JACKEXPLODE);
-	mApp->AddPvzpParticle(aX + 40.0f, aY + 64.0f, aRenderOrder, aPool ? PARTICLE_PLANTING_POOL : PARTICLE_DUST_SQUASH);
-	mApp->PlayFoley(FoleyType::FOLEY_EXPLOSION);
-	ShakeBoard(4, -4);
-
-	for (int aIndex = 0; aIndex < aBreach.squad; ++aIndex)
-	{
-		const ZombieType aType = aIndex == 0 ? aBreach.leader : ZOMBIE_NORMAL;
-		Zombie* aZombie = AddZombieInRow(aType, aBreach.row, theWave);
-		if (!aZombie)
-			break;
-		aZombie->mPosX = aX + 40.0f - aZombie->mZombieRect.mX - aZombie->mZombieRect.mWidth / 2.0f + 19.0f * aIndex;
-		aZombie->mX = static_cast<int>(aZombie->mPosX);
-		aZombie->mPosY = aZombie->GetPosYBasedOnRow(aBreach.row);
-		aZombie->mY = static_cast<int>(aZombie->mPosY);
-		if (aPool)
-		{
-			aZombie->mInPool = true;
-			aZombie->mAltitude = -40.0f;
-			aZombie->StartWalkAnim(0);
-		}
-	}
-}
-
 void Board::SpawnPendingZombies()
 {
 	if (mPendingZombieWave < 0)
@@ -5288,8 +5243,6 @@ void Board::SpawnZombieWave()
 			}
 		}
 	}
-
-	TriggerBreachForWave(mCurrentWave);
 
 	if (mCurrentWave == mNumWaves - 1 && !mApp->IsContinuousChallenge())
 	{
@@ -5711,11 +5664,6 @@ void Board::UpdateZombieSpawning()
 	if (mZombieCountDown > 200 && mZombieCountDownStart - mZombieCountDown > 400 && TotalZombiesHealthInWave(mCurrentWave - 1) <= mZombieHealthToNextWave)
 	{
 		mZombieCountDown = 200;
-	}
-	if (mApp->IsAdventureMode() && mLevel == 2 && mCurrentWave == 1 && mZombieCountDown == 200)
-	{
-		DisplayAdvice("{SHORTLINE}BREACH! The flashing tile will become a crater.\nPlants there are crushed; four zombies appear!",
-			MessageStyle::MESSAGE_STYLE_TUTORIAL_LEVEL2, AdviceType::ADVICE_NONE);
 	}
 	if (mZombieCountDown == 5)
 	{
@@ -7731,48 +7679,12 @@ bool Board::IsScaryPotterDaveTalking()
 	return mApp->IsScaryPotterLevel() && mNextSurvivalStageCounter > 0 && mApp->mCrazyDaveState != CrazyDaveState::CRAZY_DAVE_OFF;
 }
 
-void Board::DrawBreachWarning(Graphics* g)
-{
-	if (mApp->mGameScene != GameScenes::SCENE_PLAYING || HasLevelAwardDropped() || mCurrentWave >= mNumWaves)
-		return;
-	const int aCountdown = IsFlagWave(mCurrentWave) ? mHugeWaveCountDown : mZombieCountDown;
-	if (aCountdown <= 0 || aCountdown > 270)
-		return;
-
-	const auto aBreach = Cataclysm::BreachForWave(*this, mCurrentWave);
-	if (!aBreach)
-		return;
-
-	Graphics aG = *g;
-	const int aX = GridToPixelX(aBreach.col, aBreach.row);
-	const int aY = GridToPixelY(aBreach.col, aBreach.row);
-	const int aPulse = 20 - std::abs(aCountdown % 40 - 20);
-	const int anInset = 3 + aCountdown / 28;
-	aG.SetColor(Color(255, 44, 0, 54 + aPulse * 4));
-	aG.FillRect(aX, aY + 10, 80, 74);
-	aG.SetColor(Color(255, 182, 54));
-	aG.DrawRect(aX, aY + 10, 79, 73);
-	aG.SetColor(Color(255, 95 + aPulse * 6, 30, 175 + aPulse * 4));
-	aG.DrawRect(aX + anInset, aY + 10 + anInset, 79 - anInset * 2, 73 - anInset * 2);
-	if (Sexy::IMAGE_BUNGEETARGET)
-	{
-		Image* anImage = Sexy::IMAGE_BUNGEETARGET;
-		aG.SetColorizeImages(true);
-		aG.DrawImage(anImage, aX + 40 - anImage->GetWidth() / 2, aY + 53 - anImage->GetHeight() / 2);
-		aG.SetColorizeImages(false);
-	}
-	PvzpDrawString(&aG, "BREACH", aX + 40, aY + 19, Sexy::FONT_DWARVENTODCRAFT18GREENINSET,
-		Color(255, 220, 150), DS_ALIGN_CENTER);
-}
-
 void Board::DrawUITop(Graphics* g)
 {
 	if (StageHasFog())
 	{
 		DrawTopRightUI(g);
 	}
-	DrawBreachWarning(g);
-
 	if (mTimeStopCounter > 0)
 	{
 		g->SetColor(Color(200, 200, 200, 210));
