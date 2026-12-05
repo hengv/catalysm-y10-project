@@ -203,6 +203,65 @@ const PlantTuning* PlantTuningFor(const Board* theBoard, SeedType theSeed)
     return FindPlantTuning(theSeed);
 }
 
+Breach BreachForWave(Board& theBoard, int theWave)
+{
+    const auto& aWorld = ForBoard(&theBoard);
+    if (aWorld.number == 0 || theBoard.mLevel < 2 || theWave <= 0 || theWave >= theBoard.mNumWaves ||
+        theBoard.mApp->IsWallnutBowlingLevel() || theBoard.mApp->IsLittleTroubleLevel() ||
+        theBoard.mApp->IsBungeeBlitzLevel() || theBoard.mApp->IsFinalBossLevel())
+        return {};
+
+    const int aCycle = aWorld.number <= 2 ? 3 : 2;
+    if (!theBoard.IsFlagWave(theWave) && theWave % aCycle != 1)
+        return {};
+
+    constexpr int FIRST_BREACH_COLUMN = 4;
+    constexpr int LAST_BREACH_COLUMN = MAX_GRID_SIZE_X - 1;
+    std::array<int, MAX_GRID_SIZE_X * MAX_GRID_SIZE_Y> aTiles;
+    unsigned int aCount = 0;
+    for (int aRow = 0; aRow < MAX_GRID_SIZE_Y; ++aRow)
+    {
+        if (!theBoard.RowCanHaveZombies(aRow))
+            continue;
+        for (int aCol = FIRST_BREACH_COLUMN; aCol <= LAST_BREACH_COLUMN; ++aCol)
+        {
+            const auto aTile = theBoard.mGridSquareType[aCol][aRow];
+            if (aTile != GRIDSQUARE_DIRT && aTile != GRIDSQUARE_NONE)
+                aTiles[aCount++] = aRow * MAX_GRID_SIZE_X + aCol;
+        }
+    }
+    if (aCount == 0)
+        return {};
+
+    // Use the saved board seed so a warning always marks the actual strike.
+    uint32_t aRoll = static_cast<uint32_t>(theBoard.mBoardRandSeed) + 0x9e3779b9u * static_cast<uint32_t>(theWave);
+    aRoll = (aRoll ^ (aRoll >> 16)) * 0x85ebca6bu;
+    aRoll = (aRoll ^ (aRoll >> 13)) * 0xc2b2ae35u;
+    aRoll ^= aRoll >> 16;
+    const int aTile = aTiles[aRoll % aCount];
+    const int aCol = aTile % MAX_GRID_SIZE_X;
+    const int aRow = aTile / MAX_GRID_SIZE_X;
+
+    constexpr ZombieType LEADERS[] = {
+        ZOMBIE_REDEYE_GARGANTUAR, ZOMBIE_GARGANTUAR,
+        ZOMBIE_PAIL, ZOMBIE_TRAFFIC_CONE, ZOMBIE_NORMAL,
+    };
+    const bool aPool = theBoard.IsPoolSquare(aCol, aRow);
+    ZombieType aLeader = ZOMBIE_NORMAL;
+    for (ZombieType aType : LEADERS)
+    {
+        if (!theBoard.mZombieAllowed[aType])
+            continue;
+        if (aPool ? Zombie::ZombieTypeCanGoInPool(aType) : theBoard.RowCanHaveZombieType(aRow, aType))
+        {
+            aLeader = aType;
+            break;
+        }
+    }
+
+    return {aCol, aRow, 3 + aWorld.number, aLeader};
+}
+
 ZombieType RollGraveZombie()
 {
     int aRoll = Sexy::Rand(NUM_ZOMBIE_TYPES - 2);

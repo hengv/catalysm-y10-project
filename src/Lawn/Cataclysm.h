@@ -66,6 +66,15 @@ inline constexpr int SeedRechargeTime(SeedType theSeed, SeedType theImitaterType
     return ScaleSeedRecharge(theBaseTicks);
 }
 
+struct Breach
+{
+    int col = -1;
+    int row = -1;
+    int squad = 0;
+    ZombieType leader = ZOMBIE_INVALID;
+    explicit operator bool() const { return row >= 0; }
+};
+
 inline constexpr bool ENABLE_BOSS_ESCORT = false;
 
 const World& ForBoard(const Board* theBoard);
@@ -90,6 +99,7 @@ inline constexpr int NEWSPAPER_BODY_HEALTH = 1200;
 inline constexpr int FOOTBALL_BODY_HEALTH = 2100;
 inline constexpr int VANILLA_GATLING_HEAD_HEALTH = 270;
 inline constexpr int GATLING_HEAD_HEALTH = 3 * VANILLA_GATLING_HEAD_HEALTH;
+Breach BreachForWave(Board& theBoard, int theWave);
 ZombieType RollGraveZombie();
 const Variant* FindVariant(ZombieType theType);
 const Variant& ConeThrowerVariant();

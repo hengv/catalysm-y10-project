@@ -90,10 +90,8 @@ struct Board {
         for (ZombieType type : planned) AddZombie(type, mPendingZombieWave);
     }
     int GetGraveStonesCount() { return challenge.graves; }
-    // Catch the old extra-spawn hook if it is reintroduced.
-    void TriggerBreachForWave(int wave) {
+    void TriggerBreachForWave(int) {
         ++breachCalls;
-        for (int i = 0; i < 4; ++i) AddZombie(ZOMBIE_NORMAL, wave);
     }
 };
 namespace Cataclysm {
@@ -158,7 +156,7 @@ int main() {
                 const bool flag = waves.IsFlagWave(wave);
                 const int beforeGraves = waves.challenge.graves;
                 waves.SpawnZombieWave();
-                assert(waves.breachCalls == 0);
+                assert(waves.breachCalls == wave + 1);
                 assert(waves.mZombies.size() == before + waves.planned.size());
                 for (int i = 0; i < static_cast<int>(waves.planned.size()); ++i)
                     assert(waves.mZombies[before + i]->type == waves.planned[i]);
@@ -175,8 +173,8 @@ int main() {
     }
     std::cout << "Passed: Adventure 1-7 has four waves with one final flag on "
                  "first play, replay and resume; other level counts and legacy "
-                 "saved cadences are unchanged. Waves spawn only their planned "
-                 "zombies, without breaches, while flag and grave hooks remain.\n";
+                 "saved cadences are unchanged. Scheduled wave spawning, breach "
+                 "dispatch, flag and grave hooks remain intact.\n";
 }
 """
 

@@ -32,6 +32,7 @@ jobs:
           python3 tests/check_water_graves_and_zamboni.py
           python3 tests/check_squash_timing.py
           python3 tests/check_scaredy_caps.py
+          python3 tests/check_breaches.py
 
       - name: Set up Emscripten
         uses: emscripten-core/setup-emsdk@v16
