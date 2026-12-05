@@ -975,17 +975,27 @@ static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePla
 		}
 		if (theContext.mReading)
 			thePlant.mScaredyPulseSources.resize(aCount);
+		// Accept the old +250% source cap before migrating saved contributions.
+		constexpr uint32_t aLegacyMaxSourceStacks = 50;
 		for (auto& aSource : thePlant.mScaredyPulseSources)
 		{
 			theContext.SyncUInt32(aSource.mPlantID);
 			theContext.SyncUInt32(aSource.mStacks);
-			if (aSource.mStacks > Cataclysm::SCAREDY_PULSE_MAX_STACKS)
+			if (aSource.mStacks > aLegacyMaxSourceStacks)
 			{
 				theContext.mFailed = true;
 				return;
 			}
+			if (theContext.mReading && aSource.mStacks > Cataclysm::SCAREDY_PULSE_MAX_STACKS)
+			{
+				const uint32_t anExcess = aSource.mStacks - Cataclysm::SCAREDY_PULSE_MAX_STACKS;
+				thePlant.mScaredyPulseStacks -= std::min(thePlant.mScaredyPulseStacks, anExcess);
+				aSource.mStacks = Cataclysm::SCAREDY_PULSE_MAX_STACKS;
+			}
 		}
 	}
+	if (theContext.mReading)
+		thePlant.mScaredyPulseStacks = std::min(thePlant.mScaredyPulseStacks, Cataclysm::SCAREDY_PULSE_TOTAL_MAX_STACKS);
 }
 
 static void SyncProjectileTailPortable(PortableSaveContext& theContext, Projectile& theProjectile)

@@ -386,7 +386,7 @@ void AlmanacDialog::DrawPlants(Graphics* g)
 	else if (mSelectedSeed == SEED_FUMESHROOM)
 		aDescriptionName = "Sends fumes forward to the far end of its lane, with a matching lane-length animation. Each fume deals 40 damage per zombie and passes through screen doors. Attacks at vanilla Repeater cadence.";
 	else if (mSelectedSeed == SEED_SCAREDYSHROOM)
-		aDescriptionName = "Scaredy-shroom can share a tile with another plant, planted in either order. One Scaredy-shroom per tile; normal terrain requirements apply. Every 10 seconds while awake, it gives plants on its tile and the eight surrounding tiles +5% damage and +5% sun production speed. Each Scaredy-shroom has its own +250% cap per recipient. Bonuses add together and last for the recipient's lifetime, even after a source is removed. Replacements have fresh caps.";
+		aDescriptionName = "Scaredy-shroom can share a tile with another plant, planted in either order. One per tile; normal terrain requirements apply. Every 10 seconds while awake, it gives nearby plants +5% damage and sun production speed. Each source grants at most +100% per plant, with a combined +600% cap per plant. Earned bonuses persist after sources are removed; replacements cannot bypass the total cap.";
 	else if (mSelectedSeed == SEED_DOOMSHROOM)
 		aDescriptionName = "Deals 1,800 damage to each targetable zombie across the lawn. Armor absorbs damage normally. Leaves no crater, but still destroys any plants sharing its tile.";
 	else if (mSelectedSeed == SEED_SQUASH)

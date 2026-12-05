@@ -1445,7 +1445,7 @@ void Plant::UpdateScaredyShroom()
 				aSource = std::prev(aPlant->mScaredyPulseSources.end());
 			}
 			if (aSource->mStacks >= Cataclysm::SCAREDY_PULSE_MAX_STACKS ||
-				aPlant->mScaredyPulseStacks == UINT32_MAX)
+				aPlant->mScaredyPulseStacks >= Cataclysm::SCAREDY_PULSE_TOTAL_MAX_STACKS)
 				continue;
 
 			++aSource->mStacks;
@@ -5442,7 +5442,7 @@ std::string Plant::GetToolTip(SeedType theSeedType)
 	if (theSeedType == SEED_HYPNOSHROOM)
 		return "Kills the zombie that eats it.";
 	if (theSeedType == SEED_SCAREDYSHROOM)
-		return "Plant on top of it. Pulses boost damage and sun production by +5%, up to +250%.";
+		return "Plant on top of it. +5% per pulse; +100% per source and +600% total per plant.";
 	if (theSeedType == SEED_DOOMSHROOM)
 		return "Deals 1,800 damage across the whole board without leaving a crater.";
 	if (theSeedType == SEED_SQUASH)
