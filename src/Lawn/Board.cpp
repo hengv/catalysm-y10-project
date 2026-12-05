@@ -591,6 +591,9 @@ int Board::GetNumWavesPerFlag()
 	if (mSavedWavesPerFlag > 0)
 		return mSavedWavesPerFlag;
 
+	if (mApp->IsAdventureMode() && mLevel == 7 && mNumWaves == 4)
+		return 4;
+
 	return (mApp->IsFirstTimeAdventureMode() && mNumWaves < 10) ? mNumWaves : 10;
 }
 
@@ -672,7 +675,11 @@ void Board::PickZombieWaves()
 	// Set the total number of waves
 	if (mApp->IsAdventureMode())
 	{
-		if (mApp->IsWhackAZombieLevel())
+		if (mLevel == 7)
+		{
+			mNumWaves = 4;
+		}
+		else if (mApp->IsWhackAZombieLevel())
 		{
 			mNumWaves = 8;
 		}

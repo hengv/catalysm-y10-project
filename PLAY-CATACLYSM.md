@@ -4,7 +4,7 @@ This is the modified engine source, not a bundled game distribution. See the REA
 
 Adventure uses vanilla world-wide health, armor, movement speed, and bite damage. Individual zombies can have their own stats. Cataclysm spends eight times the original wave budget from the first wave. Zombie and animation storage expands as needed, so large waves can spawn beyond the original 1,024-slot pools. The game can still defer spawns if it reaches the engine's object ID limit. Normal waves use the vanilla 25–31 second countdown and can arrive earlier when enough of the current wave's health is depleted. Opening waves and flag warnings use their vanilla timing.
 
-Adventure uses the original game's wave and flag counts for both the first playthrough and replays.
+Adventure uses the original game's wave and flag counts for both the first playthrough and replays, except 1-7, which has four total waves with one flag on the fourth wave. This also applies to replays and newly saved 1-7 attempts. Restart an existing 1-7 attempt to regenerate its saved waves.
 
 Regular Adventure seed banks have exactly 6 slots before 2-3, 7 slots from 2-3 through 2-7, and 8 slots from 2-8 onward, limited by available plants in early levels. This applies to normal progression, replays, saved boards, and S level jumps in either direction. Slots no longer require buying Crazy Dave's upgrades; his paid slot offers and Adventure shop slot purchases are disabled. Existing coins and purchase records are preserved. Conveyor levels and other special seed-bank layouts are unchanged.
 
