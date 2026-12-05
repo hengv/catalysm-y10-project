@@ -205,15 +205,26 @@ void Zombie::TestStats() {
 }
 
 int main() {
+    Board firstColumn;
+    for (int row = 0; row < MAX_GRID_SIZE_Y; ++row) {
+        firstColumn.mGridSquareType[0][row] = row % 3 == 0 ? GRIDSQUARE_GRASS :
+            (row % 3 == 1 ? GRIDSQUARE_HIGH_GROUND : GRIDSQUARE_POOL);
+        assert(!firstColumn.CanAddGraveStoneAt(0, row));
+    }
+    assert(!firstColumn.SpawnRandomGrave());
+    assert(firstColumn.mGridItems.empty());
+
     Board water;
     water.mGridSquareType[0][2] = GRIDSQUARE_POOL;
     water.mGridSquareType[1][2] = GRIDSQUARE_POOL;
     water.mGridSquareType[2][2] = GRIDSQUARE_POOL;
+    water.mGridSquareType[3][2] = GRIDSQUARE_POOL;
     water.TestFlagSpawn(ZOMBIE_FLAG, 0);
     assert(water.mGridItems.empty());
     for (int i = 0; i < 3; ++i) assert(water.SpawnRandomGrave());
     assert(water.mGridItems.size() == 3 && water.mEnableGraveStones);
     for (auto* grave : water.mGridItems) {
+        assert(grave->mGridX >= 1);
         assert(grave->mGridY == 2 && grave->particles == 1);
         assert(!water.CanAddGraveStoneAt(grave->mGridX, grave->mGridY));
     }
@@ -232,11 +243,11 @@ int main() {
     assert(blocked.mGridItems.back()->mGridX == 1);
 
     Board capacity;
-    capacity.mGridSquareType[0][0] = GRIDSQUARE_GRASS;
+    capacity.mGridSquareType[1][0] = GRIDSQUARE_GRASS;
     capacity.mGridItems.room = false;
     assert(!capacity.SpawnRandomGrave());
     Board preview;
-    preview.mGridSquareType[0][0] = GRIDSQUARE_GRASS;
+    preview.mGridSquareType[1][0] = GRIDSQUARE_GRASS;
     preview.TestFlagSpawn(ZOMBIE_FLAG, -1);
     preview.TestFlagSpawn(ZOMBIE_NORMAL, 0);
     assert(preview.mGridItems.empty());
@@ -246,34 +257,39 @@ int main() {
 
     Board wave;
     wave.mGridSquareType[0][2] = GRIDSQUARE_POOL;
+    wave.mGridSquareType[1][2] = GRIDSQUARE_POOL;
     wave.SpawnAdventureWaveGrave();
     assert(wave.mGridItems.size() == 1);
+    assert(wave.mGridItems.back()->mGridX == 1);
     Board early;
-    early.mGridSquareType[0][0] = GRIDSQUARE_GRASS;
+    early.mGridSquareType[1][0] = GRIDSQUARE_GRASS;
     early.mLevel = 13;
     early.SpawnAdventureWaveGrave();
     assert(early.mGridItems.empty());
 
     Board trail;
-    for (int col = 0; col < 4; ++col)
+    for (int col = 0; col < 5; ++col)
         trail.mGridSquareType[col][2] = GRIDSQUARE_POOL;
     Zombie flag{trail.mApp, &trail};
     flag.mZombieType = ZOMBIE_FLAG;
     flag.mPosX = 0; flag.mZombieAge = 10;
     flag.UpdateFlagGraveTrail();
-    assert(trail.mGridItems.size() == 1 && flag.animUpdates == 1);
-    assert(trail.mGridItems.back()->mGridX == 0);
-    flag.UpdateFlagGraveTrail();
-    assert(trail.mGridItems.size() == 1);
-    trail.planted[1][2] = true;
+    assert(trail.mGridItems.empty() && flag.animUpdates == 1);
     flag.mPosX = 80;
     flag.UpdateFlagGraveTrail();
+    assert(trail.mGridItems.size() == 1 && flag.animUpdates == 2);
+    assert(trail.mGridItems.back()->mGridX == 1);
+    flag.UpdateFlagGraveTrail();
     assert(trail.mGridItems.size() == 1);
+    trail.planted[2][2] = true;
     flag.mPosX = 160;
     flag.UpdateFlagGraveTrail();
+    assert(trail.mGridItems.size() == 1);
+    flag.mPosX = 240;
+    flag.UpdateFlagGraveTrail();
     assert(trail.mGridItems.size() == 2);
-    assert(trail.mGridItems.back()->mGridX == 2);
-    flag.immobilized = true; flag.mPosX = 240;
+    assert(trail.mGridItems.back()->mGridX == 3);
+    flag.immobilized = true; flag.mPosX = 320;
     flag.UpdateFlagGraveTrail();
     assert(trail.mGridItems.size() == 2);
 
@@ -341,7 +357,8 @@ int main() {
     land.app.whack = true;
     assert(!Cataclysm::VariantAllowed(&land, ZOMBIE_ZAMBONI));
     assert(Cataclysm::WalkMultiplier(ice) == 1.0f);
-    std::cout << "Passed: water graves, restored walking Flag trails, 6.5x Zombonis, "
+    std::cout << "Passed: first-column graves blocked, water graves in other columns, "
+                 "restored walking Flag trails, 6.5x Zombonis, "
                  "15% Black Ice rolls and one-second legal adjacent-lane switches.\n";
 }
 """

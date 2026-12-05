@@ -445,6 +445,9 @@ GridItem* Board::GetZenToolAt(int theGridX, int theGridY)
 
 bool Board::CanAddGraveStoneAt(int theGridX, int theGridY)
 {
+	if (theGridX == 0)
+		return false;
+
 	if (mGridSquareType[theGridX][theGridY] != GridSquareType::GRIDSQUARE_GRASS &&
 		mGridSquareType[theGridX][theGridY] != GridSquareType::GRIDSQUARE_HIGH_GROUND &&
 		mGridSquareType[theGridX][theGridY] != GridSquareType::GRIDSQUARE_POOL)
