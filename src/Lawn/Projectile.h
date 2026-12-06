@@ -50,6 +50,7 @@ public:
 	static constexpr int CATACLYSM_PIERCE = 1 << 16;
 	static constexpr int CATACLYSM_PIERCED = 1 << 17;
 	static constexpr int CATACLYSM_THROWER_CONE = 1 << 18;
+	static constexpr int CATACLYSM_THREEPEATER = 1 << 19;
 
 	int32_t                 mFrame;
 	int32_t                 mNumFrames;
@@ -97,6 +98,7 @@ public:
 	void                    CheckForHighGround();
 	bool                    CantHitHighGround();
 	void                    DoSplashDamage(Zombie* theZombie);
+	void                    DoThreepeaterDamage(Zombie* theZombie);
 	const ProjectileDefinition&   GetProjectileDef();
 	unsigned int            GetDamageFlags(Zombie* theZombie/* = nullptr*/);
 	Rect                    GetProjectileRect();

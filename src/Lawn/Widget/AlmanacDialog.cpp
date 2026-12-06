@@ -393,6 +393,8 @@ void AlmanacDialog::DrawPlants(Graphics* g)
 		aDescriptionName = "Winds up for 1.79 seconds, then strikes in 0.01 seconds while tracking its chosen eligible target. The main slam deals 1,800 damage. Its 3x3 aftershock deals 300 damage outside the main hit and freezes eligible zombies for 4 seconds. Normal freeze immunities apply.";
 	else if (mSelectedSeed == SEED_TWINSUNFLOWER)
 		aDescriptionName = "Cataclysm Adventure\n\nProduces two 50-sun pickups per drop. Each living Twin Sunflower adds +50% plant attack speed across the lawn. Two give 2x speed.";
+	else if (mSelectedSeed == SEED_THREEPEATER)
+		aDescriptionName = "Costs 550 sun and fires in five lanes from any planting row. In Pool/Fog, the top three rows cover lanes 1-5 and the bottom three cover lanes 2-6. Peas deal 40 direct damage plus 20 splash within one tile ahead and behind the target in its lane, including the target. Normal recharge and firing cadence.";
 
 	PvzpDrawString(g, aName, 617, 288, Sexy::FONT_DWARVENTODCRAFT18YELLOW, Color::White, DS_ALIGN_CENTER);
 	PvzpDrawStringWrapped(g, aDescriptionName, Rect(485, 309, 258, 230), Sexy::FONT_BRIANNETOD12, Color(40, 50, 90), DS_ALIGN_LEFT);

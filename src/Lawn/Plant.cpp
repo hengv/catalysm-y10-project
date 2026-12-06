@@ -67,7 +67,7 @@ constinit const PlantDefinition gPlantDefs[SeedType::NUM_SEED_TYPES] = {
 	{ .mSeedType = SeedType::SEED_DOOMSHROOM,        .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_DOOMSHROOM,    .mPacketIndex = 20, .mSeedCost = 125, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "DOOM_SHROOM" },
 	{ .mSeedType = SeedType::SEED_LILYPAD,           .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_LILYPAD,       .mPacketIndex = 19, .mSeedCost = 25,  .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "LILY_PAD" },
 	{ .mSeedType = SeedType::SEED_SQUASH,            .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_SQUASH,        .mPacketIndex = 21, .mSeedCost = 50,  .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "SQUASH" },
-	{ .mSeedType = SeedType::SEED_THREEPEATER,       .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_THREEPEATER,   .mPacketIndex = 12, .mSeedCost = 325, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "THREEPEATER" },
+	{ .mSeedType = SeedType::SEED_THREEPEATER,       .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_THREEPEATER,   .mPacketIndex = 12, .mSeedCost = 550, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "THREEPEATER" },
 	{ .mSeedType = SeedType::SEED_TANGLEKELP,        .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_TANGLEKELP,    .mPacketIndex = 17, .mSeedCost = 25,  .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "TANGLE_KELP" },
 	{ .mSeedType = SeedType::SEED_JALAPENO,          .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_JALAPENO,      .mPacketIndex = 11, .mSeedCost = 125, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "JALAPENO" },
 	{ .mSeedType = SeedType::SEED_SPIKEWEED,         .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_SPIKEWEED,     .mPacketIndex = 22, .mSeedCost = 100, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "SPIKEWEED" },
@@ -840,43 +840,34 @@ bool Plant::FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon)
 	return true;
 }
 
+int Plant::ThreepeaterFirstRow() const
+{
+	return mBoard->StageHasPool() && mRow >= 3 ? 1 : 0;
+}
+
 void Plant::LaunchThreepeater()
 {
 	const float aAttackSpeed = AttackAnimationSpeedMultiplier();
-	int rowAbove = mRow - 1;
-	int rowBelow = mRow + 1;
-
-	if ((FindTargetZombie(mRow, PlantWeapon::WEAPON_PRIMARY)) ||
-		(mBoard->RowCanHaveZombies(rowAbove) && FindTargetZombie(rowAbove, PlantWeapon::WEAPON_PRIMARY)) ||
-		(mBoard->RowCanHaveZombies(rowBelow) && FindTargetZombie(rowBelow, PlantWeapon::WEAPON_PRIMARY)))
+	const int aFirstRow = ThreepeaterFirstRow();
+	bool aHasTarget = false;
+	for (int aRow = aFirstRow; aRow < aFirstRow + 5; ++aRow)
 	{
-		Reanimation* aHeadReanim1 = mApp->ReanimationGet(mHeadReanimID);
-		Reanimation* aHeadReanim2 = mApp->ReanimationGet(mHeadReanimID2);
-		Reanimation* aHeadReanim3 = mApp->ReanimationGet(mHeadReanimID3);
-
-		if (mBoard->RowCanHaveZombies(rowBelow))
-		{
-			aHeadReanim1->StartBlend(10);
-			aHeadReanim1->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
-			aHeadReanim1->mAnimRate = 20.0f * aAttackSpeed;
-			aHeadReanim1->SetFramesForLayer("anim_shooting1");
-		}
-
-		aHeadReanim2->StartBlend(10);
-		aHeadReanim2->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
-		aHeadReanim2->mAnimRate = 20.0f * aAttackSpeed;
-		aHeadReanim2->SetFramesForLayer("anim_shooting2");
-
-		if (mBoard->RowCanHaveZombies(rowAbove))
-		{
-			aHeadReanim3->StartBlend(10);
-			aHeadReanim3->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
-			aHeadReanim3->mAnimRate = 20.0f * aAttackSpeed;
-			aHeadReanim3->SetFramesForLayer("anim_shooting3");
-		}
-
-		mShootingCounter = 35;
+		if (mBoard->RowCanHaveZombies(aRow) && FindTargetZombie(aRow, PlantWeapon::WEAPON_PRIMARY))
+			aHasTarget = true;
 	}
+	if (!aHasTarget)
+		return;
+
+	int aHeadIndex = 1;
+	for (const auto aHeadID : {mHeadReanimID, mHeadReanimID2, mHeadReanimID3})
+	{
+		Reanimation* aHead = mApp->ReanimationGet(aHeadID);
+		aHead->StartBlend(10);
+		aHead->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
+		aHead->mAnimRate = 20.0f * aAttackSpeed;
+		aHead->SetFramesForLayer(std::format("anim_shooting{}", aHeadIndex++).c_str());
+	}
+	mShootingCounter = 35;
 }
 
 bool Plant::FindStarFruitTarget()
@@ -3568,23 +3559,11 @@ void Plant::UpdateShooting()
 	{
 		if (mSeedType == SeedType::SEED_THREEPEATER)
 		{
-			int rowAbove = mRow - 1;
-			int rowBelow = mRow + 1;
-			Reanimation* aHeadReanim2 = mApp->ReanimationGet(mHeadReanimID2);
-			Reanimation* aHeadReanim3 = mApp->ReanimationGet(mHeadReanimID3);
-			Reanimation* aHeadReanim1 = mApp->ReanimationGet(mHeadReanimID);
-
-			if (aHeadReanim1->mLoopType == ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD)
+			const int aFirstRow = ThreepeaterFirstRow();
+			for (int aRow = aFirstRow; aRow < aFirstRow + 5; ++aRow)
 			{
-				Fire(nullptr, rowBelow, PlantWeapon::WEAPON_PRIMARY);
-			}
-			if (aHeadReanim2->mLoopType == ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD)
-			{
-				Fire(nullptr, mRow, PlantWeapon::WEAPON_PRIMARY);
-			}
-			if (aHeadReanim3->mLoopType == ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD)
-			{
-				Fire(nullptr, rowAbove, PlantWeapon::WEAPON_PRIMARY);
+				if (mBoard->RowCanHaveZombies(aRow))
+					Fire(nullptr, aRow, PlantWeapon::WEAPON_PRIMARY);
 			}
 		}
 		else if (mSeedType == SeedType::SEED_SPLITPEA)
@@ -5010,6 +4989,8 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 	Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder - 1, theRow, aProjectileType);
 	aProjectile->mDamageRangeFlags = GetDamageRangeFlags(thePlantWeapon);
 	aProjectile->mScaredyPulseStacks = mScaredyPulseStacks;
+	if (mSeedType == SEED_THREEPEATER)
+		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_THREEPEATER;
 	if (((mSeedType == SEED_REPEATER || mSeedType == SEED_SNOWPEA) && Cataclysm::PlantTuningFor(mBoard, mSeedType)) ||
 		(mSeedType == SEED_PEASHOOTER && Cataclysm::IsDay(mBoard) && Rand(2) == 0))
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_PIERCE;
@@ -5059,17 +5040,14 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 	}
 	else if (mSeedType == SeedType::SEED_THREEPEATER)
 	{
-		if (theRow < mRow)
+		if (theRow != mRow)
 		{
+			const float aRowOffset = mBoard->GetPosYBasedOnRow(aOriginX, theRow) -
+				mBoard->GetPosYBasedOnRow(aOriginX, mRow);
 			aProjectile->mMotionType = ProjectileMotion::MOTION_THREEPEATER;
-			aProjectile->mVelY = -3.0f;
-			aProjectile->mShadowY += 80.0f;
-		}
-		else if (theRow > mRow)
-		{
-			aProjectile->mMotionType = ProjectileMotion::MOTION_THREEPEATER;
-			aProjectile->mVelY = 3.0f;
-			aProjectile->mShadowY -= 80.0f;
+			// The existing 0.97 decay travels mVelY / 0.03 pixels in total.
+			aProjectile->mVelY = aRowOffset * 0.03f;
+			aProjectile->mShadowY -= aRowOffset * 0.97f;
 		}
 	}
 	else if (mSeedType == SeedType::SEED_PUFFSHROOM || mSeedType == SeedType::SEED_SEASHROOM)
@@ -5447,6 +5425,8 @@ std::string Plant::GetToolTip(SeedType theSeedType)
 		return "Deals 1,800 damage across the whole board without leaving a crater.";
 	if (theSeedType == SEED_SQUASH)
 		return "1,800-damage slam with a 300-damage 3x3 aftershock that freezes for 4 seconds.";
+	if (theSeedType == SEED_THREEPEATER)
+		return "Fires in five lanes. Each pea deals 40 direct damage plus 20 same-lane splash, including the target.";
 
 	const PlantDefinition& aPlantDef = GetPlantDefinition(theSeedType);
 	std::string aToolTip = std::format("[{}_TOOLTIP]", aPlantDef.mPlantName);
