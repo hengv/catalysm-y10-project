@@ -99,7 +99,6 @@ public:
 	std::unique_ptr<ZenGarden>		mZenGarden;
 	std::unique_ptr<EffectSystem>	mEffectSystem;
 	std::unique_ptr<ReanimatorCache>	mReanimatorCache;
-	Sexy::SharedImageRef			mKingOfDancersCrown;
 	std::unique_ptr<ProfileMgr>		mProfileMgr;
 	PlayerInfo*						mPlayerInfo;
 	std::unique_ptr<LevelStats>		mLastLevelStats;

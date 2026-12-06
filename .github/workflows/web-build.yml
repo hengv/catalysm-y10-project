@@ -33,6 +33,7 @@ jobs:
           python3 tests/check_squash_timing.py
           python3 tests/check_scaredy_caps.py
           python3 tests/check_breaches.py
+          python3 tests/check_king_diamond.py
 
       - name: Set up Emscripten
         uses: emscripten-core/setup-emsdk@v16

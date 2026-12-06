@@ -3822,7 +3822,7 @@ void Zombie::DropHead(unsigned int theDamageFlags)
 	mHasHead = false;
 	SetupReanimForLostHead();
 	if (TestBit(theDamageFlags, DamageFlags::DAMAGE_DOESNT_LEAVE_BODY) ||
-		(mZombieType == ZOMBIE_DANCER && Cataclysm::ActiveVariant(*this) && static_cast<Image*>(mApp->mKingOfDancersCrown)))
+		(mZombieType == ZOMBIE_DANCER && Cataclysm::ActiveVariant(*this)))
 	{
 		return;
 	}
@@ -4861,17 +4861,12 @@ void Zombie::ApplyDayVariantArt()
 	}
 	else if (mZombieType == ZOMBIE_DANCER)
 	{
-		if (!mApp->mKingOfDancersCrown.mSharedImage)
-			mApp->mKingOfDancersCrown = mApp->GetSharedImage("cataclysm-art/king-of-dancers-crown.png");
-		if (static_cast<Image*>(mApp->mKingOfDancersCrown))
-		{
-			aReanim->AssignRenderGroupToTrack("anim_head1", mHasHead ? RENDER_GROUP_VARIANT_DETAILS : RENDER_GROUP_HIDDEN);
-			aReanim->AssignRenderGroupToPrefix("anim_head2", RENDER_GROUP_HIDDEN);
-			aReanim->AssignRenderGroupToPrefix("anim_hair", RENDER_GROUP_HIDDEN);
-			aReanim->AssignRenderGroupToPrefix("Zombie_disco_chops", RENDER_GROUP_HIDDEN);
-			aReanim->AssignRenderGroupToPrefix("Zombie_disco_glasses", RENDER_GROUP_HIDDEN);
-			aReanim->GetTrackInstanceByName("anim_head1")->mIgnoreColorOverride = true;
-		}
+		aReanim->AssignRenderGroupToTrack("anim_head1", mHasHead ? RENDER_GROUP_VARIANT_DETAILS : RENDER_GROUP_HIDDEN);
+		aReanim->AssignRenderGroupToPrefix("anim_head2", RENDER_GROUP_HIDDEN);
+		aReanim->AssignRenderGroupToPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+		aReanim->AssignRenderGroupToPrefix("Zombie_disco_chops", RENDER_GROUP_HIDDEN);
+		aReanim->AssignRenderGroupToPrefix("Zombie_disco_glasses", RENDER_GROUP_HIDDEN);
+		aReanim->GetTrackInstanceByName("anim_head1")->mIgnoreColorOverride = true;
 	}
 	else if (mZombieType == ZOMBIE_FOOTBALL)
 	{
@@ -6181,23 +6176,20 @@ void Zombie::DrawDancerReanim(Graphics* g)
 
 	if (mHasHead && Cataclysm::ActiveVariant(*this))
 	{
-		if (auto* aCrown = static_cast<Image*>(mApp->mKingOfDancersCrown))
-		{
-			auto* aHead = aBodyReanim->GetTrackInstanceByName("anim_head1");
-			auto* anOldImage = aHead->mImageOverride;
-			const auto anOldColor = aHead->mTrackColor;
-			const bool anOldGlow = aBodyReanim->mEnableExtraAdditiveDraw;
-			// Crown art is applied at draw time so save files keep the original track image ID.
-			aHead->mImageOverride = aCrown;
-			aHead->mTrackColor = mZombiePhase == PHASE_ZOMBIE_BURNED
-				? Color(0, 0, 0, aBodyReanim->mColorOverride.mAlpha)
-				: Color(255, 255, 255, aBodyReanim->mColorOverride.mAlpha);
-			aBodyReanim->mEnableExtraAdditiveDraw = false;
-			aBodyReanim->DrawRenderGroup(g, RENDER_GROUP_VARIANT_DETAILS);
-			aHead->mImageOverride = anOldImage;
-			aHead->mTrackColor = anOldColor;
-			aBodyReanim->mEnableExtraAdditiveDraw = anOldGlow;
-		}
+		auto* aHead = aBodyReanim->GetTrackInstanceByName("anim_head1");
+		auto* anOldImage = aHead->mImageOverride;
+		const auto anOldColor = aHead->mTrackColor;
+		const bool anOldGlow = aBodyReanim->mEnableExtraAdditiveDraw;
+		// Apply the diamond at draw time to preserve saved track image IDs.
+		aHead->mImageOverride = IMAGE_REANIM_DIAMOND;
+		aHead->mTrackColor = mZombiePhase == PHASE_ZOMBIE_BURNED
+			? Color(0, 0, 0, aBodyReanim->mColorOverride.mAlpha)
+			: Color(255, 255, 255, aBodyReanim->mColorOverride.mAlpha);
+		aBodyReanim->mEnableExtraAdditiveDraw = false;
+		aBodyReanim->DrawRenderGroup(g, RENDER_GROUP_VARIANT_DETAILS);
+		aHead->mImageOverride = anOldImage;
+		aHead->mTrackColor = anOldColor;
+		aBodyReanim->mEnableExtraAdditiveDraw = anOldGlow;
 	}
 
 	if (aDrawSpotLight)

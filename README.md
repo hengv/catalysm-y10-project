@@ -9,9 +9,9 @@ initialization, and local save-storage checks. Gameplay with imported assets
 still needs verification.
 
 No original PvZ game assets, personal saves, or compiled app bundles are included.
-Players must supply their own legally obtained game data. The optional custom
-King of Dancers crown image is also omitted pending confirmation of its
-redistribution rights; its image override is unavailable without that asset.
+Players must supply their own legally obtained game data. King of Dancers uses
+the diamond sprite from that game data for its head; no custom crown image is
+required or included.
 
 The [Browser build workflow](https://github.com/hengv/catalysm-y10-project/actions/workflows/web-build.yml)
 builds the modified WebAssembly engine on pushes to `main` or through
