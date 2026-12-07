@@ -1001,6 +1001,12 @@ static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePla
 		for (ZombieID& aTarget : thePlant.mKelpExtraTargetIDs)
 			SyncEnumU32(theContext, aTarget);
 	}
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+	{
+		theContext.SyncUInt32(thePlant.mTwinSunProductionCount);
+		if (thePlant.mTwinSunProductionCount >= 3)
+			theContext.mFailed = true;
+	}
 }
 
 static void SyncProjectileTailPortable(PortableSaveContext& theContext, Projectile& theProjectile)

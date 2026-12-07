@@ -226,6 +226,7 @@ public:
 	};
 	std::vector<ScaredyPulseSource> mScaredyPulseSources;
 	ZombieID                mKelpExtraTargetIDs[2] = {ZOMBIEID_NULL, ZOMBIEID_NULL};
+	uint32_t                mTwinSunProductionCount = 0;
 
 public:
 	Plant();

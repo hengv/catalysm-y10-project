@@ -10,6 +10,7 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / "src/Lawn/Plant.cpp").read_text()
 header = (root / "src/Lawn/Plant.h").read_text()
+save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
 
 
 def block(text, marker):
@@ -27,6 +28,7 @@ harness = r"""
 #include "Lawn/Cataclysm.h"
 #include <algorithm>
 #include <cassert>
+#include <deque>
 #include <iostream>
 #include <vector>
 """ + block(header, "enum PlantState :") + r""";
@@ -35,11 +37,13 @@ int RandRangeInt(int, int high) { return high; }
 int PvzpAnimateCurve(int, int, int, int, int, PvzpCurves) { return 100; }
 enum class FoleyType { FOLEY_SPAWN_SUN };
 struct Challenge { ChallengeState mChallengeState = STATECHALLENGE_NORMAL; };
+struct Plant;
 struct Board {
     Challenge challenge; Challenge* mChallenge = &challenge;
     int mCurrentWave = 1, mNumWaves = 10;
     bool award = false;
     std::vector<CoinType> drops;
+    std::vector<Plant*> mPlants;
     bool HasLevelAwardDropped() { return award; }
     void AddCoin(int, int, CoinType type, CoinMotion) { drops.push_back(type); }
 };
@@ -52,18 +56,54 @@ struct App {
 };
 namespace Cataclysm {
 const PlantTuning* PlantTuningFor(const Board*, SeedType) { return nullptr; }
+const World& ForBoard(const Board*) {
+    static const World world{1, 100, 100, 100, 150, 15};
+    return world;
+}
 }
 struct Plant {
+    static constexpr uint32_t ATTACK_RATE_SCALE = 200;
     App* mApp; Board* mBoard;
     SeedType mSeedType = SEED_SUNFLOWER, mImitaterType = SEED_NONE;
     PlantState mState = STATE_READY;
     int mStateCountdown = 0, mLaunchCounter = 2500, mLaunchRate = 2500;
     int mEatenFlashCountdown = 0, mX = 0, mY = 0;
+   uint32_t mTwinSunProductionCount = 0, mScaredyPulseStacks = 0;
+   bool mIsOnBoard = true, mDead = false, mSquished = false;
+   int mPlantHealth = 300;
+   PlantOnBungeeState mOnBungeeState = NOT_ON_BUNGEE;
     bool inPlay = true;
     bool IsInPlay() { return inPlay; }
+   bool MakesSun() const;
+   bool ProvidesAttackSpeedBoost() const;
+   uint32_t AttackSpeedUnits() const;
     void UpdateProductionPlant(int theProductionTicks);
 };
-""" + block(source, "void Plant::UpdateProductionPlant(") + r"""
+"""
+harness = harness.replace("struct Plant;\n", block(header, "enum PlantOnBungeeState :") + ";\nstruct Plant;\n", 1)
+harness += "\n".join(block(source, marker) for marker in (
+   "void Plant::UpdateProductionPlant(", "bool Plant::MakesSun() const",
+   "bool Plant::ProvidesAttackSpeedBoost() const", "uint32_t Plant::AttackSpeedUnits() const",
+))
+save_tail = block(save, "static void SyncPlantTailPortable(")
+twin_save = save_tail[save_tail.rindex("\tif (!theContext.mReading"):-1]
+harness += r"""
+struct Reader {
+   std::deque<uint32_t> values;
+   bool AtEnd() { return values.empty(); }
+};
+struct PortableSaveContext {
+   bool mReading = true, mFailed = false;
+   Reader reader; Reader* mReader = &reader;
+   std::deque<uint32_t> output;
+   void SyncUInt32(uint32_t& value) {
+       if (!mReading) { output.push_back(value); return; }
+       assert(!reader.AtEnd()); value = reader.values.front(); reader.values.pop_front();
+   }
+};
+void SyncTwin(PortableSaveContext& theContext, Plant& thePlant) {
+""" + twin_save + r"""
+}
 int main() {
     App app; Board board;
     for (SeedType copied : {SEED_NONE, SEED_SUNFLOWER}) {
@@ -90,9 +130,38 @@ int main() {
     Plant twin{&app, &board}; twin.mSeedType = SEED_TWINSUNFLOWER;
     board.drops.clear(); twin.UpdateProductionPlant(2500);
     assert(board.drops.size() == 2 && board.drops[0] == COIN_SUN && board.drops[1] == COIN_SUN);
-    std::cout << "Passed: Sunflower and transformed Imitater produce sun normally "
-                 "even with zero random rolls; boosted production, stop guards "
-                 "and Twin Sunflower drops are preserved.\n";
+    twin.UpdateProductionPlant(2500);
+    assert(board.drops.size() == 4 && twin.mTwinSunProductionCount == 2);
+    PortableSaveContext writer; writer.mReading = false; SyncTwin(writer, twin);
+    Plant resumed{&app, &board}; resumed.mSeedType = SEED_TWINSUNFLOWER;
+    PortableSaveContext reader; reader.reader.values = writer.output; SyncTwin(reader, resumed);
+    resumed.UpdateProductionPlant(2500);
+    assert(board.drops.size() == 7 && board.drops[6] == COIN_PURPLE_SUN);
+    assert(resumed.mTwinSunProductionCount == 0);
+    resumed.UpdateProductionPlant(7500);
+    assert(board.drops.size() == 14 && board.drops[13] == COIN_PURPLE_SUN);
+    Plant fresh{&app, &board}; fresh.mSeedType = SEED_TWINSUNFLOWER;
+    fresh.UpdateProductionPlant(2500);
+    assert(board.drops.size() == 16 && fresh.mTwinSunProductionCount == 1);
+    PortableSaveContext old; SyncTwin(old, fresh);
+    assert(!old.mFailed && fresh.mTwinSunProductionCount == 1);
+    PortableSaveContext invalid; invalid.reader.values = {3};
+    SyncTwin(invalid, fresh); assert(invalid.mFailed);
+    Plant attacker{&app, &board}; attacker.mSeedType = SEED_PEASHOOTER;
+    board.mPlants = {&twin, &resumed};
+    assert(attacker.AttackSpeedUnits() == 260);
+    resumed.mDead = true;
+    assert(attacker.AttackSpeedUnits() == 230);
+    resumed.mDead = false; resumed.mSquished = true;
+    assert(attacker.AttackSpeedUnits() == 230);
+    twin.mPlantHealth = 0;
+    assert(attacker.AttackSpeedUnits() == 200);
+    twin.mPlantHealth = 300;
+    assert(twin.AttackSpeedUnits() == 200);
+    std::cout << "Passed: normal/Imitater Sunflower production and stop guards; "
+                 "Twins keep two normal suns, add purple every third cycle per plant, "
+                 "persist cycle progress, and grant 15% attack speed each without "
+                 "boosting sun production.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="sunflower-production-test-") as directory:

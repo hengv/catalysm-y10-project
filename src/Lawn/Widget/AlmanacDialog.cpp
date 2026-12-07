@@ -394,7 +394,7 @@ void AlmanacDialog::DrawPlants(Graphics* g)
 	else if (mSelectedSeed == SEED_TANGLEKELP)
 		aDescriptionName = "Works on land or directly in water. Grabs its target and up to two more eligible zombies within one tile ahead or behind that target in the same lane, including submerged Snorkels. Drags them under and sacrifices itself. Roof planting needs a Flower Pot. Costs 25 sun; 12.5-second recharge.";
 	else if (mSelectedSeed == SEED_TWINSUNFLOWER)
-		aDescriptionName = "Cataclysm Adventure\n\nProduces two 50-sun pickups per drop. Each living Twin Sunflower adds +50% plant attack speed across the lawn. Two give 2x speed.";
+		aDescriptionName = "Costs 225 sun. Produces two 50-sun pickups per cycle. Every third cycle adds an uncollectable purple sun lasting 10 seconds. Each purple sun deals 1 damage every 8 ticks to all hostile on-board zombies, including flying, submerged and underground enemies. Armor applies; purple suns stack. Each living Twin adds +15% attack speed in Adventure.";
 	else if (mSelectedSeed == SEED_THREEPEATER)
 		aDescriptionName = "Costs 550 sun and fires in five lanes from any planting row. In Pool/Fog, the top three rows cover lanes 1-5 and the bottom three cover lanes 2-6. Peas deal 40 direct damage plus 20 splash within one tile ahead and behind the target in its lane, including the target. Normal recharge and firing cadence.";
 

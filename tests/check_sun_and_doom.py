@@ -31,7 +31,7 @@ harness = r"""
 #include <vector>
 
 enum CoinType { COIN_SUN, COIN_SMALLSUN, COIN_LARGESUN, COIN_RAINBOW_SUN,
-                COIN_SILVER, COIN_GOLD, COIN_DIAMOND, COIN_USABLE_SEED_PACKET };
+                COIN_SILVER, COIN_GOLD, COIN_DIAMOND, COIN_USABLE_SEED_PACKET, COIN_PURPLE_SUN };
 enum class GameScenes { SCENE_PLAYING, SCENE_AWARD, SCENE_MENU };
 enum class AttachmentID { ATTACHMENTID_NULL };
 enum class SeedType { SEED_DOOMSHROOM };
@@ -45,6 +45,7 @@ struct Plant;
 struct GridItem { int mGridItemCounter = 0; };
 struct Board {
     bool mPaused = false;
+    bool HasLevelAwardDropped() { return false; }
     CutScene cutscene;
     CutScene* mCutScene = &cutscene;
     std::vector<Plant*> mPlants;
@@ -81,6 +82,7 @@ struct Coin {
     AttachmentID mAttachmentID = AttachmentID::ATTACHMENTID_NULL;
     bool IsSun();
     void Update();
+    void UpdatePurpleSun() { assert(false); }
     int GetColor() { return 0; }
     void PlayCollectSound() { ++sounds; }
     void Collect() { ++collects; mIsBeingCollected = true; mFadeCount = 0; }

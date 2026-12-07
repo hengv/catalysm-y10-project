@@ -26,7 +26,8 @@ def block(text, marker):
     return text[start:end]
 
 save_tail = block(save, "static void SyncPlantTailPortable(")
-kelp_save = save_tail[save_tail.rindex("\tif (!theContext.mReading"):-1]
+kelp_save = block(save_tail[save_tail.index("thePlant.mScaredyPulseStacks = std::min"):],
+                  "if (!theContext.mReading")
 kelp_death = block(block(plant, "void Plant::Die()"),
                    "if (IsOnBoard() && mSeedType == SeedType::SEED_TANGLEKELP)")
 

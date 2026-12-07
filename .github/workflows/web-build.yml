@@ -40,6 +40,7 @@ jobs:
           python3 tests/check_seed_recharge.py
           python3 tests/check_land_kelp.py
           python3 tests/check_sunflower_production.py
+          python3 tests/check_purple_sun.py
 
       - name: Set up Emscripten
         uses: emscripten-core/setup-emsdk@v16

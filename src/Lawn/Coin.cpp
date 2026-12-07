@@ -424,7 +424,8 @@ bool Coin::IsMoney()
 
 bool Coin::IsSun()
 {
-	return mType == COIN_SUN || mType == COIN_SMALLSUN || mType == COIN_LARGESUN || mType == COIN_RAINBOW_SUN;
+	return mType == COIN_SUN || mType == COIN_SMALLSUN || mType == COIN_LARGESUN ||
+		mType == COIN_RAINBOW_SUN || mType == COIN_PURPLE_SUN;
 }
 
 bool Coin::IsPresentWithAdvice()
@@ -434,6 +435,9 @@ bool Coin::IsPresentWithAdvice()
 
 void Coin::ScoreCoin()
 {
+	if (mType == COIN_PURPLE_SUN)
+		return;
+
 	Die();
 
 	if (IsSun())
@@ -579,7 +583,7 @@ void Coin::UpdateFall()
 		if (mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_LAST_STAND || mBoard == nullptr ||
 			mBoard->mChallenge->mChallengeState == ChallengeState::STATECHALLENGE_LAST_STAND_ONSLAUGHT)
 		{
-			if (!IsLevelAward() && !IsPresentWithAdvice())
+			if (mType != COIN_PURPLE_SUN && !IsLevelAward() && !IsPresentWithAdvice())
 			{
 				mDisappearCounter++;
 				if (mDisappearCounter >= GetDisappearTime())
@@ -729,8 +733,28 @@ void Coin::UpdateCollected()
 	}
 }
 
+void Coin::UpdatePurpleSun()
+{
+	if (mCoinAge <= 1000 && mCoinAge % 8 == 0)
+	{
+		const Rect aScreen(0, 0, BOARD_WIDTH, BOARD_HEIGHT);
+		for (Zombie* aZombie : mBoard->mZombies)
+		{
+			if (!aZombie->mDead && !aZombie->IsDeadOrDying() && !aZombie->mMindControlled &&
+				aZombie->IsOnBoard() && aScreen.Intersects(aZombie->GetZombieRect()))
+				aZombie->TakeDamage(1, 0U);
+		}
+	}
+	if (mCoinAge >= 1000)
+		Die();
+}
+
 void Coin::Update()
 {
+	if (mType == COIN_PURPLE_SUN && (mDead || !mBoard || mBoard->mPaused ||
+		mApp->mGameScene != GameScenes::SCENE_PLAYING || mBoard->HasLevelAwardDropped()))
+		return;
+
 	mCoinAge++;
 	if (mApp->mGameScene != GameScenes::SCENE_PLAYING && mApp->mGameScene != GameScenes::SCENE_AWARD && mBoard && !mBoard->mCutScene->ShouldRunUpsellBoard())
 	{
@@ -738,10 +762,17 @@ void Coin::Update()
 	}
 
 	if (mApp->mGameScene == GameScenes::SCENE_PLAYING && mBoard && !mBoard->mPaused &&
-		!mDead && !mIsBeingCollected && IsSun() && mType != COIN_RAINBOW_SUN)
+		!mDead && !mIsBeingCollected && IsSun() && mType != COIN_RAINBOW_SUN && mType != COIN_PURPLE_SUN)
 	{
 		PlayCollectSound();
 		Collect();
+	}
+
+	if (mType == COIN_PURPLE_SUN)
+	{
+		UpdatePurpleSun();
+		if (mDead)
+			return;
 	}
 
 	if (mFadeCount != 0)
@@ -780,6 +811,9 @@ void Coin::Update()
 
 Color Coin::GetColor()
 {
+	if (mType == COIN_PURPLE_SUN)
+		return Color(190, 80, 255);
+
 	if (mType == COIN_RAINBOW_SUN)
 	{
 		static const Color COLORS[] = {
@@ -1041,7 +1075,7 @@ void Coin::FanOutCoins(CoinType theCoinType, int theNumCoins)
 
 void Coin::TryAutoCollectAfterLevelAward()
 {
-	if (mType == COIN_RAINBOW_SUN)
+	if (mType == COIN_RAINBOW_SUN || mType == COIN_PURPLE_SUN)
 		return;
 
 	bool aCanBeAutoCollected = false;
@@ -1067,7 +1101,7 @@ void Coin::TryAutoCollectAfterLevelAward()
 
 void Coin::Collect()
 {
-	if (mDead || mType == COIN_RAINBOW_SUN)
+	if (mDead || mType == COIN_RAINBOW_SUN || mType == COIN_PURPLE_SUN)
 		return;
 
 	mCollectX = mPosX;
@@ -1415,7 +1449,7 @@ void Coin::DroppedUsableSeed()
 void Coin::MouseDown([[maybe_unused]] int x, [[maybe_unused]] int y, int theClickCount)
 {
 	if (mBoard == nullptr || mBoard->mPaused || mApp->mGameScene != GameScenes::SCENE_PLAYING ||
-		mDead || mType == COIN_RAINBOW_SUN)
+		mDead || mType == COIN_RAINBOW_SUN || mType == COIN_PURPLE_SUN)
 	{
 		return;
 	}
@@ -1460,7 +1494,7 @@ bool Coin::MouseHitTest(int theX, int theY, HitResult* theHitResult)
 		aExtraClickSize = 15;
 	}
 
-	bool aCanHitCoin = mType != COIN_RAINBOW_SUN;
+	bool aCanHitCoin = mType != COIN_RAINBOW_SUN && mType != COIN_PURPLE_SUN;
 	if (mDead || mIsBeingCollected)
 	{
 		aCanHitCoin = false;

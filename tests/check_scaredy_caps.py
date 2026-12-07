@@ -27,7 +27,8 @@ def block(text, marker):
 
 save_tail = block(save, "static void SyncPlantTailPortable(")
 source_tail = save_tail[save_tail.index("\t// Older saves retain their total bonus;"):
-                        save_tail.rindex("\n\tif (!theContext.mReading")]
+                        save_tail.index("\n\tif (!theContext.mReading",
+                                        save_tail.index("thePlant.mScaredyPulseStacks = std::min"))]
 harness = r"""
 #include "Lawn/Cataclysm.h"
 #include <algorithm>
