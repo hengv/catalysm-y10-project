@@ -1049,8 +1049,6 @@ void Plant::UpdateProductionPlant(int theProductionTicks)
 	}
 	while (mLaunchCounter <= 0)
 	{
-		const bool aSunflowerWipe = mSeedType == SEED_SUNFLOWER &&
-			Cataclysm::ForBoard(mBoard).number > 0 && Sexy::Rand(1000) == 0;
 		const auto* aTuning = Cataclysm::PlantTuningFor(mBoard, mSeedType);
 		const int aLaunchRate = aTuning && aTuning->launchRate ? aTuning->launchRate : mLaunchRate;
 		mLaunchCounter += RandRangeInt(aLaunchRate - 150, aLaunchRate);
@@ -1095,29 +1093,6 @@ void Plant::UpdateProductionPlant(int theProductionTicks)
 			{
 				mBoard->AddCoin(mX, mY, CoinType::COIN_SILVER, CoinMotion::COIN_MOTION_COIN);
 			}
-		}
-
-		if (aSunflowerWipe)
-		{
-			mApp->PlaySample(SOUND_DOOMSHROOM);
-			mApp->AddPvzpParticle(mX + mWidth / 2, mY + mHeight / 2,
-				static_cast<int>(RenderLayer::RENDER_LAYER_TOP), PARTICLE_DOOM);
-			mBoard->ShakeBoard(3, -4);
-			const Rect aScreen(0, 0, BOARD_WIDTH, BOARD_HEIGHT);
-			for (Zombie* aZombie : mBoard->mZombies)
-			{
-				if (!aZombie->mDead && aZombie->IsOnBoard() && aScreen.Intersects(aZombie->GetZombieRect()))
-					aZombie->DieNoLoot();
-			}
-			for (Plant* aPlant : mBoard->mPlants)
-			{
-				if (!aPlant->mDead && aPlant->IsOnBoard())
-				{
-					aPlant->mPlantHealth = 0;
-					aPlant->Die();
-				}
-			}
-			return;
 		}
 	}
 }

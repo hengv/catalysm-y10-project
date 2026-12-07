@@ -151,7 +151,7 @@ const char* DayPlantAbility(SeedType theSeed)
     switch (theSeed)
     {
     case SEED_PEASHOOTER: return "Each pea has a 50% chance to pass through its first zombie and hit one more.";
-    case SEED_SUNFLOWER: return "Produces 50 sun per drop. Each production has a 0.1% chance to instantly destroy all on-screen zombies and all plants, including itself.";
+    case SEED_SUNFLOWER: return "Produces 50 sun per drop.";
     case SEED_WALLNUT: return "When destroyed, deals 300 damage to each enemy centered on its tile.";
     case SEED_POTATOMINE: return "Explodes twice, staying armed after its first blast. Hits enemies centered on its own tile and zombies eating it, including Pole Vaulters that land on it.";
     default: return nullptr;
