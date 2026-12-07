@@ -1301,8 +1301,10 @@ void Plant::UpdateTanglekelp()
 			const Rect aMainRect = aZombie->GetZombieRect();
 			const int aCenterX = aMainRect.mX + aMainRect.mWidth / 2;
 			const int aDamageRangeFlags = GetDamageRangeFlags(PlantWeapon::WEAPON_PRIMARY);
-			for (ZombieID& aTarget : mKelpExtraTargetIDs)
+			const int anExtraTargetCount = mBoard->IsPoolSquare(mPlantCol, mRow) ? 2 : 0;
+			for (int i = 0; i < anExtraTargetCount; ++i)
 			{
+				ZombieID& aTarget = mKelpExtraTargetIDs[i];
 				Zombie* aClosest = nullptr;
 				int aClosestDistance = 81;
 				for (Zombie* aCandidate : mBoard->mZombies)
@@ -5515,7 +5517,7 @@ int Plant::GetRefreshTime(SeedType theSeedType, SeedType theImitaterType)
 	if (aSeed == SEED_SNOWPEA)
 		return 600;
 	if (aSeed == SEED_TANGLEKELP)
-		return 1250;
+		return 2000;
 
 	return Cataclysm::SeedRechargeTime(theSeedType, theImitaterType, GetBaseRefreshTime(theSeedType, theImitaterType));
 }

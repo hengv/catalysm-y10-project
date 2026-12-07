@@ -51,18 +51,18 @@ int main() {
             seed.mPacketType = SEED_IMITATER;
             seed.mImitaterType = SEED_TANGLEKELP;
         }
-        for (int oldDuration : {3000, 1800}) {
+        for (int oldDuration : {3000, 1800, 1250}) {
             seed.mRefreshTime = oldDuration;
             seed.mRefreshCounter = 500;
             seed.UpdateRechargeAfterLoad();
-            assert(seed.mRefreshTime == 1250);
+            assert(seed.mRefreshTime == 2000);
             assert(seed.mRefreshCounter == 500);
             assert(seed.mRefreshing && !seed.mActive);
         }
-        seed.mRefreshCounter = 1500;
+        seed.mRefreshCounter = 2500;
         seed.mRefreshTime = 3000;
         seed.UpdateRechargeAfterLoad();
-        assert(seed.mRefreshTime == 1250 && seed.mRefreshCounter > seed.mRefreshTime);
+        assert(seed.mRefreshTime == 2000 && seed.mRefreshCounter > seed.mRefreshTime);
         seed.mRefreshTime = 2000;
         seed.UpdateRechargeAfterLoad();
         assert(seed.mRefreshTime == 2000);
@@ -72,11 +72,11 @@ int main() {
         seed.mRefreshTime = 3000; seed.mActive = true;
         seed.UpdateRechargeAfterLoad();
         assert(seed.mRefreshTime == 3000);
-        assert(Plant::GetRefreshTime(seed.mPacketType, seed.mImitaterType) == 1250);
+        assert(Plant::GetRefreshTime(seed.mPacketType, seed.mImitaterType) == 2000);
     }
     assert(Plant::GetRefreshTime(SEED_SNOWPEA, SEED_NONE) == 600);
     assert(Plant::GetRefreshTime(SEED_POTATOMINE, SEED_NONE) == 1500);
-    std::cout << "Passed: Kelp and Imitater recharge in 12.5 seconds; old saved "
+    std::cout << "Passed: Kelp and Imitater recharge in 20 seconds; old saved "
                  "cooldowns migrate without losing elapsed time or altering "
                  "initial waits, custom deadlines, or active packets.\n";
 }

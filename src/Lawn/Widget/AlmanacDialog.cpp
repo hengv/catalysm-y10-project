@@ -392,11 +392,11 @@ void AlmanacDialog::DrawPlants(Graphics* g)
 	else if (mSelectedSeed == SEED_SQUASH)
 		aDescriptionName = "Winds up for 1.79 seconds, then strikes in 0.01 seconds while tracking its chosen eligible target. The main slam deals 1,800 damage. Its 3x3 aftershock deals 300 damage outside the main hit and freezes eligible zombies for 4 seconds. Normal freeze immunities apply.";
 	else if (mSelectedSeed == SEED_TANGLEKELP)
-		aDescriptionName = "Works on land or directly in water. Grabs its target and up to two more eligible zombies within one tile ahead or behind that target in the same lane, including submerged Snorkels. Drags them under and sacrifices itself. Roof planting needs a Flower Pot. Costs 25 sun; 12.5-second recharge.";
+		aDescriptionName = "Works on land or directly in water. On land, grabs one target. In water, also grabs up to two more eligible zombies within one tile ahead or behind its target in the same lane, including submerged Snorkels. Drags them under and sacrifices itself. Roof planting needs a Flower Pot. Costs 25 sun; 20-second recharge.";
 	else if (mSelectedSeed == SEED_GATLINGPEA)
 		aDescriptionName = "Costs 350 sun to upgrade a Repeater. Fires six peas per burst, each dealing 40 damage to up to two zombies at full strength. Ramps gradually to twice its firing speed over 15 seconds of continued fire; resets after 5 seconds without firing. The side bar shows acceleration and current attack speed.";
 	else if (mSelectedSeed == SEED_TWINSUNFLOWER)
-		aDescriptionName = "Costs 225 sun. Produces two 50-sun pickups per cycle. Every third cycle adds an uncollectable purple sun lasting 10 seconds. Each purple sun deals 1 damage every 8 ticks to all hostile on-board zombies, including flying, submerged and underground enemies. Armor applies; purple suns stack. Each living Twin adds +15% attack speed in Adventure.";
+		aDescriptionName = "Costs 225 sun. Produces two 50-sun pickups per cycle. Every third cycle adds an uncollectable purple sun lasting 10 seconds. Each purple sun deals 20 damage exactly once per second to all hostile on-board zombies, including flying, submerged and underground enemies. Armor applies; purple suns stack. Each living Twin adds +15% attack speed in Adventure.";
 	else if (mSelectedSeed == SEED_THREEPEATER)
 		aDescriptionName = "Costs 550 sun and fires in five lanes from any planting row. In Pool/Fog, the top three rows cover lanes 1-5 and the bottom three cover lanes 2-6. Peas deal 40 direct damage plus 20 splash within one tile ahead and behind the target in its lane, including the target. Normal recharge and firing cadence.";
 

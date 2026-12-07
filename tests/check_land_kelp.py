@@ -273,22 +273,23 @@ int main() {
                 board.mZombies.push_back(&swarm[i]);
             }
             kelp.UpdateTanglekelp();
+            const int captureLimit = water ? 3 : 1;
             for (int i = 0; i < count; ++i) {
-                if (swarm[i].vines != (i < 3))
+                if (swarm[i].vines != (i < captureLimit))
                     std::cerr << "Kelp grab mismatch: water=" << water << " count=" << count
                               << " index=" << i << " vines=" << swarm[i].vines
                               << " targets=" << kelp.mTargetZombieID << ","
                               << kelp.mKelpExtraTargetIDs[0] << "," << kelp.mKelpExtraTargetIDs[1] << "\n";
-                assert(swarm[i].vines == (i < 3));
-                assert(swarm[i].IsTangleKelpTarget() == (i < 3));
+                assert(swarm[i].vines == (i < captureLimit));
+                assert(swarm[i].IsTangleKelpTarget() == (i < captureLimit));
             }
             Plant other{&board, &app};
             board.mPlants.push_back(&other);
-            assert((other.FindTargetZombie(2, WEAPON_PRIMARY) != nullptr) == (count > 3));
+            assert((other.FindTargetZombie(2, WEAPON_PRIMARY) != nullptr) == (count > captureLimit));
             board.mPlants.pop_back();
             kelp.mStateCountdown = 50;
             kelp.UpdateTanglekelp();
-            for (int i = 0; i < count; ++i) assert(swarm[i].drags == (i < 3));
+            for (int i = 0; i < count; ++i) assert(swarm[i].drags == (i < captureLimit));
 
             PortableSaveContext writing;
             writing.mReading = false; SyncKelp(writing, kelp);
@@ -301,12 +302,12 @@ int main() {
             board.mPlants = {&resumed};
             resumed.mStateCountdown = 0; resumed.UpdateTanglekelp();
             resumed.Die();
-            for (int i = 0; i < count; ++i) assert(swarm[i].kills == (i < 3));
+            for (int i = 0; i < count; ++i) assert(swarm[i].kills == (i < captureLimit));
         }
     }
     // Both inclusive radius edges, no chaining beyond the main target, and exclusions.
     kelp = Plant{&board, &app}; board.mPlants = {&kelp};
-    board.mGridSquareType[4][2] = GRIDSQUARE_GRASS;
+    board.mGridSquareType[4][2] = GRIDSQUARE_POOL;
     std::vector<Zombie> edge(11, Zombie{&board, &app});
     board.mZombies.clear();
     for (Zombie& z : edge) board.mZombies.push_back(&z);
@@ -349,7 +350,7 @@ int main() {
     for (int i = 0; i < 10; ++i) assert(edge[i].kills == 0);
     std::cout << "Passed: land/water/roof planting, occupied tiles and hazards, "
                  "land and submerged targets, normal immunities/range, and "
-                 "single-target grab/kill lifecycle on land and water.\n";
+                 "one-target land grabs, three-target water grabs and saved grab/kill lifecycle.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="land-kelp-test-") as directory:

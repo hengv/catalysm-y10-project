@@ -2304,13 +2304,14 @@ static void FixBoardAfterLoad(Board* theBoard)
 				aZombie->mCataclysmBalanceRevision = 1;
 			}
 
-			if (aZombie->mZombieType == ZOMBIE_ZAMBONI && aZombie->mCataclysmBalanceRevision < 2 &&
+			if (aZombie->mZombieType == ZOMBIE_ZAMBONI && aZombie->mCataclysmBalanceRevision < 3 &&
 				Cataclysm::HasZombieAbilities(theBoard) && aZombie->mFromWave >= 0 &&
 				aZombie->mBodyHealth > 0 && !aZombie->IsDeadOrDying())
 			{
-				aZombie->mBodyHealth *= 3;
-				aZombie->mBodyMaxHealth *= 3;
-				aZombie->mCataclysmBalanceRevision = 2;
+				const int anOldMultiplier = aZombie->mCataclysmBalanceRevision < 2 ? 1 : 3;
+				aZombie->mBodyHealth = std::max(1, aZombie->mBodyHealth * 2 / anOldMultiplier);
+				aZombie->mBodyMaxHealth = aZombie->mBodyMaxHealth * 2 / anOldMultiplier;
+				aZombie->mCataclysmBalanceRevision = 3;
 			}
 
 			switch (aZombie->mZombieType)

@@ -735,14 +735,14 @@ void Coin::UpdateCollected()
 
 void Coin::UpdatePurpleSun()
 {
-	if (mCoinAge <= 1000 && mCoinAge % 8 == 0)
+	if (mCoinAge <= 1000 && mCoinAge % 100 == 0)
 	{
 		const Rect aScreen(0, 0, BOARD_WIDTH, BOARD_HEIGHT);
 		for (Zombie* aZombie : mBoard->mZombies)
 		{
 			if (!aZombie->mDead && !aZombie->IsDeadOrDying() && !aZombie->mMindControlled &&
 				aZombie->IsOnBoard() && aScreen.Intersects(aZombie->GetZombieRect()))
-				aZombie->TakeDamage(1, 0U);
+				aZombie->TakeDamage(20, 0U);
 		}
 	}
 	if (mCoinAge >= 1000)

@@ -208,7 +208,7 @@ void Zombie::TestStats() {
 }
 
 void MigrateZamboni(Board* theBoard, Zombie* aZombie) {
-""" + block(save, "if (aZombie->mZombieType == ZOMBIE_ZAMBONI && aZombie->mCataclysmBalanceRevision < 2") + r"""
+""" + block(save, "if (aZombie->mZombieType == ZOMBIE_ZAMBONI && aZombie->mCataclysmBalanceRevision < 3") + r"""
 }
 
 int main() {
@@ -320,22 +320,28 @@ int main() {
         assert(std::abs(Cataclysm::WalkMultiplier(ice) - 8.0f) < 0.0001f);
     }
     ice.TestStats();
-    assert(ice.mBodyHealth == 7086);
+    assert(ice.mBodyHealth == 4724);
     Zombie regular{land.mApp, &land};
     regular.mVariant = false;
     regular.TestStats();
-    assert(regular.mBodyHealth == 4050);
-    for (int previousMax : {1350, 2362}) {
+    assert(regular.mBodyHealth == 2700);
+    for (int revision : {0, 1, 2}) for (int previousMax : {1350, 2362}) {
         Zombie saved{land.mApp, &land};
-        saved.mBodyMaxHealth = previousMax;
-        saved.mBodyHealth = previousMax / 2;
-        const int previousHealth = saved.mBodyHealth;
+        const int oldMultiplier = revision < 2 ? 1 : 3;
+        saved.mCataclysmBalanceRevision = revision;
+        saved.mBodyMaxHealth = previousMax * oldMultiplier;
+        saved.mBodyHealth = previousMax / 2 * oldMultiplier;
         MigrateZamboni(&land, &saved);
-        assert(saved.mBodyMaxHealth == previousMax * 3 && saved.mBodyHealth == previousHealth * 3);
-        assert(saved.mCataclysmBalanceRevision == 2);
+        assert(saved.mBodyMaxHealth == previousMax * 2 && saved.mBodyHealth == previousMax / 2 * 2);
+        assert(saved.mCataclysmBalanceRevision == 3);
         MigrateZamboni(&land, &saved);
-        assert(saved.mBodyMaxHealth == previousMax * 3 && saved.mBodyHealth == previousHealth * 3);
+        assert(saved.mBodyMaxHealth == previousMax * 2 && saved.mBodyHealth == previousMax / 2 * 2);
     }
+    Zombie nearlyDead{land.mApp, &land};
+    nearlyDead.mCataclysmBalanceRevision = 2;
+    nearlyDead.mBodyHealth = 1; nearlyDead.mBodyMaxHealth = 4050;
+    MigrateZamboni(&land, &nearlyDead);
+    assert(nearlyDead.mBodyHealth == 1 && nearlyDead.mBodyMaxHealth == 2700);
     int variantCount = 0;
     for (choice = 0; choice < 100; ++choice)
         variantCount += Cataclysm::RollVariant(land, ZOMBIE_ZAMBONI).variant;
@@ -393,7 +399,7 @@ int main() {
     assert(!Cataclysm::VariantAllowed(&land, ZOMBIE_ZAMBONI));
     assert(Cataclysm::WalkMultiplier(ice) == 1.0f);
     std::cout << "Passed: first-column graves blocked, water graves in other columns, "
-                 "restored walking Flag trails, 8x Zombonis with triple health, "
+                 "restored walking Flag trails, 8x Zombonis with double health and one-time save migration, "
                  "15% Black Ice rolls and one-second legal adjacent-lane switches.\n";
 }
 """

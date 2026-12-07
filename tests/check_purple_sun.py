@@ -63,9 +63,9 @@ struct Zombie {
     bool IsDeadOrDying() { return dying || mDead; }
     bool IsOnBoard() { return onBoard; }
     void TakeDamage(int damage, unsigned flags) {
-        assert(damage == 1 && flags == 0);
+        assert(damage == 20 && flags == 0);
         ++hits;
-        if (armor > 0) --armor; else --health;
+        if (armor > 0) armor -= damage; else health -= damage;
     }
 };
 struct CutScene { bool ShouldRunUpsellBoard() { return false; } };
@@ -162,37 +162,39 @@ int main() {
     for (int tick = 1; tick <= 999; ++tick) {
         sun.Update();
         assert(!sun.mDead && sun.mFadeCount == 0 && !sun.mIsBeingCollected);
-        assert(zombies[0].hits == tick / 8);
+        assert(zombies[0].hits == tick / 100);
     }
     sun.Update();
     assert(sun.mDead && sun.mCoinAge == 1000);
     for (int i = 0; i < 4; ++i) {
-        assert(zombies[i].hits == 125 && zombies[i].armor == 875 && zombies[i].health == 1000);
+        assert(zombies[i].hits == 10 && zombies[i].armor == 800 && zombies[i].health == 1000);
     }
     for (int i = 4; i < 9; ++i) assert(zombies[i].hits == 0);
-    sun.Update(); assert(zombies[0].hits == 125);
+    sun.Update(); assert(zombies[0].hits == 10);
     Coin first{&app, &board}, second{&app, &board};
-    for (int tick = 0; tick < 8; ++tick) { first.Update(); second.Update(); }
-    assert(zombies[0].hits == 127);
-    board.mPaused = true; first.Update(); assert(first.mCoinAge == 8);
-    board.mPaused = false; board.award = true; first.Update(); assert(first.mCoinAge == 8);
+    for (int tick = 0; tick < 100; ++tick) { first.Update(); second.Update(); }
+    assert(zombies[0].hits == 12);
+    for (int tick = 0; tick < 37; ++tick) first.Update();
+    assert(zombies[0].hits == 12);
+    board.mPaused = true; first.Update(); assert(first.mCoinAge == 137);
+    board.mPaused = false; board.award = true; first.Update(); assert(first.mCoinAge == 137);
     board.award = false;
     for (GameScenes scene : {SCENE_AWARD, SCENE_MENU}) {
-        app.mGameScene = scene; first.Update(); assert(first.mCoinAge == 8);
+        app.mGameScene = scene; first.Update(); assert(first.mCoinAge == 137);
     }
     app.mGameScene = SCENE_PLAYING;
     // Both age and type are existing serialized Coin fields: copied state resumes mid-pulse.
     Coin resumed = first;
-    for (int tick = 0; tick < 7; ++tick) resumed.Update();
-    assert(zombies[0].hits == 127);
-    resumed.Update(); assert(zombies[0].hits == 128);
+    for (int tick = 0; tick < 62; ++tick) resumed.Update();
+    assert(zombies[0].hits == 12);
+    resumed.Update(); assert(zombies[0].hits == 13);
     resumed.mCoinAge = 999; resumed.Update();
-    assert(resumed.mDead && zombies[0].hits == 129);
+    assert(resumed.mDead && zombies[0].hits == 14);
     Coin unbound{&app, nullptr}; unbound.Update(); assert(unbound.mCoinAge == 0);
     Coin normal{&app, &board}; normal.mType = COIN_SUN; normal.Update();
     assert(normal.collects == 1 && normal.sounds == 1);
     std::cout << "Passed: purple suns cannot be collected or clicked, tint purple, "
-                 "pulse every 8 ticks for exactly 10 seconds, stack independently, "
+                 "deal 20 damage only once every 100 ticks for exactly 10 seconds, stack independently, "
                  "hit hostile flying/submerged/underground targets with normal armor, "
                  "and stop during pause, menus, awards and after expiry.\n";
 }
