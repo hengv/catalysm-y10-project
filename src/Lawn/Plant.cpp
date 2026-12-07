@@ -641,8 +641,6 @@ int Plant::GetDamageRangeFlags(PlantWeapon thePlantWeapon)
 	case SeedType::SEED_SQUASH:
 		return 13;
 	case SeedType::SEED_FUMESHROOM:
-		return (1 << DAMAGES_GROUND) | (1 << DAMAGES_FLYING) | (1 << DAMAGES_SUBMERGED) |
-			(1 << DAMAGES_OFF_GROUND) | (1 << DAMAGES_UNDERGROUND);
 	case SeedType::SEED_PUFFSHROOM:
 	case SeedType::SEED_SEASHROOM:
 	case SeedType::SEED_GLOOMSHROOM:
@@ -695,7 +693,6 @@ void Plant::DoRowAreaDamage(int theDamage, unsigned int theDamageFlags)
 {
 	int aDamageRangeFlags = GetDamageRangeFlags(PlantWeapon::WEAPON_PRIMARY);
 	Rect aAttackRect = GetPlantAttackRect(PlantWeapon::WEAPON_PRIMARY);
-	const bool aIgnoresElevation = mSeedType == SEED_FUMESHROOM;
 
 	for (Zombie* aZombie : mBoard->mZombies)
 	{
@@ -710,7 +707,7 @@ void Plant::DoRowAreaDamage(int theDamage, unsigned int theDamageFlags)
 		else if (aDiffY)
 			continue;
 
-		if ((aIgnoresElevation || aZombie->mOnHighGround == IsOnHighGround()) && aZombie->EffectedByDamage(aDamageRangeFlags))
+		if (aZombie->mOnHighGround == IsOnHighGround() && aZombie->EffectedByDamage(aDamageRangeFlags))
 		{
 			Rect aZombieRect = aZombie->GetZombieRect();
 			if (GetRectOverlap(aAttackRect, aZombieRect) > 0)
@@ -5139,6 +5136,8 @@ Zombie* Plant::FindTargetZombie(int theRow, PlantWeapon thePlantWeapon)
 		}
 
 		uint32_t aZombieDamageRangeFlags = aDamageRangeFlags;
+		if (mSeedType == SEED_FUMESHROOM && aZombie->mOnHighGround != IsOnHighGround())
+			continue;
 		if (aTunedChomper && aZombie->mZombieType == ZOMBIE_POLEVAULTER)
 			SetBit(aZombieDamageRangeFlags, static_cast<int>(DamageRangeFlags::DAMAGES_OFF_GROUND), true);
 		if (aZombie->EffectedByDamage(aZombieDamageRangeFlags))

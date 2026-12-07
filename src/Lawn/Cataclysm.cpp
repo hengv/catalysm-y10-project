@@ -178,7 +178,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_DIGGER: return "Spawns a Buckethead every 2.5 tiles of underground travel.";
     case ZOMBIE_POGO: return "Moves at 4.5 times vanilla speed. Bounces take 30% of the usual time and crush plants it jumps over. Fixed-range jumps are unchanged.";
     case ZOMBIE_BUNGEE: return "Crushes its landing tile and delivers a random non-boss zombie with normal variant odds. Umbrella Leaf still blocks it.";
-    case ZOMBIE_LADDER: return "Has triple body and ladder health, 3.5 times walking speed, and unlimited ladders.";
+    case ZOMBIE_LADDER: return "Has triple body and ladder health, 3.5 times walking speed, and unlimited ladders. Places ladders on all grounded plant types, including attackers, supports and spikes, not just walls.";
     case ZOMBIE_GARGANTUAR: return "At half health, jumps toward the house and throws four Imps instead of one.";
     case ZOMBIE_IMP: return "Has five times vanilla health and bite rate, and 6.5 times walking speed.";
     case ZOMBIE_PEA_HEAD: return "Shoots ten times as often.";

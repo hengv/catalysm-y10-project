@@ -35,6 +35,7 @@ jobs:
           python3 tests/check_breaches.py
           python3 tests/check_king_diamond.py
           python3 tests/check_threepeater.py
+          python3 tests/check_targeting_rules.py
 
       - name: Set up Emscripten
         uses: emscripten-core/setup-emsdk@v16

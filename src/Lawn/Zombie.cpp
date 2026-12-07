@@ -7007,18 +7007,25 @@ bool Zombie::CanTargetPlant(Plant* thePlant, ZombieAttackType theAttackType)
 	if (mApp->IsWallnutBowlingLevel() && theAttackType != ZombieAttackType::ATTACKTYPE_VAULT)
 		return false;
 
-	if (thePlant->NotOnGround() || thePlant->mSeedType == SeedType::SEED_TANGLEKELP)
+	if (thePlant->NotOnGround() ||
+		(thePlant->mSeedType == SeedType::SEED_TANGLEKELP && theAttackType != ATTACKTYPE_LADDER))
 		return false;
 
 	if (!mInPool && mBoard->IsPoolSquare(thePlant->mPlantCol, thePlant->mRow))
-		return false;
+	{
+		// Graves and Bungees can deliver land-only zombies directly onto water.
+		const bool aLandZombieOnWater = !ZombieTypeCanGoInPool(mZombieType) && !IsFlying() &&
+			mBoard->IsPoolSquare(mBoard->PixelToGridXKeepOnBoard(mX + 60, mY), mRow);
+		if (!aLandZombieOnWater)
+			return false;
+	}
 
 	if (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING)
 	{
 		return thePlant->mSeedType == SeedType::SEED_POTATOMINE && thePlant->mState == PlantState::STATE_NOTREADY;
 	}
 
-	if (thePlant->IsSpiky())
+	if (thePlant->IsSpiky() && theAttackType != ATTACKTYPE_LADDER)
 	{
 		return
 			mZombieType == ZombieType::ZOMBIE_GARGANTUAR ||
@@ -7043,16 +7050,7 @@ bool Zombie::CanTargetPlant(Plant* thePlant, ZombieAttackType theAttackType)
 
 	if (mZombiePhase == ZombiePhase::PHASE_LADDER_CARRYING || mZombiePhase == ZombiePhase::PHASE_LADDER_PLACING)
 	{
-		bool aPlaceLadder = false;
-		if (thePlant->mSeedType == SeedType::SEED_WALLNUT || thePlant->mSeedType == SeedType::SEED_TALLNUT || thePlant->mSeedType == SeedType::SEED_PUMPKINSHELL)
-		{
-			aPlaceLadder = true;
-		}
-
-		if (mBoard->GetLadderAt(thePlant->mPlantCol, thePlant->mRow))
-		{
-			aPlaceLadder = false;
-		}
+		const bool aPlaceLadder = !mBoard->GetLadderAt(thePlant->mPlantCol, thePlant->mRow);
 
 		if ((theAttackType == ZombieAttackType::ATTACKTYPE_CHEW && aPlaceLadder) || (theAttackType == ZombieAttackType::ATTACKTYPE_LADDER && !aPlaceLadder))
 		{
@@ -7060,7 +7058,7 @@ bool Zombie::CanTargetPlant(Plant* thePlant, ZombieAttackType theAttackType)
 		}
 	}
 
-	if (theAttackType == ZombieAttackType::ATTACKTYPE_CHEW)
+	if (theAttackType == ZombieAttackType::ATTACKTYPE_CHEW || theAttackType == ATTACKTYPE_LADDER)
 	{
 		Plant* aTopPlant = mBoard->GetTopPlantAt(thePlant->mPlantCol, thePlant->mRow, PlantPriority::TOPPLANT_EATING_ORDER);
 		if (aTopPlant != thePlant && aTopPlant && CanTargetPlant(aTopPlant, theAttackType))
@@ -7649,16 +7647,13 @@ void Zombie::CheckForPool()
 
 	if (!mInPool && aIsPoolSquare)
 	{
+		mZombieHeight = ZombieHeight::HEIGHT_IN_TO_POOL;
+		mInPool = true;
+		PoolSplash(true);
 		if (mBoard->mIceTrapCounter > 0)
 		{
 			mIceTrapCounter = mBoard->mIceTrapCounter;
 			ApplyChill(true);
-		}
-		else
-		{
-			mZombieHeight = ZombieHeight::HEIGHT_IN_TO_POOL;
-			mInPool = true;
-			PoolSplash(true);
 		}
 	}
 	else if (mInPool && !aIsPoolSquare)

@@ -384,7 +384,7 @@ void AlmanacDialog::DrawPlants(Graphics* g)
 	else if (mSelectedSeed == SEED_HYPNOSHROOM)
 		aDescriptionName = "An awake Hypno-shroom is consumed by the first zombie that bites it and instantly kills that zombie.";
 	else if (mSelectedSeed == SEED_FUMESHROOM)
-		aDescriptionName = "Sends fumes forward to the far end of its lane, with a matching lane-length animation. Each fume deals 40 damage per zombie and passes through screen doors. Attacks at vanilla Repeater cadence.";
+		aDescriptionName = "Sends fumes forward to the far end of its lane. Each fume deals 40 damage and passes through screen doors at vanilla Repeater cadence. Normal target and elevation restrictions apply: no flying Balloons, tunneling Diggers, or submerged Snorkels.";
 	else if (mSelectedSeed == SEED_SCAREDYSHROOM)
 		aDescriptionName = "Scaredy-shroom can share a tile with another plant, planted in either order. One per tile; normal terrain requirements apply. Every 10 seconds while awake, it gives nearby plants +5% damage and sun production speed. Each source grants at most +100% per plant, with a combined +600% cap per plant. Earned bonuses persist after sources are removed; replacements cannot bypass the total cap.";
 	else if (mSelectedSeed == SEED_DOOMSHROOM)
