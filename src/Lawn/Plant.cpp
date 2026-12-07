@@ -5455,6 +5455,8 @@ int Plant::GetRefreshTime(SeedType theSeedType, SeedType theImitaterType)
 		return 1500;
 	if (aSeed == SEED_SNOWPEA)
 		return 600;
+	if (aSeed == SEED_TANGLEKELP)
+		return 1250;
 
 	return Cataclysm::SeedRechargeTime(theSeedType, theImitaterType, GetBaseRefreshTime(theSeedType, theImitaterType));
 }
