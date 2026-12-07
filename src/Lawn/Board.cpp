@@ -2927,7 +2927,8 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
 		return PlantingReason::PLANTING_NOT_HERE;
 	}
 	Plant* aNormalPlant = aPlantOnLawn.mNormalPlant;
-	if (theSeedType == SeedType::SEED_LILYPAD || theSeedType == SeedType::SEED_TANGLEKELP || theSeedType == SeedType::SEED_SEASHROOM)
+	if (theSeedType == SeedType::SEED_LILYPAD || theSeedType == SeedType::SEED_SEASHROOM ||
+		(theSeedType == SeedType::SEED_TANGLEKELP && IsPoolSquare(theGridX, theGridY)))
 	{
 		if (!IsPoolSquare(theGridX, theGridY))
 		{
@@ -9394,7 +9395,7 @@ unsigned int Board::SeedNotRecommendedForLevel(SeedType theSeedType)
 	{
 		SetBit(aNotRec, NotRecommend::NOT_RECOMMENDED_ON_ROOF, true);
 	}
-	if (!StageHasPool() && Plant::IsAquatic(theSeedType))
+	if (!StageHasPool() && Plant::IsAquatic(theSeedType) && theSeedType != SeedType::SEED_TANGLEKELP)
 	{
 		SetBit(aNotRec, NotRecommend::NOT_RECOMMENDED_NEEDS_POOL, true);
 	}

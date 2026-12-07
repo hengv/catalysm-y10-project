@@ -5136,7 +5136,8 @@ Zombie* Plant::FindTargetZombie(int theRow, PlantWeapon thePlantWeapon)
 		}
 
 		uint32_t aZombieDamageRangeFlags = aDamageRangeFlags;
-		if (mSeedType == SEED_FUMESHROOM && aZombie->mOnHighGround != IsOnHighGround())
+		if ((mSeedType == SEED_FUMESHROOM || mSeedType == SEED_TANGLEKELP) &&
+			aZombie->mOnHighGround != IsOnHighGround())
 			continue;
 		if (aTunedChomper && aZombie->mZombieType == ZOMBIE_POLEVAULTER)
 			SetBit(aZombieDamageRangeFlags, static_cast<int>(DamageRangeFlags::DAMAGES_OFF_GROUND), true);
@@ -5188,8 +5189,7 @@ Zombie* Plant::FindTargetZombie(int theRow, PlantWeapon thePlantWeapon)
 				}
 			}
 
-			if ((mSeedType == SeedType::SEED_EXPLODE_O_NUT && aZombie->mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_IN_VAULT) ||
-				(mSeedType == SeedType::SEED_TANGLEKELP && !aZombie->mInPool))
+			if (mSeedType == SeedType::SEED_EXPLODE_O_NUT && aZombie->mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_IN_VAULT)
 			{
 				continue;
 			}
