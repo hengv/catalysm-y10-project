@@ -9159,17 +9159,7 @@ bool Zombie::IsTangleKelpTarget()
 	if (mZombieHeight == ZombieHeight::HEIGHT_DRAGGED_UNDER)
 		return true;
 
-	for (Plant* aPlant : mBoard->mPlants)
-	{
-		if (aPlant->mDead)
-			continue;
-		if (aPlant->mSeedType == SeedType::SEED_TANGLEKELP && aPlant->mTargetZombieID == mBoard->ZombieGetID(this))
-		{
-			return true;
-		}
-	}
-
-	return false;
+	return IsTanglekelpTarget();
 }
 
 bool Zombie::IsSquashTarget(Plant* theExcept)

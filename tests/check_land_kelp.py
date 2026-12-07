@@ -152,6 +152,7 @@ struct Zombie {
     Rect GetZombieRect() { return {x, 200}; }
     bool IsDeadOrDying() { return mDead; }
     bool IsTangleKelpTarget();
+    bool IsTanglekelpTarget();
     bool IsFlying() { return flying; }
     int GetBobsledPosition() { return 0; }
     bool EffectedByDamage(unsigned);
@@ -177,6 +178,7 @@ harness += "\n".join((
     block(plant, "void Plant::UpdateTanglekelp()"),
     block(zombie, "bool Zombie::EffectedByDamage("),
     block(zombie, "bool Zombie::IsTangleKelpTarget()"),
+    block(zombie, "bool Zombie::IsTanglekelpTarget()"),
 ))
 harness += r"""
 struct Reader {
