@@ -289,6 +289,8 @@ bool VariantAllowed(const Board* theBoard, ZombieType theType)
 {
     if (!theBoard || !FindVariant(theType))
         return false;
+    if (theBoard->mApp->IsAdventureMode() && theBoard->mLevel == 24 && theType == ZOMBIE_PAIL)
+        return false;
     // Keep the standalone minigame's existing roster; new redesigns are Adventure-only.
     if (theBoard->mApp->IsWhackAZombieLevel())
         return HasZombieAbilities(theBoard) ||

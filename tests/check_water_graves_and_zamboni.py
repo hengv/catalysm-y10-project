@@ -294,6 +294,19 @@ int main() {
     assert(trail.mGridItems.size() == 2);
 
     Board land;
+    for (int level : {23, 24, 25}) {
+        land.mLevel = level;
+        int bucketVariants = 0;
+        for (choice = 0; choice < 100; ++choice)
+            bucketVariants += Cataclysm::RollVariant(land, ZOMBIE_PAIL).variant;
+        assert(bucketVariants == (level == 24 ? 0 : 22));
+        Zombie bucket{land.mApp, &land};
+        bucket.mZombieType = ZOMBIE_PAIL;
+        assert((Cataclysm::ActiveVariant(bucket) != nullptr) == (level != 24));
+        assert(Cataclysm::VariantAllowed(&land, ZOMBIE_TRAFFIC_CONE));
+        assert(Cataclysm::VariantAllowed(&land, ZOMBIE_ZAMBONI));
+    }
+    land.mLevel = 21;
     Zombie ice{land.mApp, &land};
     for (bool variant : {false, true}) {
         ice.mVariant = variant;
