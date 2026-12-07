@@ -433,7 +433,7 @@ void Projectile::CheckForHighGround()
 
 bool Projectile::IsSplashDamage(Zombie* theZombie)
 {
-	if ((mDamageRangeFlags & CATACLYSM_THREEPEATER) != 0)
+	if ((mDamageRangeFlags & (CATACLYSM_THREEPEATER | CATACLYSM_GATLING)) != 0)
 		return false;
 
 	if (mProjectileType == ProjectileType::PROJECTILE_FIREBALL && theZombie && theZombie->IsFireResistant())
@@ -932,6 +932,13 @@ void Projectile::DoImpact(Zombie* theZombie)
 	{
 		DoThreepeaterDamage(theZombie);
 	}
+	else if (theZombie && (mDamageRangeFlags & CATACLYSM_GATLING) != 0)
+	{
+		const int aDamage = mProjectileType == PROJECTILE_FIREBALL ? 80 : 40;
+		if (mProjectileType == PROJECTILE_FIREBALL)
+			theZombie->RemoveColdEffects();
+		theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(aDamage, mScaredyPulseStacks), GetDamageFlags(theZombie));
+	}
 	else if (IsSplashDamage(theZombie))
 	{
 		if (mProjectileType == ProjectileType::PROJECTILE_FIREBALL && theZombie)
@@ -947,9 +954,10 @@ void Projectile::DoImpact(Zombie* theZombie)
 		theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(GetProjectileDef().mDamage, mScaredyPulseStacks), aDamageFlags);
 	}
 
-	if (theZombie && (mProjectileType == PROJECTILE_PEA || mProjectileType == PROJECTILE_SNOWPEA) &&
+	if (theZombie && (mProjectileType == PROJECTILE_PEA || mProjectileType == PROJECTILE_SNOWPEA ||
+		(mProjectileType == PROJECTILE_FIREBALL && (mDamageRangeFlags & CATACLYSM_GATLING) != 0)) &&
 		(mDamageRangeFlags & CATACLYSM_PIERCE) != 0 &&
-		Cataclysm::ForBoard(mBoard).number != 0)
+		(Cataclysm::ForBoard(mBoard).number != 0 || (mDamageRangeFlags & CATACLYSM_GATLING) != 0))
 	{
 		mDamageRangeFlags = (mDamageRangeFlags & ~CATACLYSM_PIERCE) | CATACLYSM_PIERCED;
 		mTargetZombieID = mBoard->ZombieGetID(theZombie);
@@ -1062,7 +1070,8 @@ void Projectile::Update()
 	if ((mProjectileType == PROJECTILE_ZOMBIE_CONE &&
 		(!Cataclysm::VariantAllowed(mBoard, ZOMBIE_TRAFFIC_CONE) ||
 			mProjectileAge >= CONE_FLIGHT_TICKS || (mDamageRangeFlags & CATACLYSM_THROWER_CONE) == 0)) ||
-		((mDamageRangeFlags & CATACLYSM_PIERCED) != 0 && aWorld == 0))
+		((mDamageRangeFlags & CATACLYSM_PIERCED) != 0 && aWorld == 0 &&
+		 (mDamageRangeFlags & CATACLYSM_GATLING) == 0))
 	{
 		Die();
 		return;

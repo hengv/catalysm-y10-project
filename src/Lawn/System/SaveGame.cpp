@@ -1007,6 +1007,14 @@ static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePla
 		if (thePlant.mTwinSunProductionCount >= 3)
 			theContext.mFailed = true;
 	}
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+	{
+		theContext.SyncUInt32(thePlant.mGatlingFireTicks);
+		theContext.SyncUInt32(thePlant.mGatlingIdleTicks);
+		if (thePlant.mGatlingFireTicks > Plant::GATLING_ACCELERATION_TICKS ||
+			thePlant.mGatlingIdleTicks > Plant::GATLING_IDLE_RESET_TICKS)
+			theContext.mFailed = true;
+	}
 }
 
 static void SyncProjectileTailPortable(PortableSaveContext& theContext, Projectile& theProjectile)

@@ -91,6 +91,8 @@ namespace Cataclysm {
 }
 struct Projectile {
     static constexpr int CATACLYSM_THREEPEATER = 1 << 19;
+    static constexpr int CATACLYSM_GATLING = 1 << 20;
+    static constexpr int CATACLYSM_PIERCE = 1 << 16;
     Board* mBoard;
     int mDamageRangeFlags = 0, mRow = 0;
     uint32_t mScaredyPulseStacks = 0;
@@ -118,6 +120,7 @@ struct Plant {
     int mShootingCounter = 0;
     uint32_t mScaredyPulseStacks = 0;
     SeedType mSeedType = SEED_THREEPEATER;
+    uint32_t mGatlingIdleTicks = 500;
     std::vector<Projectile> fired;
     int ThreepeaterFirstRow() const;
     void LaunchThreepeater();

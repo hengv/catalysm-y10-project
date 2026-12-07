@@ -63,7 +63,9 @@ const World& ForBoard(const Board*) {
 }
 struct Plant {
     static constexpr uint32_t ATTACK_RATE_SCALE = 200;
+    static constexpr uint32_t GATLING_ACCELERATION_TICKS = 1500;
     App* mApp; Board* mBoard;
+    uint32_t mGatlingFireTicks = 0;
     SeedType mSeedType = SEED_SUNFLOWER, mImitaterType = SEED_NONE;
     PlantState mState = STATE_READY;
     int mStateCountdown = 0, mLaunchCounter = 2500, mLaunchRate = 2500;
@@ -86,7 +88,8 @@ harness += "\n".join(block(source, marker) for marker in (
    "bool Plant::ProvidesAttackSpeedBoost() const", "uint32_t Plant::AttackSpeedUnits() const",
 ))
 save_tail = block(save, "static void SyncPlantTailPortable(")
-twin_save = save_tail[save_tail.rindex("\tif (!theContext.mReading"):-1]
+twin_end = save_tail.index("\n\tif (!theContext.mReading", save_tail.index("mTwinSunProductionCount"))
+twin_save = save_tail[save_tail.rfind("\tif (!theContext.mReading", 0, save_tail.index("mTwinSunProductionCount")):twin_end]
 harness += r"""
 struct Reader {
    std::deque<uint32_t> values;

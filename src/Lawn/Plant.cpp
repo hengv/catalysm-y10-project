@@ -89,7 +89,7 @@ constinit const PlantDefinition gPlantDefs[SeedType::NUM_SEED_TYPES] = {
 	{ .mSeedType = SeedType::SEED_UMBRELLA,          .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_UMBRELLALEAF,  .mPacketIndex = 23, .mSeedCost = 100, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "UMBRELLA_LEAF" },
 	{ .mSeedType = SeedType::SEED_MARIGOLD,          .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_MARIGOLD,      .mPacketIndex = 24, .mSeedCost = 50,  .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 2500, .mPlantName = "MARIGOLD" },
 	{ .mSeedType = SeedType::SEED_MELONPULT,         .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_MELONPULT,     .mPacketIndex = 14, .mSeedCost = 300, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 300,  .mPlantName = "MELON_PULT" },
-	{ .mSeedType = SeedType::SEED_GATLINGPEA,        .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_GATLINGPEA,    .mPacketIndex = 5,  .mSeedCost = 250, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "GATLING_PEA" },
+	{ .mSeedType = SeedType::SEED_GATLINGPEA,        .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_GATLINGPEA,    .mPacketIndex = 5,  .mSeedCost = 350, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "GATLING_PEA" },
 	{ .mSeedType = SeedType::SEED_TWINSUNFLOWER,     .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_TWIN_SUNFLOWER,.mPacketIndex = 1,  .mSeedCost = 225, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 2500, .mPlantName = "TWIN_SUNFLOWER" },
 	{ .mSeedType = SeedType::SEED_GLOOMSHROOM,       .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_GLOOMSHROOM,   .mPacketIndex = 27, .mSeedCost = 150, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 200,  .mPlantName = "GLOOM_SHROOM" },
 	{ .mSeedType = SeedType::SEED_CATTAIL,           .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_CATTAIL,       .mPacketIndex = 27, .mSeedCost = 225, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "CATTAIL" },
@@ -139,6 +139,8 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 	mScaredyPulseStacks = 0;
 	mScaredyPulseSources.clear();
 	mTwinSunProductionCount = 0;
+	mGatlingFireTicks = 0;
+	mGatlingIdleTicks = GATLING_IDLE_RESET_TICKS;
 	for (ZombieID& aTarget : mKelpExtraTargetIDs)
 		aTarget = ZOMBIEID_NULL;
 	mDoSpecialCountdown = 0;
@@ -2717,6 +2719,18 @@ int Plant::DamageWithScaredyPulse(int theDamage) const
 	return Cataclysm::ScaredyPulseDamage(theDamage, mScaredyPulseStacks);
 }
 
+void Plant::UpdateGatlingAcceleration()
+{
+	if (mGatlingIdleTicks < GATLING_IDLE_RESET_TICKS)
+	{
+		++mGatlingIdleTicks;
+		if (mGatlingIdleTicks == GATLING_IDLE_RESET_TICKS)
+			mGatlingFireTicks = 0;
+		else if (mShootingCounter > 0 || FindTargetZombie(mRow, WEAPON_PRIMARY))
+			mGatlingFireTicks = std::min(GATLING_ACCELERATION_TICKS, mGatlingFireTicks + 1);
+	}
+}
+
 uint32_t Plant::AttackSpeedUnits() const
 {
 	// Each unit contributes 0.5% of the base cadence.
@@ -2728,14 +2742,17 @@ uint32_t Plant::AttackSpeedUnits() const
 	}
 
 	uint32_t aRate = ATTACK_RATE_SCALE;
-	if (Cataclysm::ForBoard(mBoard).number == 0)
-		return aRate;
-
-	for (const Plant* aPlant : mBoard->mPlants)
+	if (Cataclysm::ForBoard(mBoard).number != 0)
 	{
-		if (aPlant->ProvidesAttackSpeedBoost())
-			aRate += ATTACK_RATE_SCALE * 15 / 100;
+		for (const Plant* aPlant : mBoard->mPlants)
+		{
+			if (aPlant->ProvidesAttackSpeedBoost())
+				aRate += ATTACK_RATE_SCALE * 15 / 100;
+		}
 	}
+	if (mSeedType == SEED_GATLINGPEA)
+		aRate = static_cast<uint32_t>(static_cast<uint64_t>(aRate) *
+			(GATLING_ACCELERATION_TICKS + mGatlingFireTicks) / GATLING_ACCELERATION_TICKS);
 	return aRate;
 }
 
@@ -2802,6 +2819,9 @@ void Plant::UpdateAbilities()
 
 	if (mIsAsleep || mSquished || mOnBungeeState != PlantOnBungeeState::NOT_ON_BUNGEE)
 		return;
+
+	if (mSeedType == SEED_GATLINGPEA)
+		UpdateGatlingAcceleration();
 
 	// A resumed board may still have a Scaredy-shroom saved as a shooter.
 	if (mSeedType == SEED_SCAREDYSHROOM && mSubclass == PlantSubClass::SUBCLASS_SHOOTER)
@@ -3557,7 +3577,7 @@ void Plant::UpdateShooting()
 	}
 	else if (mSeedType == SeedType::SEED_GATLINGPEA)
 	{
-		if (mShootingCounter == 18 || mShootingCounter == 35 || mShootingCounter == 51 || mShootingCounter == 68)
+		if (mShootingCounter >= 18 && mShootingCounter <= 68 && (mShootingCounter - 18) % 10 == 0)
 		{
 			Fire(nullptr, mRow, PlantWeapon::WEAPON_PRIMARY);
 		}
@@ -4251,6 +4271,22 @@ void Plant::DrawShadow(Sexy::Graphics* g, float theOffsetX, float theOffsetY)
 	}
 }
 
+void Plant::DrawGatlingSpeedMeter(Graphics* g, float theHeightOffset)
+{
+	if (mSeedType != SEED_GATLINGPEA || !IsOnBoard() || mDead || mSquished || mOnBungeeState != NOT_ON_BUNGEE)
+		return;
+
+	Graphics aMeter(*g);
+	const int aY = static_cast<int>(theHeightOffset) + 10;
+	aMeter.SetColor(Color(24, 24, 24, 220));
+	aMeter.FillRect(70, aY, 8, 40);
+	const int aFillHeight = 36 * mGatlingFireTicks / GATLING_ACCELERATION_TICKS;
+	aMeter.SetColor(Color(255, 170, 45));
+	aMeter.FillRect(72, aY + 38 - aFillHeight, 4, aFillHeight);
+	PvzpDrawString(&aMeter, std::format("{:.2f}x", static_cast<float>(AttackSpeedUnits()) / ATTACK_RATE_SCALE),
+		74, aY + 53, FONT_TINYBOLD, Color::White, DS_ALIGN_CENTER);
+}
+
 void Plant::Draw(Graphics* g)
 {
 	float aOffsetX = 0.0f;
@@ -4416,6 +4452,7 @@ void Plant::Draw(Graphics* g)
 
 	if (ProvidesAttackSpeedBoost() && Cataclysm::ForBoard(mBoard).number != 0 && IMAGE_PROJECTILE_STAR)
 		PvzpDrawImageScaledF(g, IMAGE_PROJECTILE_STAR, 55.0f, aOffsetY + 8.0f, 1.25f, 1.25f);
+	DrawGatlingSpeedMeter(g, aOffsetY);
 }
 
 void Plant::DrawSeedType(Graphics* g, SeedType theSeedType, SeedType theImitaterType, DrawVariation theDrawVariation, float thePosX, float thePosY)
@@ -5009,6 +5046,11 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 	aProjectile->mScaredyPulseStacks = mScaredyPulseStacks;
 	if (mSeedType == SEED_THREEPEATER)
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_THREEPEATER;
+	if (mSeedType == SEED_GATLINGPEA)
+	{
+		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_GATLING | Projectile::CATACLYSM_PIERCE;
+		mGatlingIdleTicks = 0;
+	}
 	if (((mSeedType == SEED_REPEATER || mSeedType == SEED_SNOWPEA) && Cataclysm::PlantTuningFor(mBoard, mSeedType)) ||
 		(mSeedType == SEED_PEASHOOTER && Cataclysm::IsDay(mBoard) && Rand(2) == 0))
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_PIERCE;

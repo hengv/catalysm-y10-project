@@ -168,6 +168,8 @@ class Plant : public GameObject
 {
 public:
 	static constexpr uint32_t ATTACK_RATE_SCALE = 200;
+	static constexpr uint32_t GATLING_ACCELERATION_TICKS = 1500;
+	static constexpr uint32_t GATLING_IDLE_RESET_TICKS = 500;
 
 	SeedType                mSeedType;
 	int32_t                 mPlantCol;
@@ -227,6 +229,8 @@ public:
 	std::vector<ScaredyPulseSource> mScaredyPulseSources;
 	ZombieID                mKelpExtraTargetIDs[2] = {ZOMBIEID_NULL, ZOMBIEID_NULL};
 	uint32_t                mTwinSunProductionCount = 0;
+	uint32_t                mGatlingFireTicks = 0;
+	uint32_t                mGatlingIdleTicks = GATLING_IDLE_RESET_TICKS;
 
 public:
 	Plant();
@@ -242,6 +246,8 @@ public:
 	void                    Die();
 	void                    StartTangleKelpGrab(Zombie* theZombie);
 	void                    KillTangleKelpTargets();
+	void                    UpdateGatlingAcceleration();
+	void                    DrawGatlingSpeedMeter(Graphics* g, float theHeightOffset);
 	void                    UpdateProductionPlant(int theProductionTicks = 1);
 	void                    UpdateShooter();
 	bool                    FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);

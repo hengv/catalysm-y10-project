@@ -51,6 +51,7 @@ public:
 	static constexpr int CATACLYSM_PIERCED = 1 << 17;
 	static constexpr int CATACLYSM_THROWER_CONE = 1 << 18;
 	static constexpr int CATACLYSM_THREEPEATER = 1 << 19;
+	static constexpr int CATACLYSM_GATLING = 1 << 20;
 
 	int32_t                 mFrame;
 	int32_t                 mNumFrames;

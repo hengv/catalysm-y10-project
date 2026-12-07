@@ -58,6 +58,7 @@ struct Plants : std::vector<Plant*> {
 struct Board { Plants mPlants; };
 struct Plant {
     static constexpr uint32_t ATTACK_RATE_SCALE = 200;
+    static constexpr uint32_t GATLING_ACCELERATION_TICKS = 1500;
     Board* mBoard;
     LawnApp* mApp;
     uint32_t id;
@@ -68,6 +69,7 @@ struct Plant {
     PlantOnBungeeState mOnBungeeState = NOT_ON_BUNGEE;
     SeedType mSeedType = SEED_SUNFLOWER;
     uint32_t mScaredyPulseStacks = 0;
+    uint32_t mGatlingFireTicks = 0;
     struct ScaredyPulseSource { uint32_t mPlantID, mStacks; };
     std::vector<ScaredyPulseSource> mScaredyPulseSources;
     void PlayBodyReanim(const char*, ReanimLoopType, int, float) {}
