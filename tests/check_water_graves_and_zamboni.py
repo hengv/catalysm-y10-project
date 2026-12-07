@@ -12,6 +12,7 @@ board = (root / "src/Lawn/Board.cpp").read_text()
 zombie = (root / "src/Lawn/Zombie.cpp").read_text()
 abilities = (root / "src/Lawn/CataclysmZombie.cpp").read_text()
 tuning = (root / "src/Lawn/Cataclysm.cpp").read_text()
+save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
 
 
 def block(source, marker):
@@ -132,7 +133,8 @@ struct Zombie {
     bool mVariant = true, mCataclysmFootballGiga = false;
     bool dead = false, immobilized = false;
     int mFromWave = 1, mZombieAge = 1, mRow = 2, mY = 230, mRenderOrder = 0;
-    int mCataclysmGraveCounter = 0, mBodyHealth = 1350;
+    int mCataclysmGraveCounter = 0, mBodyHealth = 1350, mBodyMaxHealth = 1350;
+    int mCataclysmBalanceRevision = 1;
     int mTargetCol = -1, animUpdates = 0;
     float mPosX = 500, mPosY = 230, mAltitude = 0;
     bool IsDeadOrDying() { return dead; }
@@ -198,10 +200,15 @@ void Board::TestFlagSpawn(ZombieType theZombieType, int theFromWave) {
 }
 void Zombie::TestStats() {
     const auto* aVariant = Cataclysm::ActiveVariant(*this);
+    const bool aRegularAdventure = Cataclysm::HasZombieAbilities(mBoard);
     switch (mZombieType) {
 """ + zamboni_stats + r"""
     default: break;
     }
+}
+
+void MigrateZamboni(Board* theBoard, Zombie* aZombie) {
+""" + block(save, "if (aZombie->mZombieType == ZOMBIE_ZAMBONI && aZombie->mCataclysmBalanceRevision < 2") + r"""
 }
 
 int main() {
@@ -310,10 +317,25 @@ int main() {
     Zombie ice{land.mApp, &land};
     for (bool variant : {false, true}) {
         ice.mVariant = variant;
-        assert(std::abs(Cataclysm::WalkMultiplier(ice) - 6.5f) < 0.0001f);
+        assert(std::abs(Cataclysm::WalkMultiplier(ice) - 8.0f) < 0.0001f);
     }
     ice.TestStats();
-    assert(ice.mBodyHealth == 2362);
+    assert(ice.mBodyHealth == 7086);
+    Zombie regular{land.mApp, &land};
+    regular.mVariant = false;
+    regular.TestStats();
+    assert(regular.mBodyHealth == 4050);
+    for (int previousMax : {1350, 2362}) {
+        Zombie saved{land.mApp, &land};
+        saved.mBodyMaxHealth = previousMax;
+        saved.mBodyHealth = previousMax / 2;
+        const int previousHealth = saved.mBodyHealth;
+        MigrateZamboni(&land, &saved);
+        assert(saved.mBodyMaxHealth == previousMax * 3 && saved.mBodyHealth == previousHealth * 3);
+        assert(saved.mCataclysmBalanceRevision == 2);
+        MigrateZamboni(&land, &saved);
+        assert(saved.mBodyMaxHealth == previousMax * 3 && saved.mBodyHealth == previousHealth * 3);
+    }
     int variantCount = 0;
     for (choice = 0; choice < 100; ++choice)
         variantCount += Cataclysm::RollVariant(land, ZOMBIE_ZAMBONI).variant;
@@ -371,7 +393,7 @@ int main() {
     assert(!Cataclysm::VariantAllowed(&land, ZOMBIE_ZAMBONI));
     assert(Cataclysm::WalkMultiplier(ice) == 1.0f);
     std::cout << "Passed: first-column graves blocked, water graves in other columns, "
-                 "restored walking Flag trails, 6.5x Zombonis, "
+                 "restored walking Flag trails, 8x Zombonis with triple health, "
                  "15% Black Ice rolls and one-second legal adjacent-lane switches.\n";
 }
 """

@@ -2296,6 +2296,15 @@ static void FixBoardAfterLoad(Board* theBoard)
 				aZombie->mCataclysmBalanceRevision = 1;
 			}
 
+			if (aZombie->mZombieType == ZOMBIE_ZAMBONI && aZombie->mCataclysmBalanceRevision < 2 &&
+				Cataclysm::HasZombieAbilities(theBoard) && aZombie->mFromWave >= 0 &&
+				aZombie->mBodyHealth > 0 && !aZombie->IsDeadOrDying())
+			{
+				aZombie->mBodyHealth *= 3;
+				aZombie->mBodyMaxHealth *= 3;
+				aZombie->mCataclysmBalanceRevision = 2;
+			}
+
 			switch (aZombie->mZombieType)
 			{
 			case ZOMBIE_DANCER:

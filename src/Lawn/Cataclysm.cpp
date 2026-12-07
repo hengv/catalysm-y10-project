@@ -106,7 +106,7 @@ constexpr Variant VARIANTS[] = {
     {ZOMBIE_DUCKY_TUBE, "Undertow", "A teal Ducky Tube Zombie moves 85% faster and has 25% more body health.", 78, 235, 208, 125, 100, 185},
     {ZOMBIE_SNORKEL, "Riptide", "A blue Snorkel Zombie moves twice as fast and has 50% more body health. It bites twice as hard when it surfaces.", 85, 143, 255, 150, 100, 200, 200},
     {ZOMBIE_DOLPHIN_RIDER, "Golden Dolphin", "Its four-tile jump crushes all plants it passes over, including plants on its landing tile.", 255, 225, 124},
-    {ZOMBIE_ZAMBONI, "Black Ice", "A dark-blue Zomboni has 75% more body health, moves at 6.5 times vanilla speed, and randomly switches to a legal adjacent lane every second. It still lays ice and crushes plants.", 64, 105, 190, 175},
+    {ZOMBIE_ZAMBONI, "Black Ice", "A dark-blue Zomboni keeps its 75% body-health bonus; both Zomboni forms now have triple their previous health. Moves at 8 times vanilla speed and randomly switches to a legal adjacent lane every second. Still lays ice and crushes plants.", 64, 105, 190, 175},
     {ZOMBIE_JACK_IN_THE_BOX, "Doom Box", "An amber Jack-in-the-Box starts with half the usual fuse. Its blast reaches plants within 155 pixels instead of 90.", 255, 177, 58, 130},
     {ZOMBIE_BALLOON, "Enraged Balloon", "Moves at 8.5 times vanilla speed and crushes plants on every tile it flies over. Losing its balloon ends the crushing.", 255, 75, 90},
     {ZOMBIE_DIGGER, "Tunnel King", "An ochre Digger tunnels twice as fast. It has 50% more body health and bites twice as hard after climbing out.", 234, 175, 91, 150, 100, 200, 200},
@@ -171,7 +171,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_DANCER: return "Summons Gatling Pea Zombies with 810 body HP and 1,100-HP screen doors. When ready to replace missing followers, it starts its summon after 0.23 seconds.";
     case ZOMBIE_DUCKY_TUBE: return "Waterborne basics, Coneheads and Bucketheads keep their land stats, abilities and variant chances.";
     case ZOMBIE_SNORKEL: return "Destroys plants as soon as it starts biting them.";
-    case ZOMBIE_ZAMBONI: return "Moves at 6.5 times vanilla speed. Its driver escapes a wreck and runs right to get another Zomboni.";
+    case ZOMBIE_ZAMBONI: return "Has three times vanilla health and moves at 8 times vanilla speed. Its driver escapes a wreck and runs right to get another Zomboni.";
     case ZOMBIE_DOLPHIN_RIDER: return "Has 1,000 health and jumps four tiles. Golden Dolphin keeps 500 health.";
     case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 7.5 times vanilla speed. Explodes instantly on first plant contact instead of using a random fuse.";
     case ZOMBIE_BALLOON: return "Moves at 6.5 times vanilla speed.";
@@ -423,7 +423,7 @@ static float BaseWalkMultiplier(const Zombie& theZombie)
     {
         switch (theZombie.mZombieType)
         {
-        case ZOMBIE_ZAMBONI: return 5.0f;
+        case ZOMBIE_ZAMBONI: return 6.5f;
         case ZOMBIE_JACK_IN_THE_BOX: return 6.0f;
         case ZOMBIE_BALLOON: return aVariant ? 7.0f : 5.0f;
         case ZOMBIE_POGO: return 3.0f;
