@@ -271,6 +271,11 @@ int main() {
             }
             kelp.UpdateTanglekelp();
             for (int i = 0; i < count; ++i) {
+                if (swarm[i].vines != (i < 3))
+                    std::cerr << "Kelp grab mismatch: water=" << water << " count=" << count
+                              << " index=" << i << " vines=" << swarm[i].vines
+                              << " targets=" << kelp.mTargetZombieID << ","
+                              << kelp.mKelpExtraTargetIDs[0] << "," << kelp.mKelpExtraTargetIDs[1] << "\n";
                 assert(swarm[i].vines == (i < 3));
                 assert(swarm[i].IsTangleKelpTarget() == (i < 3));
             }
