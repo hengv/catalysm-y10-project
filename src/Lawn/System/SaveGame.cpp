@@ -996,6 +996,11 @@ static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePla
 	}
 	if (theContext.mReading)
 		thePlant.mScaredyPulseStacks = std::min(thePlant.mScaredyPulseStacks, Cataclysm::SCAREDY_PULSE_TOTAL_MAX_STACKS);
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+	{
+		for (ZombieID& aTarget : thePlant.mKelpExtraTargetIDs)
+			SyncEnumU32(theContext, aTarget);
+	}
 }
 
 static void SyncProjectileTailPortable(PortableSaveContext& theContext, Projectile& theProjectile)

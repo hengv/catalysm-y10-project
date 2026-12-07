@@ -12,6 +12,7 @@ plant = (root / "src/Lawn/Plant.cpp").read_text()
 board = (root / "src/Lawn/Board.cpp").read_text()
 zombie = (root / "src/Lawn/Zombie.cpp").read_text()
 header = (root / "src/Lawn/Plant.h").read_text()
+save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
 
 
 def block(text, marker):
@@ -24,6 +25,10 @@ def block(text, marker):
         end += 1
     return text[start:end]
 
+save_tail = block(save, "static void SyncPlantTailPortable(")
+kelp_save = save_tail[save_tail.rindex("\tif (!theContext.mReading"):-1]
+kelp_death = block(block(plant, "void Plant::Die()"),
+                   "if (IsOnBoard() && mSeedType == SeedType::SEED_TANGLEKELP)")
 
 harness = r"""
 #include "Lawn/Cataclysm.h"
@@ -31,6 +36,7 @@ harness = r"""
 #include <cassert>
 #include <cmath>
 #include <cstdint>
+#include <deque>
 #include <iostream>
 #include <vector>
 #define PVZP_ASSERT(condition) assert(condition)
@@ -68,7 +74,9 @@ struct Plant {
     SeedType mSeedType = SEED_TANGLEKELP;
     PlantOnBungeeState mOnBungeeState = NOT_ON_BUNGEE;
     int mPlantHealth = 300, mPlantMaxHealth = 300, mPlantCol = 4, mRow = 2;
-    int mX = 320, mY = 200, mStateCountdown = 0, mTargetZombieID = -1;
+    int mX = 320, mY = 200, mStateCountdown = 0;
+    ZombieID mTargetZombieID = ZOMBIEID_NULL;
+    ZombieID mKelpExtraTargetIDs[2] = {ZOMBIEID_NULL, ZOMBIEID_NULL};
     PlantState mState = STATE_READY;
     bool mDead = false;
     static bool IsAquatic(SeedType);
@@ -81,8 +89,15 @@ struct Plant {
     int GetDamageRangeFlags(PlantWeapon);
     bool IsInPotatoMineRange(Zombie*) { return false; }
     Zombie* FindTargetZombie(int, PlantWeapon);
+    void StartTangleKelpGrab(Zombie*);
+    void KillTangleKelpTargets();
     void UpdateTanglekelp();
-    void Die() { mDead = true; }
+    bool IsOnBoard() { return true; }
+    void Die() {
+        if (mDead) return;
+""" + kelp_death + r"""
+        mDead = true;
+    }
 };
 struct PlantsOnLawn {
     Plant *mUnderPlant = nullptr, *mPumpkinPlant = nullptr, *mFlyingPlant = nullptr;
@@ -99,6 +114,7 @@ struct Board {
     GridSquareType mGridSquareType[9][6]{};
     PlantsOnLawn plants;
     std::vector<Zombie*> mZombies;
+    std::vector<Plant*> mPlants;
     bool grave = false, crater = false, ice = false, vase = false, roof = false, pool = false;
     void GetPlantsOnLawn(int, int, PlantsOnLawn* out) { *out = plants; }
     bool GetGraveStoneAt(int, int) { return grave; }
@@ -113,8 +129,14 @@ struct Board {
     bool StageHasFog() { return false; }
     Plant* GetCoffeeBeanTarget(int, int) { return nullptr; }
     bool IsValidCobCannonSpot(int, int) { return false; }
-    int ZombieGetID(Zombie*) { return 0; }
-    Zombie* ZombieTryToGet(int id) { return id == 0 ? mZombies[0] : nullptr; }
+    ZombieID ZombieGetID(Zombie* zombie) {
+        for (size_t i = 0; i < mZombies.size(); ++i)
+            if (mZombies[i] == zombie) return static_cast<ZombieID>(i + 1);
+        assert(false); return ZOMBIEID_NULL;
+    }
+    Zombie* ZombieTryToGet(ZombieID id) {
+        return id > 0 && id <= mZombies.size() ? mZombies[id - 1] : nullptr;
+    }
     static int MakeRenderOrder(RenderLayer, int, int) { return 0; }
     PlantingReason CanPlantAt(int, int, SeedType);
     unsigned SeedNotRecommendedForLevel(SeedType);
@@ -124,17 +146,17 @@ struct Zombie {
     ZombieType mZombieType = ZOMBIE_NORMAL;
     ZombiePhase mZombiePhase = PHASE_ZOMBIE_NORMAL;
     ZombieHeight mZombieHeight = HEIGHT_ZOMBIE_NORMAL;
-    int mRow = 2, mTargetCol = 4, mBodyReanimID = 0, x = 340, kills = 0, drags = 0;
+    int mRow = 2, mTargetCol = 4, mBodyReanimID = 0, x = 340, kills = 0, drags = 0, vines = 0;
     bool mDead = false, mHasHead = true, mInPool = false, mIsEating = false;
     bool mOnHighGround = false, mMindControlled = false, flying = false, grabbed = false, mHasObject = false;
     Rect GetZombieRect() { return {x, 200}; }
     bool IsDeadOrDying() { return mDead; }
-    bool IsTangleKelpTarget() { return grabbed; }
+    bool IsTangleKelpTarget();
     bool IsFlying() { return flying; }
     int GetBobsledPosition() { return 0; }
     bool EffectedByDamage(unsigned);
     void PoolSplash(bool) {}
-    Reanimation* AddAttachedReanim(float, float, ReanimationType) { return &mApp->reanim; }
+    Reanimation* AddAttachedReanim(float, float, ReanimationType) { ++vines; return &mApp->reanim; }
     void DragUnder() { ++drags; }
     void DieWithLoot() { ++kills; mDead = true; }
 };
@@ -150,12 +172,35 @@ harness += "\n".join((
     block(plant, "bool Plant::IsOnHighGround()"),
     block(plant, "int Plant::GetDamageRangeFlags("),
     block(plant, "Zombie* Plant::FindTargetZombie("),
+    block(plant, "void Plant::StartTangleKelpGrab("),
+    block(plant, "void Plant::KillTangleKelpTargets()"),
     block(plant, "void Plant::UpdateTanglekelp()"),
     block(zombie, "bool Zombie::EffectedByDamage("),
+    block(zombie, "bool Zombie::IsTangleKelpTarget()"),
 ))
 harness += r"""
+struct Reader {
+    std::deque<uint32_t> values;
+    bool AtEnd() { return values.empty(); }
+};
+struct PortableSaveContext {
+    bool mReading = true;
+    Reader reader;
+    Reader* mReader = &reader;
+    std::deque<uint32_t> output;
+};
+void SyncEnumU32(PortableSaveContext& context, ZombieID& value) {
+    if (!context.mReading) { context.output.push_back(value); return; }
+    assert(!context.reader.AtEnd());
+    value = static_cast<ZombieID>(context.reader.values.front());
+    context.reader.values.pop_front();
+}
+void SyncKelp(PortableSaveContext& theContext, Plant& thePlant) {
+""" + kelp_save + r"""
+}
 int main() {
     App app; Board board{&app}; Plant kelp{&board, &app};
+    board.mPlants = {&kelp};
     for (auto& col : board.mGridSquareType)
         std::fill(std::begin(col), std::end(col), GRIDSQUARE_GRASS);
     assert(board.CanPlantAt(4, 2, SEED_TANGLEKELP) == PLANTING_OK);
@@ -201,9 +246,9 @@ int main() {
         assert(!kelp.FindTargetZombie(2, WEAPON_PRIMARY));
         zombie.x = 340; zombie.mRow = 1;
         assert(!kelp.FindTargetZombie(2, WEAPON_PRIMARY));
-        zombie.mRow = 2; zombie.grabbed = true;
+        zombie.mRow = 2; zombie.mZombieHeight = HEIGHT_DRAGGED_UNDER;
         assert(!kelp.FindTargetZombie(2, WEAPON_PRIMARY));
-        zombie.grabbed = false;
+        zombie.mZombieHeight = HEIGHT_ZOMBIE_NORMAL;
         kelp.mState = STATE_READY; kelp.mDead = false;
         kelp.UpdateTanglekelp();
         assert(kelp.mState == STATE_TANGLEKELP_GRABBING && kelp.mStateCountdown == 100);
@@ -212,6 +257,88 @@ int main() {
         kelp.mStateCountdown = 0; kelp.UpdateTanglekelp();
         assert(kelp.mDead && zombie.kills == 1);
     }
+    for (bool water : {false, true}) {
+        for (int count : {1, 2, 3, 5}) {
+            std::vector<Zombie> swarm(count, Zombie{&board, &app});
+            board.mZombies.clear();
+            kelp = Plant{&board, &app};
+            board.mPlants = {&kelp};
+            board.mGridSquareType[4][2] = water ? GRIDSQUARE_POOL : GRIDSQUARE_GRASS;
+            for (int i = 0; i < count; ++i) {
+                swarm[i].x = 340 + 10 * i;
+                if (water) { swarm[i].mZombieType = ZOMBIE_SNORKEL; swarm[i].mInPool = true; }
+                board.mZombies.push_back(&swarm[i]);
+            }
+            kelp.UpdateTanglekelp();
+            for (int i = 0; i < count; ++i) {
+                assert(swarm[i].vines == (i < 3));
+                assert(swarm[i].IsTangleKelpTarget() == (i < 3));
+            }
+            Plant other{&board, &app};
+            board.mPlants.push_back(&other);
+            assert((other.FindTargetZombie(2, WEAPON_PRIMARY) != nullptr) == (count > 3));
+            board.mPlants.pop_back();
+            kelp.mStateCountdown = 50;
+            kelp.UpdateTanglekelp();
+            for (int i = 0; i < count; ++i) assert(swarm[i].drags == (i < 3));
+
+            PortableSaveContext writing;
+            writing.mReading = false; SyncKelp(writing, kelp);
+            Plant resumed = kelp;
+            resumed.mKelpExtraTargetIDs[0] = resumed.mKelpExtraTargetIDs[1] = ZOMBIEID_NULL;
+            PortableSaveContext reading;
+            reading.reader.values = writing.output; SyncKelp(reading, resumed);
+            assert(resumed.mKelpExtraTargetIDs[0] == kelp.mKelpExtraTargetIDs[0]);
+            assert(resumed.mKelpExtraTargetIDs[1] == kelp.mKelpExtraTargetIDs[1]);
+            board.mPlants = {&resumed};
+            resumed.mStateCountdown = 0; resumed.UpdateTanglekelp();
+            resumed.Die();
+            for (int i = 0; i < count; ++i) assert(swarm[i].kills == (i < 3));
+        }
+    }
+    // Both inclusive radius edges, no chaining beyond the main target, and exclusions.
+    kelp = Plant{&board, &app}; board.mPlants = {&kelp};
+    board.mGridSquareType[4][2] = GRIDSQUARE_GRASS;
+    std::vector<Zombie> edge(11, Zombie{&board, &app});
+    board.mZombies.clear();
+    for (Zombie& z : edge) board.mZombies.push_back(&z);
+    edge[0].x = 179; // Just beyond the main target's -80 edge.
+    edge[1].x = 420; // Too far; must not chain from another captured zombie.
+    edge[2].mRow = 1;
+    edge[3].mOnHighGround = true;
+    edge[4].flying = true;
+    edge[5].mZombiePhase = PHASE_DIGGER_TUNNELING;
+    edge[6].mMindControlled = true;
+    edge[7].mHasHead = false;
+    edge[8].x = 340; // Exactly +80 from main.
+    edge[9].x = 180; // Exactly -80, outside the plant's initial trigger rectangle.
+    edge[10].x = 260;
+    kelp.UpdateTanglekelp();
+    assert(kelp.mTargetZombieID == board.ZombieGetID(&edge[10]));
+    assert(edge[8].vines == 1 && edge[9].vines == 1 && edge[0].vines == 0 && edge[1].vines == 0);
+    kelp.Die();
+    assert(edge[8].kills == 1 && edge[9].kills == 1 && edge[10].kills == 1);
+    for (int i : {0, 1, 2, 3, 4, 5, 6, 7}) assert(edge[i].kills == 0);
+
+    kelp = Plant{&board, &app}; board.mPlants = {&kelp};
+    for (Zombie& z : edge) z = Zombie{&board, &app};
+    for (int i = 0; i < 10; ++i) edge[i].mRow = 1;
+    edge[0].mRow = 2; edge[0].x = 420;
+    edge[1].mRow = 2; edge[1].x = 500;
+    kelp.UpdateTanglekelp();
+    assert(edge[0].vines == 1 && edge[1].vines == 0); // No chain grab.
+    edge[0].mDead = true; // Another attack kills a captured zombie.
+    kelp.Die();
+    assert(edge[0].kills == 0 && edge[10].kills == 1);
+    // An old single-target save has no extra IDs and must not acquire more on resume.
+    kelp = Plant{&board, &app}; board.mPlants = {&kelp};
+    for (Zombie& z : edge) z = Zombie{&board, &app};
+    kelp.mState = STATE_TANGLEKELP_GRABBING; kelp.mStateCountdown = 0;
+    kelp.mTargetZombieID = board.ZombieGetID(&edge[10]);
+    PortableSaveContext old; SyncKelp(old, kelp);
+    kelp.UpdateTanglekelp();
+    assert(edge[10].kills == 1);
+    for (int i = 0; i < 10; ++i) assert(edge[i].kills == 0);
     std::cout << "Passed: land/water/roof planting, occupied tiles and hazards, "
                  "land and submerged targets, normal immunities/range, and "
                  "single-target grab/kill lifecycle on land and water.\n";

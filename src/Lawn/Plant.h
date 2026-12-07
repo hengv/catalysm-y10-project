@@ -225,6 +225,7 @@ public:
 		uint32_t mStacks;
 	};
 	std::vector<ScaredyPulseSource> mScaredyPulseSources;
+	ZombieID                mKelpExtraTargetIDs[2] = {ZOMBIEID_NULL, ZOMBIEID_NULL};
 
 public:
 	Plant();
@@ -238,6 +239,8 @@ public:
 	void                    Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);
 	Zombie*                 FindTargetZombie(int theRow, PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);
 	void                    Die();
+	void                    StartTangleKelpGrab(Zombie* theZombie);
+	void                    KillTangleKelpTargets();
 	void                    UpdateProductionPlant(int theProductionTicks = 1);
 	void                    UpdateShooter();
 	bool                    FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);

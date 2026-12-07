@@ -392,7 +392,7 @@ void AlmanacDialog::DrawPlants(Graphics* g)
 	else if (mSelectedSeed == SEED_SQUASH)
 		aDescriptionName = "Winds up for 1.79 seconds, then strikes in 0.01 seconds while tracking its chosen eligible target. The main slam deals 1,800 damage. Its 3x3 aftershock deals 300 damage outside the main hit and freezes eligible zombies for 4 seconds. Normal freeze immunities apply.";
 	else if (mSelectedSeed == SEED_TANGLEKELP)
-		aDescriptionName = "Can be planted on land or directly in water. Grabs one nearby eligible zombie in its lane and drags it under, sacrificing itself. Roof planting requires a Flower Pot. Costs 25 sun and recharges in 12.5 seconds.";
+		aDescriptionName = "Works on land or directly in water. Grabs its target and up to two more eligible zombies within one tile ahead or behind that target in the same lane, including submerged Snorkels. Drags them under and sacrifices itself. Roof planting needs a Flower Pot. Costs 25 sun; 12.5-second recharge.";
 	else if (mSelectedSeed == SEED_TWINSUNFLOWER)
 		aDescriptionName = "Cataclysm Adventure\n\nProduces two 50-sun pickups per drop. Each living Twin Sunflower adds +50% plant attack speed across the lawn. Two give 2x speed.";
 	else if (mSelectedSeed == SEED_THREEPEATER)

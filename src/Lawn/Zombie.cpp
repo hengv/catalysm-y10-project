@@ -2009,7 +2009,10 @@ bool Zombie::IsTanglekelpTarget()
 	{
 		if (aPlant->mDead)
 			continue;
-		if (aPlant->mSeedType == SeedType::SEED_TANGLEKELP && aPlant->mTargetZombieID == mBoard->ZombieGetID(this))
+		if (aPlant->mSeedType == SeedType::SEED_TANGLEKELP &&
+			(aPlant->mTargetZombieID == mBoard->ZombieGetID(this) ||
+			 aPlant->mKelpExtraTargetIDs[0] == mBoard->ZombieGetID(this) ||
+			 aPlant->mKelpExtraTargetIDs[1] == mBoard->ZombieGetID(this)))
 		{
 			return true;
 		}

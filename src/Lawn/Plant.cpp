@@ -138,6 +138,8 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 	mAttackAnimationRate = ATTACK_RATE_SCALE;
 	mScaredyPulseStacks = 0;
 	mScaredyPulseSources.clear();
+	for (ZombieID& aTarget : mKelpExtraTargetIDs)
+		aTarget = ZOMBIEID_NULL;
 	mDoSpecialCountdown = 0;
 	mDisappearCountdown = 200;
 	mStateCountdown = 0;
@@ -1266,6 +1268,43 @@ void Plant::UpdatePotato()
 	}
 }
 
+void Plant::StartTangleKelpGrab(Zombie* theZombie)
+{
+	theZombie->PoolSplash(false);
+	float aVinesPosX = -13.0f;
+	float aVinesPosY = 15.0f;
+	if (theZombie->mZombieType == ZombieType::ZOMBIE_SNORKEL)
+	{
+		aVinesPosX = -43.0f;
+		aVinesPosY = 55.0f;
+	}
+	if (theZombie->mZombiePhase == ZombiePhase::PHASE_DOLPHIN_RIDING)
+	{
+		aVinesPosX = -20.0f;
+		aVinesPosY = 37.0f;
+	}
+	Reanimation* aGrabReanim = theZombie->AddAttachedReanim(aVinesPosX, aVinesPosY, ReanimationType::REANIM_TANGLEKELP);
+	if (aGrabReanim)
+	{
+		aGrabReanim->SetFramesForLayer("anim_grab");
+		aGrabReanim->mAnimRate = 24.0f;
+		aGrabReanim->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
+	}
+}
+
+void Plant::KillTangleKelpTargets()
+{
+	for (ZombieID aTarget : {mTargetZombieID, mKelpExtraTargetIDs[0], mKelpExtraTargetIDs[1]})
+	{
+		Zombie* aZombie = mBoard->ZombieTryToGet(aTarget);
+		if (aZombie && !aZombie->IsDeadOrDying())
+			aZombie->DieWithLoot();
+	}
+	mTargetZombieID = ZOMBIEID_NULL;
+	for (ZombieID& aTarget : mKelpExtraTargetIDs)
+		aTarget = ZOMBIEID_NULL;
+}
+
 void Plant::UpdateTanglekelp()
 {
 	if (mState != PlantState::STATE_TANGLEKELP_GRABBING)
@@ -1276,40 +1315,49 @@ void Plant::UpdateTanglekelp()
 			mApp->PlayFoley(FoleyType::FOLEY_FLOOP);
 			mState = PlantState::STATE_TANGLEKELP_GRABBING;
 			mStateCountdown = 100;
-			aZombie->PoolSplash(false);
-
-			float aVinesPosX = -13.0f;
-			float aVinesPosY = 15.0f;
-			if (aZombie->mZombieType == ZombieType::ZOMBIE_SNORKEL)
-			{
-				aVinesPosX = -43.0f;
-				aVinesPosY = 55.0f;
-			}
-			if (aZombie->mZombiePhase == ZombiePhase::PHASE_DOLPHIN_RIDING)
-			{
-				aVinesPosX = -20.0f;
-				aVinesPosY = 37.0f;
-			}
-			Reanimation* aGrabReanim = aZombie->AddAttachedReanim(aVinesPosX, aVinesPosY, ReanimationType::REANIM_TANGLEKELP);
-			if (aGrabReanim)
-			{
-				aGrabReanim->SetFramesForLayer("anim_grab");
-				aGrabReanim->mAnimRate = 24.0f;
-				aGrabReanim->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
-			}
-
 			mTargetZombieID = mBoard->ZombieGetID(aZombie);
+			StartTangleKelpGrab(aZombie);
+			const Rect aMainRect = aZombie->GetZombieRect();
+			const int aCenterX = aMainRect.mX + aMainRect.mWidth / 2;
+			const int aDamageRangeFlags = GetDamageRangeFlags(PlantWeapon::WEAPON_PRIMARY);
+			for (ZombieID& aTarget : mKelpExtraTargetIDs)
+			{
+				Zombie* aClosest = nullptr;
+				int aClosestDistance = 81;
+				for (Zombie* aCandidate : mBoard->mZombies)
+				{
+					if (aCandidate->mDead || !aCandidate->mHasHead || aCandidate->mRow != mRow ||
+						aCandidate->mOnHighGround != IsOnHighGround() ||
+						aCandidate->IsTangleKelpTarget() || !aCandidate->EffectedByDamage(aDamageRangeFlags))
+						continue;
+					const Rect aRect = aCandidate->GetZombieRect();
+					const int aDistance = std::abs(aRect.mX + aRect.mWidth / 2 - aCenterX);
+					if (aDistance < aClosestDistance)
+					{
+						aClosest = aCandidate;
+						aClosestDistance = aDistance;
+					}
+				}
+				if (aClosest)
+				{
+					aTarget = mBoard->ZombieGetID(aClosest);
+					StartTangleKelpGrab(aClosest);
+				}
+			}
 		}
 	}
 	else
 	{
 		if (mStateCountdown == 50)
 		{
-			Zombie* aZombie = mBoard->ZombieTryToGet(mTargetZombieID);
-			if (aZombie)
+			for (ZombieID aTarget : {mTargetZombieID, mKelpExtraTargetIDs[0], mKelpExtraTargetIDs[1]})
 			{
-				aZombie->DragUnder();
-				aZombie->PoolSplash(false);
+				Zombie* aZombie = mBoard->ZombieTryToGet(aTarget);
+				if (aZombie && !aZombie->IsDeadOrDying())
+				{
+					aZombie->DragUnder();
+					aZombie->PoolSplash(false);
+				}
 			}
 		}
 
@@ -1326,12 +1374,6 @@ void Plant::UpdateTanglekelp()
 		if (mStateCountdown == 0)
 		{
 			Die();
-
-			Zombie* aZombie = mBoard->ZombieTryToGet(mTargetZombieID);
-			if (aZombie)
-			{
-				aZombie->DieWithLoot();
-			}
 		}
 	}
 }
@@ -5297,11 +5339,7 @@ void Plant::Die()
 
 	if (IsOnBoard() && mSeedType == SeedType::SEED_TANGLEKELP)
 	{
-		Zombie* aZombie = mBoard->ZombieTryToGet(mTargetZombieID);
-		if (aZombie)
-		{
-			aZombie->DieWithLoot();
-		}
+		KillTangleKelpTargets();
 	}
 
 	mDead = true;
