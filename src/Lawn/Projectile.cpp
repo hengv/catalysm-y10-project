@@ -1385,5 +1385,15 @@ const ProjectileDefinition& Projectile::GetProjectileDef()
 	const ProjectileDefinition& aProjectileDef = gProjectileDefinition[mProjectileType];
 	PVZP_ASSERT(aProjectileDef.mProjectileType == mProjectileType);
 
+	if ((mDamageRangeFlags & CATACLYSM_REPEATER) != 0)
+	{
+		static constexpr ProjectileDefinition aRepeaterPea{PROJECTILE_PEA, 0, 30};
+		static constexpr ProjectileDefinition aRepeaterFireball{PROJECTILE_FIREBALL, 0, 60};
+		if (mProjectileType == PROJECTILE_PEA)
+			return aRepeaterPea;
+		if (mProjectileType == PROJECTILE_FIREBALL)
+			return aRepeaterFireball;
+	}
+
 	return aProjectileDef;
 }

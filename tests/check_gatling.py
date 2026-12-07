@@ -31,7 +31,9 @@ shooting = block(plant, "void Plant::UpdateShooting()")
 volley = block(shooting, "else if (mSeedType == SeedType::SEED_GATLINGPEA)")
 fire = block(plant, "void Plant::Fire(")
 marking = fire[fire.index("\taProjectile->mDamageRangeFlags = GetDamageRangeFlags"):
-               fire.index("\tif (((mSeedType == SEED_REPEATER")]
+               fire.index("\n\tif (mSeedType == SeedType::SEED_CABBAGEPULT")]
+repeater_tuning = next(line.split("=", 1)[1].strip() for line in tuning.splitlines()
+                       if "aPlants[SEED_REPEATER]" in line)
 impact = block(projectile, "void Projectile::DoImpact(")
 impact_body = impact[impact.index("\tif ((mDamageRangeFlags & CATACLYSM_THREEPEATER)"):
                      impact.index("\n\tfloat aLastPosX")]
@@ -58,6 +60,7 @@ harness = r"""
 #include <limits>
 #include <string>
 #include <vector>
+#define PVZP_ASSERT(condition) assert(condition)
 """ + block(header, "enum PlantOnBungeeState :") + ";\n" + block(header, "enum PlantState :") + ";\n" + block(header, "enum PlantWeapon :") + r""";
 struct Rect { int mX, mY, mWidth, mHeight; };
 int GetRectOverlap(Rect a, Rect b) {
@@ -103,15 +106,21 @@ struct App {
     void AddPvzpParticle(float, float, int, ParticleEffect) {}
 };
 namespace Sexy { int Rand(int) { return 0; } }
+int Rand(int count) { return Sexy::Rand(count); }
 namespace Cataclysm {
 const World& ForBoard(const Board* board) {
     static World world{};
     world.number = board->world;
     return world;
 }
-const PlantTuning* PlantTuningFor(const Board*, SeedType) { return nullptr; }
+const PlantTuning* PlantTuningFor(const Board* board, SeedType seed) {
+    static const PlantTuning repeater = """ + repeater_tuning + r"""
+    return board->world != 0 && seed == SEED_REPEATER ? &repeater : nullptr;
+}
+bool IsDay(const Board*) { return false; }
 """ + block(tuning, "int ScaredyPulseDamage(") + r"""
 }
+""" + block(projectile_header, "class ProjectileDefinition") + ";\n" + block(projectile, "constinit const ProjectileDefinition gProjectileDefinition[]") + r""";
 struct Projectile {
 """ + "\n".join(line for line in projectile_header.splitlines() if "static constexpr int CATACLYSM_" in line) + r"""
     Board* mBoard;
@@ -126,17 +135,19 @@ struct Projectile {
     Zombie* FindCollisionTarget();
     bool IsSplashDamage(Zombie*);
     unsigned GetDamageFlags(Zombie*) { return 0; }
-    struct Definition { int mDamage = 20; };
-    Definition GetProjectileDef() { return {}; }
+    const ProjectileDefinition& GetProjectileDef();
     void DoThreepeaterDamage(Zombie*) { assert(false); }
-    void DoSplashDamage(Zombie*) { assert(false); }
+    bool IsZombieHitBySplash(Zombie* zombie) { return zombie->eligible && zombie->mRow == mRow; }
+    void DoSplashDamage(Zombie*);
     void Hit(Zombie* theZombie) {
         assert(!dead);
 """ + impact_body + r"""
         dead = true;
     }
 };
-""" + block(projectile, "Zombie* Projectile::FindCollisionTarget()") + "\n" + block(projectile, "bool Projectile::IsSplashDamage(") + r"""
+""" + "\n".join(block(projectile, marker) for marker in (
+    "Zombie* Projectile::FindCollisionTarget()", "bool Projectile::IsSplashDamage(",
+    "const ProjectileDefinition& Projectile::GetProjectileDef()", "void Projectile::DoSplashDamage(")) + r"""
 struct Plant {
     static constexpr uint32_t ATTACK_RATE_SCALE = 200;
     static constexpr uint32_t GATLING_ACCELERATION_TICKS = 1500, GATLING_IDLE_RESET_TICKS = 500;
@@ -162,7 +173,9 @@ struct Plant {
     }
     bool FindTargetAndFire(int, PlantWeapon) {
         if (!mBoard->target) return false;
-        mShootingCounter = 100; ++mLaunches; return true;
+        const auto* tuning = Cataclysm::PlantTuningFor(mBoard, mSeedType);
+        mShootingCounter = mSeedType == SEED_GATLINGPEA ? 100 : tuning && tuning->shots ? 35 : 26;
+        ++mLaunches; return true;
     }
     unsigned GetDamageRangeFlags(PlantWeapon) { return 1; }
     void Fire(Zombie*, int, PlantWeapon thePlantWeapon) {
@@ -177,11 +190,11 @@ struct Plant {
     void UpdateShooting() {
 """ + shooting[shooting.index("\tif (NotOnGround()"):shooting.index("\tif (mSeedType ==")] + r"""
         if (false) {}
-""" + volley + r"""
+""" + block(shooting, "else if (aTuning && aTuning->shots > 0)") + "\n" + volley + r"""
     }
     void Tick() {
         if (paused) return;
-        UpdateGatlingAcceleration();
+        if (mSeedType == SEED_GATLINGPEA) UpdateGatlingAcceleration();
         remainder += AttackSpeedUnits();
         const int ticks = remainder / ATTACK_RATE_SCALE;
         remainder %= ATTACK_RATE_SCALE;
@@ -283,6 +296,41 @@ int main() {
     ordinary.Hit(&third); assert(ordinary.dead && third.health == 980);
     board.world = 1;
 
+    Plant repeater{&board,&app}; repeater.mSeedType = SEED_REPEATER;
+    for (int tick=0; tick<500; ++tick) repeater.Tick();
+    assert(repeater.mLaunches == 4 && repeater.shots.size() == 12);
+    for (const auto& shot : repeater.shots) {
+        assert(shot.mDamageRangeFlags & Projectile::CATACLYSM_REPEATER);
+        assert(shot.mDamageRangeFlags & Projectile::CATACLYSM_PIERCE);
+        assert(shot.mProjectileType == PROJECTILE_PEA);
+    }
+    for (uint32_t stacks : {0,20}) {
+        first.health = second.health = third.health = 1000;
+        Projectile pea = repeater.shots.front();
+        pea.mScaredyPulseStacks = stacks;
+        assert(pea.GetProjectileDef().mDamage == 30);
+        assert(pea.FindCollisionTarget() == &first);
+        pea.Hit(&first);
+        Projectile resumedPea = pea;
+        assert(!resumedPea.dead && resumedPea.FindCollisionTarget() == &second);
+        resumedPea.Hit(&second);
+        const int expected = stacks == 0 ? 30 : 60;
+        assert(resumedPea.dead && first.health == 1000-expected && second.health == 1000-expected);
+        assert(third.health == 1000);
+    }
+    first.health = second.health = 1000;
+    first.cold = true;
+    board.mZombies = {&first,&second};
+    Projectile firePea = repeater.shots.front();
+    firePea.mProjectileType = PROJECTILE_FIREBALL;
+    assert(firePea.GetProjectileDef().mDamage == 60 && firePea.IsSplashDamage(&first));
+    firePea.Hit(&first);
+    assert(firePea.dead && first.health == 940 && second.health == 980 && !first.cold);
+    Projectile legacyPea{&board,&app};
+    assert(legacyPea.GetProjectileDef().mDamage == 20);
+    legacyPea.mProjectileType = PROJECTILE_FIREBALL;
+    assert(legacyPea.GetProjectileDef().mDamage == 40);
+
     PortableSaveContext writing; writing.mReading = false;
     gun.mGatlingFireTicks = 999; gun.mGatlingIdleTicks = 123;
     SyncGatling(writing,gun);
@@ -308,7 +356,8 @@ int main() {
     draws.clear(); gun.onBoard = false; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.onBoard = true; gun.mSquished = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
-    std::cout << "Passed: six-shot bursts; real-time 15-second ramp and five-second reset; "
+    std::cout << "Passed: six-shot Gatling and three-shot Repeater bursts, 30-damage Repeater "
+                 "piercing hits and 60-damage Torchwood with splash; real-time 15-second ramp and five-second reset; "
                  "pause, gaps and Twin aura; two full-strength 40/80-damage hits, targeting, "
                  "Scaredy buffs and resumed pierce; compatible saves and speed meter.\n";
 }
