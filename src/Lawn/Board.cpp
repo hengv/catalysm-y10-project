@@ -9024,8 +9024,9 @@ int Board::GetNumSeedsInBank()
 		return 9;
 	}
 
-	int aNumSeeds = mApp->IsAdventureMode() ? (mLevel >= 18 ? 8 : mLevel >= 13 ? 7 : 6) :
-		mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_PACKET_UPGRADE] + 6;
+	const uint32_t aPurchasedUpgrades = mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_PACKET_UPGRADE];
+	int aNumSeeds = 6 + (mApp->IsAdventureMode() ?
+		std::max(aPurchasedUpgrades, PlayerInfo::AdventureSeedSlotUpgrades(mLevel)) : aPurchasedUpgrades);
 	int aSeedsAvailable = mApp->GetSeedsAvailable();
 	return std::min(aNumSeeds, aSeedsAvailable);
 }

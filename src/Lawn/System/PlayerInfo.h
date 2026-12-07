@@ -118,7 +118,9 @@ public:
 	void                LoadDetails();
 	void                SaveDetails();
 	inline int          GetLevel() const { return mLevel; }
-	inline void         SetLevel(int theLevel) { mLevel = theLevel; }
+	static constexpr uint32_t AdventureSeedSlotUpgrades(int theLevel) { return theLevel >= 18 ? 2 : theLevel >= 13 ? 1 : 0; }
+	void                SyncAdventureSeedSlotUpgrades(bool theReset = false);
+	inline void         SetLevel(int theLevel) { mLevel = theLevel; SyncAdventureSeedSlotUpgrades(); }
 	void     ResetChallengeRecord(GameMode theGameMode);
 };
 

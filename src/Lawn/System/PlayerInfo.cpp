@@ -228,12 +228,22 @@ void PlayerInfo::LoadDetails()
 		aReader.OpenMemory(aBuffer.GetDataPtr(), aBuffer.GetDataLen(), false);
 		DataSync aSync(aReader);
 		SyncDetails(aSync);
+		SyncAdventureSeedSlotUpgrades();
 	}
 	catch (DataReaderException&)
 	{
 		PvzpLogLn("Failed to player data, resetting it");
 		Reset();
 	}
+}
+
+void PlayerInfo::SyncAdventureSeedSlotUpgrades(bool theReset)
+{
+	uint32_t& aUpgrades = mPurchases[STORE_ITEM_PACKET_UPGRADE];
+	const uint32_t aFreeUpgrades = AdventureSeedSlotUpgrades(mLevel);
+	aUpgrades = theReset ? aFreeUpgrades : std::max(aUpgrades, aFreeUpgrades);
+	if (aUpgrades > 0)
+		mDidntPurchasePacketUpgrade = 0;
 }
 
 void PlayerInfo::SaveDetails()

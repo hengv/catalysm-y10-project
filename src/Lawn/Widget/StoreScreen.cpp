@@ -213,7 +213,7 @@ bool StoreScreen::IsItemSoldOut(StoreItem theStoreItem)
 	if (theStoreItem == STORE_ITEM_INVALID)
 		return false;
 	else if (theStoreItem == STORE_ITEM_PACKET_UPGRADE)
-		return mApp->IsAdventureMode() || aPlayer->mPurchases[STORE_ITEM_PACKET_UPGRADE] >= 4;
+		return aPlayer->mPurchases[STORE_ITEM_PACKET_UPGRADE] >= 4;
 	else if (theStoreItem == STORE_ITEM_FERTILIZER || theStoreItem == STORE_ITEM_BUG_SPRAY)
 		return aPlayer->mPurchases[theStoreItem] > PURCHASE_COUNT_OFFSET + 15;
 	else if (theStoreItem == STORE_ITEM_TREE_FOOD)
