@@ -50,7 +50,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_UMBRELLA: return "Protects its tile and the eight surrounding tiles against Bungees and basketballs.";
     case SEED_MARIGOLD: return "Produces a coin each cycle: 90% silver, 10% gold. Generates money, not sun.";
     case SEED_MELONPULT: return "Lobs melons with full direct damage and reduced splash to nearby eligible zombies in up to three lanes.";
-    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 30-damage peas per burst at a constant 1.6x attack speed, with no ramp or idle reset. Each pea hits up to three zombies. Side meter shows current speed.";
+    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 35-damage peas per burst at a constant 1.8x attack speed, with no ramp or idle reset. Each pea hits up to three zombies. Side meter shows current speed.";
     case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a 10-second purple sun. Each living Twin also grants +15% attack speed across the lawn.";
     case SEED_GLOOMSHROOM: return "Upgrade for Fume-shroom. Fires four close-range fumes per cycle around itself, hitting multiple eligible zombies and bypassing screen doors.";
     case SEED_CATTAIL: return "Upgrade for Lily Pad. Fires two homing spikes per cycle at eligible zombies across the lawn, including flying Balloons.";
@@ -99,7 +99,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     case SEED_KERNELPULT: aDamage = "20 kernel / 40 butter"; aVolleyDamage = 25; break;
     case SEED_MELONPULT: case SEED_WINTERMELON:
         aDamage = "80 direct; 26 base splash"; aVolleyDamage = 80; break;
-    case SEED_GATLINGPEA: aDamage = "30 per pea; 6 peas / burst"; aVolleyDamage = 180; break;
+    case SEED_GATLINGPEA: aDamage = "35 per pea; 6 peas / burst"; aVolleyDamage = 210; break;
     case SEED_GLOOMSHROOM: aDamage = "20 per fume; 4 / cycle"; aVolleyDamage = 80; break;
     case SEED_CATTAIL: aDamage = "20 per spike; 2 / cycle"; aVolleyDamage = 40; break;
     case SEED_CHOMPER:
@@ -136,12 +136,12 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     if (aVolleyDamage > 0)
     {
         const int aRate = aTuning && aTuning->launchRate ? aTuning->launchRate : aDefinition.mLaunchRate;
-        const double aSpeed = theSeed == SEED_GATLINGPEA ? 1.6 : 1.0;
+        const double aSpeed = theSeed == SEED_GATLINGPEA ? 1.8 : 1.0;
         const double aBaseDPS = aVolleyDamage * 100 * aSpeed / (aRate - 7.0);
         aDPS = std::format("~{:.1f}", aBaseDPS);
         aCadence = std::format("Cycle: {:.2f}-{:.2f} s\n", (aRate - 14) / (100.0 * aSpeed), aRate / (100.0 * aSpeed));
         if (theSeed == SEED_GATLINGPEA)
-            aDPS += " direct (constant 1.6x speed)";
+            aDPS += " direct (constant 1.8x speed)";
         else if (theSeed == SEED_THREEPEATER) aDPS += " per lane's main target";
         else if (theSeed == SEED_SPLITPEA) aDPS += std::format(" front / {:.1f} rear", aBaseDPS * 2);
         else if (theSeed == SEED_STARFRUIT) aDPS += " per star direction";

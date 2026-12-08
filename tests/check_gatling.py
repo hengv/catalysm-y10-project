@@ -254,7 +254,7 @@ int main() {
     for (int withAura : {0,1}) {
         board.mPlants = withAura ? std::vector<Plant*>{&twin} : std::vector<Plant*>{};
         Plant sustained{&board,&app};
-        const uint32_t expectedRate = (withAura ? 230 : 200) * 8 / 5;
+        const uint32_t expectedRate = (withAura ? 230 : 200) * 9 / 5;
         assert(sustained.AttackSpeedUnits() == expectedRate);
         for (int tick=1; tick<=2000; ++tick) {
             sustained.Tick();
@@ -277,7 +277,7 @@ int main() {
     for (uint32_t oldRamp : {0, 700, 1500}) for (uint32_t oldIdle : {0, 100, 500}) {
         Plant legacyRate{&board,&app};
         legacyRate.mGatlingFireTicks = oldRamp; legacyRate.mGatlingIdleTicks = oldIdle;
-        assert(legacyRate.AttackSpeedUnits() == 320);
+        assert(legacyRate.AttackSpeedUnits() == 360);
     }
 
     Zombie first, second, third, fourth, immune;
@@ -306,7 +306,7 @@ int main() {
         assert(loadedPea.FindCollisionTarget() == &third);
         loadedPea.Hit(&third);
         assert(loadedPea.mDead);
-        const int expected = ((fireball ? 60 : 30) * (100 + 5 * std::min(stacks, 120U)) + 50) / 100;
+        const int expected = ((fireball ? 70 : 35) * (100 + 5 * std::min(stacks, 120U)) + 50) / 100;
         assert(first.health == 1000 - expected && second.health == 1000 - expected && third.health == 1000 - expected);
         assert(first.hits == 1 && second.hits == 1 && third.hits == 1 && fourth.hits == 0 && immune.hits == 0);
         if (fireball) assert(!first.cold && !second.cold && !third.cold);
@@ -403,13 +403,14 @@ int main() {
         assert(draws.size() == 2 && draws[0].mX == 70 && draws[0].mHeight == 40);
         assert(draws[1].mHeight == 36);
         assert(draws[1].mY + draws[1].mHeight == 52);
-        assert(meterText == "1.60x");
+        assert(meterText == "1.80x");
     }
     draws.clear(); gun.onBoard = false; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.onBoard = true; gun.mSquished = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     std::cout << "Passed: six-shot Gatling hits three targets; two-shot Repeater hits two; "
-                 "30 base / 60 Torchwood damage without splash; constant 1.6x Gatling speed, pause, gaps, legacy saves and Twin aura; "
+                 "35 base / 70 Torchwood Gatling damage and 30 / 60 Repeater damage without splash; "
+                 "constant 1.8x Gatling speed, pause, gaps, legacy saves and Twin aura; "
                  "distinct overlapping targets, Scaredy buffs, saved piercing history and speed meter.\n";
 }
 """

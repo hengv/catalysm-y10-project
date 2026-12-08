@@ -1392,7 +1392,16 @@ const ProjectileDefinition& Projectile::GetProjectileDef()
 	const ProjectileDefinition& aProjectileDef = gProjectileDefinition[mProjectileType];
 	PVZP_ASSERT(aProjectileDef.mProjectileType == mProjectileType);
 
-	if ((mDamageRangeFlags & (CATACLYSM_REPEATER | CATACLYSM_GATLING)) != 0)
+	if ((mDamageRangeFlags & CATACLYSM_GATLING) != 0)
+	{
+		static constexpr ProjectileDefinition aGatlingPea{PROJECTILE_PEA, 0, 35};
+		static constexpr ProjectileDefinition aGatlingFireball{PROJECTILE_FIREBALL, 0, 70};
+		if (mProjectileType == PROJECTILE_PEA)
+			return aGatlingPea;
+		if (mProjectileType == PROJECTILE_FIREBALL)
+			return aGatlingFireball;
+	}
+	else if ((mDamageRangeFlags & CATACLYSM_REPEATER) != 0)
 	{
 		static constexpr ProjectileDefinition aPiercingPea{PROJECTILE_PEA, 0, 30};
 		static constexpr ProjectileDefinition aPiercingFireball{PROJECTILE_FIREBALL, 0, 60};

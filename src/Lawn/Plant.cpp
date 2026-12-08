@@ -2742,7 +2742,7 @@ uint32_t Plant::AttackSpeedUnits() const
 		}
 	}
 	if (mSeedType == SEED_GATLINGPEA)
-		aRate = static_cast<uint32_t>(static_cast<uint64_t>(aRate) * 8 / 5);
+		aRate = static_cast<uint32_t>(static_cast<uint64_t>(aRate) * 9 / 5);
 	return aRate;
 }
 
