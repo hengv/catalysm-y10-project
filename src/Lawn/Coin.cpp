@@ -63,6 +63,8 @@ void Coin::CoinInitialize(int theX, int theY, CoinType theCoinType, CoinMotion t
 	mFadeCount = 0;
 	mCoinMotion = theCoinMotion;
 	mCoinAge = 0;
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		mRow = mBoard->PixelToGridYKeepOnBoard(theX, theY);
 	mAttachmentID = AttachmentID::ATTACHMENTID_NULL;
 	mRenderOrder = Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_COIN_BANK, 0, 1);
 	mScale = 1.0f;
@@ -443,7 +445,10 @@ void Coin::ScoreCoin()
 	if (IsSun())
 	{
 		int aSunValue = GetSunValue();
-		mBoard->AddSunMoney(aSunValue);
+		if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+			mBoard->mChallenge->VersusAddSun(std::clamp(mRow / 3, 0, 1), aSunValue);
+		else
+			mBoard->AddSunMoney(aSunValue);
 	}
 	else if (IsMoney())
 	{

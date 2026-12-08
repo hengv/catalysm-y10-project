@@ -1613,7 +1613,7 @@ void Board::InitLevel()
 	}
 	else if (aGameMode == GAMEMODE_VASEBREAKER_VERSUS)
 	{
-		mSeedBank->mNumPackets = 10;
+		mSeedBank->mNumPackets = 6;
 	}
 	else if (mApp->IsScaryPotterLevel())
 	{
@@ -3152,7 +3152,9 @@ void Board::UpdateCursor(const HitResult* theHitResult)
 		{
 			aShowFinger = true;
 		}
-		if (((Plant*)theHitResult->mObject)->mState == PlantState::STATE_COBCANNON_READY)
+		if (((Plant*)theHitResult->mObject)->mState == PlantState::STATE_COBCANNON_READY &&
+			(mApp->mGameMode != GAMEMODE_VASEBREAKER_VERSUS ||
+				((Plant*)theHitResult->mObject)->mRow / 3 == mChallenge->mVersusPlayer))
 		{
 			aShowFinger = true;
 		}
@@ -8891,6 +8893,11 @@ void Board::KeyChar(char theChar)
 
 void Board::AddSunMoney(int theAmount)
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+	{
+		mChallenge->VersusAddSun(mChallenge->mVersusPlayer, theAmount);
+		return;
+	}
 	mSunMoney += theAmount;
 	mSunMoney = std::min(mSunMoney, 9990);
 	if (mSunMoney >= 8000)
@@ -8929,8 +8936,6 @@ int Board::CountCoinsBeingCollected()
 
 bool Board::TakeSunMoney(int theAmount)
 {
-	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
-		return true;
 	if (theAmount < 0)
 	{
 		AddSunMoney(-theAmount);
@@ -8940,6 +8945,8 @@ bool Board::TakeSunMoney(int theAmount)
 	if (CanTakeSunMoney(theAmount))
 	{
 		mSunMoney -= theAmount;
+		if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+			mChallenge->mVersusSun[mChallenge->mVersusPlayer] = mSunMoney;
 		return true;
 	}
 
@@ -8951,7 +8958,7 @@ bool Board::TakeSunMoney(int theAmount)
 bool Board::CanTakeSunMoney(int theAmount)
 {
 	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
-		return true;
+		return theAmount <= mSunMoney;
 	return theAmount < 0 || theAmount <= mSunMoney + CountSunBeingCollected();
 }
 
@@ -9031,7 +9038,7 @@ bool Board::HasConveyorBeltSeedBank()
 int Board::GetNumSeedsInBank()
 {
 	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
-		return 10;
+		return 6;
 	if (mApp->IsScaryPotterLevel())
 	{
 		return 1;
@@ -9126,8 +9133,6 @@ bool Board::StageHasRoof()
 
 bool Board::StageHasPool()
 {
-	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
-		return false;
 	return (mBackground == BackgroundType::BACKGROUND_3_POOL || mBackground == BackgroundType::BACKGROUND_4_FOG);
 }
 

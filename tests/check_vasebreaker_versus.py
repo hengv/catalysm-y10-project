@@ -1,4 +1,5 @@
 import argparse
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -13,6 +14,9 @@ challenge = (root / "src/Lawn/Challenge.cpp").read_text()
 header = (root / "src/Lawn/Challenge.h").read_text()
 save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
 tuning = (root / "src/Lawn/Cataclysm.cpp").read_text()
+board = (root / "src/Lawn/Board.cpp").read_text()
+plant = (root / "src/Lawn/Plant.cpp").read_text()
+grid = (root / "src/Lawn/GridItem.cpp").read_text()
 
 
 def block(text, marker):
@@ -27,6 +31,7 @@ def block(text, marker):
 
 harness = r"""
 #include "Lawn/Cataclysm.h"
+#include "GameConstants.h"
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -37,6 +42,7 @@ harness = r"""
 #include <set>
 #include <string>
 #include <vector>
+#define PVZP_ASSERT(condition) assert(condition)
 constexpr int MAX_GRID_SIZE_X = 9, MAX_GRID_SIZE_Y = 6, NUM_BEGHOULED_UPGRADES = 3;
 constexpr int RENDER_GROUP_HIDDEN = 1;
 constexpr int FOLEY_VASE_BREAKING = 1, FOLEY_ART_CHALLENGE = 2;
@@ -48,10 +54,35 @@ int Rand(int count) {
     randomState = randomState * 1664525u + 1013904223u;
     return static_cast<int>((randomState >> 8) % count);
 }
-struct Image {};
+struct Image {
+    float width = 90, height = 100;
+    float GetCelWidth() { return width; }
+    float GetCelHeight() { return height; }
+};
 namespace Sexy { constexpr int SOUND_BUZZER = 1, SOUND_BONK = 2; Image image; Image* IMAGE_BLANK = &image; }
+Image potImage, shadowImage;
+Image* IMAGE_SCARY_POT = &potImage;
+Image* IMAGE_PLANTSHADOW2 = &shadowImage;
+struct Color {
+    Color() = default;
+    Color(int,int,int,int=255) {}
+    static Color White;
+};
+Color Color::White;
+struct Draw { float x,y,width,height; };
+struct Graphics {
+    enum { DRAWMODE_ADDITIVE, DRAWMODE_NORMAL };
+    std::vector<Draw> draws;
+    void SetDrawMode(int) {}
+    void SetColorizeImages(bool) {}
+    void SetColor(Color) {}
+};
+void PvzpDrawImageCelScaledF(Graphics* g, Image* image, float x, float y, int, int, float sx, float sy) {
+    g->draws.push_back({x,y,image->width*sx,image->height*sy});
+}
 struct AttachEffect { int mOffset = 0; };
-struct Track { Image* mImageOverride = nullptr; int mAttachmentID = 0; };
+struct Track { Image* mImageOverride = nullptr; int mAttachmentID = 0; Color mTrackColor; };
+using ReanimatorTrackInstance = Track;
 struct Reanimation {
     Track track;
     bool playing = false;
@@ -65,9 +96,16 @@ class Board;
 class Zombie;
 class Plant;
 class GridItem;
-struct Graphics;
+struct ZenGarden {
+    int GridToPixelX(int,int) { return 0; }
+    int GridToPixelY(int,int) { return 0; }
+    int PixelToGridY(int,int) { return 0; }
+};
 class LawnApp {
 public:
+    Board* mBoard = nullptr;
+    ZenGarden garden;
+    ZenGarden* mZenGarden = &garden;
     GameMode mGameMode = GAMEMODE_VASEBREAKER_VERSUS;
     GameScenes mGameScene = SCENE_PLAYING;
     Reanimation body, head;
@@ -85,12 +123,17 @@ public:
     }
     ReanimationID ReanimationGetID(Reanimation*) { return static_cast<ReanimationID>(7); }
 };
+LawnApp* gLawnApp = nullptr;
 template<class T> struct Items : std::vector<T*> {
     std::deque<T> storage;
     T* DataArrayAlloc() { storage.emplace_back(); T* p = &storage.back(); this->push_back(p); return p; }
+    uint32_t DataArrayGetID(T* p) { return 1+std::find(this->begin(),this->end(),p)-this->begin(); }
 };
 class GridItem {
 public:
+    LawnApp* mApp = nullptr;
+    Board* mBoard = nullptr;
+    bool mHighlighted = false;
     bool mDead = false;
     int mGridX = 0, mGridY = 0, mRenderOrder = 0;
     GridItemType mGridItemType = GRIDITEM_SCARY_POT;
@@ -98,22 +141,35 @@ public:
     ScaryPotType mScaryPotType = SCARYPOT_ZOMBIE;
     ZombieType mZombieType = ZOMBIE_NORMAL;
     SeedType mSeedType = SEED_NONE;
+    float mPosY = 0;
     void GridItemDie() { mDead = true; }
+    void DrawVersus(Graphics*);
 };
+enum PlantState { STATE_NOTREADY, STATE_COBCANNON_READY, STATE_COBCANNON_FIRING };
 class Plant {
 public:
+    LawnApp* mApp = nullptr;
+    Board* mBoard = nullptr;
+    PlantState mState = STATE_NOTREADY;
+    ReanimationID mBodyReanimID = ReanimationID::REANIMATIONID_NULL;
+    int mShootingCounter = 0;
+    float mTargetX = 0, mTargetY = 0;
     bool mDead = false, sleeping = true, onBoard = true;
     int mRow = 0, mPlantCol = 0, mPlantHealth = 300, mRecentlyEatenCountdown = 0, mX = 0, mY = 0;
     SeedType mSeedType = SEED_PEASHOOTER;
     bool IsOnBoard() { return onBoard; }
     void SetSleeping(bool value) { sleeping = value; }
     void Die() { mDead = true; }
+    static int GetCost(SeedType, SeedType = SEED_NONE);
+    void MouseDown(int,int,int);
+    void CobCannonFire(int,int);
+    void PlayBodyReanim(const char*, ReanimLoopType, int, float) {}
 };
 class Zombie {
 public:
     bool mDead = false, dying = false, mMindControlled = false, mHasHead = true, frozen = false;
     int mRow = 0, mX = 800, mY = 100, mTargetCol = -1, mBodyHealth = 270, mBodyMaxHealth = 270, mZombieAge = 0;
-    float mPosX = 800, mScaleZombie = 1, mVelX = 0.3f;
+    float mPosX = 800, mPosY = 100, mScaleZombie = 1, mVelX = 0.3f;
     ZombieID mRelatedZombieID = ZombieID::ZOMBIEID_NULL;
     ReanimationID mBodyReanimID = ReanimationID::REANIMATIONID_NULL, mSpecialHeadReanimID = ReanimationID::REANIMATIONID_NULL;
     CataclysmZombieRole mCataclysmRole = CataclysmZombieRole::NONE;
@@ -123,13 +179,31 @@ public:
     void DieNoLoot() { mDead = true; }
     void ReanimShowPrefix(const char*, int) {}
 };
+struct Projectile { int mY=0,mRow=0; float mPosY=0,mShadowY=0; };
+struct Coin {
+    bool mDead=false;
+    CoinType mType=COIN_SUN;
+    bool IsSun() { return mType==COIN_SUN || mType==COIN_PURPLE_SUN; }
+    void Die() { mDead=true; }
+};
+struct Cursor {
+    SeedType mType=SEED_NONE;
+    CursorType mCursorType=CURSOR_TYPE_NORMAL;
+    int mSeedBankIndex=-1;
+    CoinID mCoinID=CoinID::COINID_NULL;
+    PlantID mCobCannonPlantID=PlantID::PLANTID_NULL;
+};
 struct Packet {
     SeedType mPacketType = SEED_NONE;
     bool mActive = false, mRefreshing = true;
     int mRefreshCounter = 50;
     void SetPacketType(SeedType type) { mPacketType = type; }
 };
-struct Bank { int mNumPackets = 0, mY = 0; Packet mSeedPackets[10]; };
+struct Bank {
+    int mNumPackets = 0, mY = 0;
+    Packet mSeedPackets[10];
+    void UpdateWidth() { mNumPackets=6; }
+};
 class Challenge {
 public:
 """
@@ -145,20 +219,37 @@ harness += r"""
 class Board {
 public:
     int mLevel = 42, mSunMoney = 0, mTimeStopCounter = 0, advice = 0, cursorClears = 0;
+    int mOutOfMoneyCounter=0,mCobCannonCursorDelayCounter=0,mCobCannonMouseX=0,mCobCannonMouseY=0;
+    BackgroundType mBackground=BACKGROUND_3_POOL;
     bool mPaused = false, award = false, room = true, spawnFails = false;
     LawnApp* mApp = nullptr;
+    Challenge* mChallenge = nullptr;
+    Cursor cursor;
+    Cursor* mCursorObject=&cursor;
     Bank bank;
     Bank* mSeedBank = &bank;
     Items<GridItem> mGridItems;
     Items<Plant> mPlants;
     Items<Zombie> mZombies;
+    Items<Projectile> mProjectiles;
+    Items<Coin> mCoins;
     PlantRowType mPlantRow[6]{};
     GridSquareType mGridSquareType[9][6]{};
     bool HasLevelAwardDropped() { return award; }
     bool HasRoomForZombies(int) { return room; }
-    void RefreshSeedPacketFromCursor() { ++cursorClears; }
-    int GridToPixelX(int col, int) { return 80 + col * 80; }
-    int GridToPixelY(int, int row) { return 80 + row * 85; }
+    void ClearCursor() { ++cursorClears; cursor.mCursorType=CURSOR_TYPE_NORMAL; }
+    void RefreshSeedPacketFromCursor() { ClearCursor(); }
+    int GridToPixelX(int,int);
+    int GridToPixelY(int,int);
+    int PixelToGridX(int x,int) { return x<LAWN_XMIN?-1:std::clamp((x-LAWN_XMIN)/80,0,8); }
+    int PixelToGridY(int,int);
+    bool StageHasRoof() { return false; }
+    bool StageHasPool();
+    int GetCurrentPlantCost(SeedType seed, SeedType imitater) { return Plant::GetCost(seed,imitater); }
+    bool TakeSunMoney(int);
+    bool CanTakeSunMoney(int);
+    int CountSunBeingCollected() { return 1000; }
+    void AddSunMoney(int amount) { mChallenge->VersusAddSun(mChallenge->mVersusPlayer,amount); }
     static int MakeRenderOrder(RenderLayer, int row, int) { return row * 100; }
     void DisplayAdvice(const char*, MessageStyle, AdviceType) { ++advice; }
     GridItem* GetGridItemAt(GridItemType type, int col, int row) {
@@ -184,7 +275,12 @@ public:
 void Challenge::SpawnLevelAward(int,int) { ++awards; mBoard->award = true; }
 struct World {
     LawnApp app; Board board; Challenge challenge{};
-    World() { board.mApp = &app; challenge.mApp = &app; challenge.mBoard = &board; }
+    LawnApp* previous;
+    World() {
+        previous=gLawnApp; gLawnApp=&app; app.mBoard=&board;
+        board.mApp = &app; board.mChallenge=&challenge; challenge.mApp = &app; challenge.mBoard = &board;
+    }
+    ~World() { gLawnApp=previous; }
 };
 struct Reader {
     std::vector<int32_t> data;
@@ -209,6 +305,13 @@ template<class E> void SyncEnumU32Array(PortableSaveContext& c, E* e, int n) { f
 harness += source[source.index("namespace\n{"):source.index("void Challenge::VersusDraw")]
 harness += block(challenge, "void Challenge::PlantAdded(")
 harness += block(save, "static void SyncChallengeTailPortable(")
+for marker in ("bool Board::StageHasPool()", "int Board::GridToPixelX(", "int Board::GridToPixelY(",
+               "int Board::PixelToGridY(", "bool Board::TakeSunMoney(", "bool Board::CanTakeSunMoney("):
+    harness += block(board, marker)
+harness += "\nvoid GridItem::DrawVersus(Graphics* g) {\n" + block(
+    block(grid, "void GridItem::DrawScaryPot("), "if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)") + "\n}\n"
+harness += block(plant, "void Plant::MouseDown(")
+harness += block(plant, "void Plant::CobCannonFire(")
 harness += "\nnamespace Cataclysm {\n"
 harness += tuning[tuning.index("constexpr World VANILLA"):tuning.index("// Add a seed")]
 harness += tuning[tuning.index("constexpr std::array ACTIVE_PLANT_MODS"):tuning.index("constexpr Variant VARIANTS")]
@@ -221,10 +324,16 @@ harness += block(tuning, "const PlantTuning* PlantTuningFor(")
 harness += block(tuning, "const Variant* FindVariant(")
 harness += block(tuning, "bool VariantAllowed(")
 harness += "\n}\n"
+harness += "\nstruct PlantDefinition { int mSeedCost=0; };\n"
+harness += "const std::array<PlantDefinition,NUM_SEED_TYPES> plantDefs=[] { std::array<PlantDefinition,NUM_SEED_TYPES> result{};\n"
+for seed, price in re.findall(r"\.mSeedType = SeedType::(SEED_\w+).*?\.mSeedCost = (\d+)", plant):
+    harness += f"result[{seed}].mSeedCost={price};\n"
+harness += "return result; }();\nconst PlantDefinition& GetPlantDefinition(SeedType seed) { return plantDefs.at(seed); }\n"
+harness += block(plant, "int Plant::GetCost(")
 harness += r"""
-std::array<SeedType,10> hand(Board& b) {
-    std::array<SeedType,10> result;
-    for (int i=0;i<10;++i) result[i]=b.bank.mSeedPackets[i].mPacketType;
+std::array<SeedType,6> hand(Board& b) {
+    std::array<SeedType,6> result;
+    for (int i=0;i<6;++i) result[i]=b.bank.mSeedPackets[i].mPacketType;
     return result;
 }
 int main() {
@@ -241,8 +350,12 @@ int main() {
     assert(cells.size()==36);
     for(int row=0;row<6;++row) for(int col=0;col<9;++col)
         assert(b.mPlantRow[row]==PLANTROW_NORMAL && b.mGridSquareType[col][row]==GRIDSQUARE_GRASS);
-    auto oldHand=hand(b); assert(std::set<SeedType>(oldHand.begin(),oldHand.end()).size()==10);
-    for (auto& p:b.bank.mSeedPackets) assert(p.mActive && !p.mRefreshing && p.mRefreshCounter==0);
+    auto oldHand=hand(b); assert(std::set<SeedType>(oldHand.begin(),oldHand.end()).size()==6);
+    assert(b.bank.mNumPackets==6 && b.mSunMoney==250 && c.mVersusSun[0]==250 && c.mVersusSun[1]==250);
+    for (int i=0;i<6;++i) {
+        auto& p=b.bank.mSeedPackets[i]; assert(p.mActive && !p.mRefreshing && p.mRefreshCounter==0);
+    }
+    for(int i=6;i<10;++i) assert(b.bank.mSeedPackets[i].mPacketType==SEED_NONE);
     assert(c.VersusCanPlant(0,0,oldHand[0]) && !c.VersusCanPlant(0,3,oldHand[0]));
     assert(!c.VersusCanPlant(3,0,oldHand[0]) && !c.VersusCanPlant(0,0,SEED_SUNFLOWER));
     b.bank.mSeedPackets[0].mPacketType=SEED_GATLINGPEA;
@@ -262,7 +375,7 @@ int main() {
     b.spawnFails=false; top->mZombieType=ZOMBIE_BOBSLED; assert(c.VersusOpenPot(top));
     assert(c.mVersusPhase==Challenge::VERSUS_FIGHT && !c.VersusOpenPot(bottom));
     assert(b.mZombies.size()==4);
-    for(int i=0;i<4;++i) assert(b.mZombies[i]->mPosX==320+50*i);
+    for(int i=0;i<4;++i) assert(b.mZombies[i]->mPosX==280+50*i);
     c.VersusUpdate(); assert(c.mVersusPlayer==0);
     for(int i=0;i<3;++i)b.mZombies[i]->mDead=true;
     c.VersusUpdate(); assert(c.mVersusPlayer==0);
@@ -278,7 +391,7 @@ int main() {
         each.challenge.mVersusPhase=Challenge::VERSUS_SMASH;
         assert(each.challenge.VersusOpenPot(p));
         Zombie* z=each.board.mZombies[0];
-        assert(z->mRow==0 && z->mPosX==400);
+        assert(z->mRow==0 && z->mPosX==360);
         if(type!=ZOMBIE_BOSS) assert(z->mZombieType==type);
         else {
             assert(z->mCataclysmRole==CataclysmZombieRole::VASE_BOSS && z->mBodyHealth==6000 && each.app.head.playing);
@@ -323,9 +436,73 @@ int main() {
     pending->GridItemDie(); split.challenge.VersusUpdate(); assert(split.challenge.mVersusPlayer==1);
     pending->mDead=false; Zombie* failed=split.board.mZombies.DataArrayAlloc();
     split.challenge.VersusBreach(failed); assert(pending->mDead);
+    World economy; auto& ec=economy.challenge; auto& eb=economy.board; ec.VersusInit();
+    assert(eb.TakeSunMoney(100) && eb.mSunMoney==150 && ec.mVersusSun[0]==150);
+    assert(!eb.TakeSunMoney(200) && eb.mSunMoney==150 && ec.mVersusSun[0]==150);
+    ec.VersusAddSun(1,100); assert(ec.mVersusSun[1]==350 && eb.mSunMoney==150);
+    ec.VersusEndTurn(); assert(eb.mSunMoney==350 && ec.mVersusSun[0]==150);
+    assert(eb.TakeSunMoney(325) && ec.mVersusSun[1]==25);
+    ec.VersusAddSun(1,-25);
+    for(int trial=0;trial<100;++trial) {
+        ec.VersusRollPlants(); auto choices=hand(eb);
+        assert(std::set<SeedType>(choices.begin(),choices.end()).size()==6);
+        assert(std::any_of(choices.begin(),choices.end(),[](SeedType seed) { return seed!=SEED_COBCANNON && Plant::GetCost(seed)==0; }));
+    }
+    for(auto [upgrade,base]:std::array{
+        std::pair{SEED_GATLINGPEA,SEED_REPEATER},std::pair{SEED_GLOOMSHROOM,SEED_FUMESHROOM},
+        std::pair{SEED_TWINSUNFLOWER,SEED_SUNFLOWER},std::pair{SEED_CATTAIL,SEED_LILYPAD},
+        std::pair{SEED_WINTERMELON,SEED_MELONPULT},std::pair{SEED_SPIKEROCK,SEED_SPIKEWEED},
+        std::pair{SEED_GOLD_MAGNET,SEED_MAGNETSHROOM}}) {
+        assert(Plant::GetCost(upgrade)==GetPlantDefinition(upgrade).mSeedCost+Plant::GetCost(base));
+    }
+    assert(Plant::GetCost(SEED_GATLINGPEA)==550);
+    assert(Plant::GetCost(SEED_COBCANNON)==GetPlantDefinition(SEED_COBCANNON).mSeedCost+2*Plant::GetCost(SEED_KERNELPULT));
+    economy.app.mGameMode=GAMEMODE_ADVENTURE;
+    assert(Plant::GetCost(SEED_GATLINGPEA)==350 && Plant::GetCost(SEED_COBCANNON)==GetPlantDefinition(SEED_COBCANNON).mSeedCost);
+    economy.app.mGameMode=GAMEMODE_VASEBREAKER_VERSUS;
+    World visual; visual.challenge.VersusInit(); assert(visual.board.StageHasPool());
+    for(int row=0;row<6;++row) {
+        const int y=visual.board.GridToPixelY(0,row);
+        assert(y==80+85*row && visual.board.PixelToGridY(100,y+42)==row);
+    }
+    for(float size: {80.0f,150.0f,300.0f}) {
+        potImage.width=size; potImage.height=size*1.4f;
+        for(auto* p:visual.board.mGridItems) {
+            p->mApp=&visual.app; p->mBoard=&visual.board;
+            Graphics graphics; p->DrawVersus(&graphics); assert(graphics.draws.size()==2);
+            for(auto rect:graphics.draws) {
+                assert(rect.x>=visual.board.GridToPixelX(p->mGridX,p->mGridY));
+                assert(rect.x+rect.width<=visual.board.GridToPixelX(p->mGridX,p->mGridY)+80.01f);
+                assert(rect.y>=88 && rect.y+rect.height<=574.01f);
+            }
+        }
+    }
+    Plant* cannon=visual.board.mPlants.DataArrayAlloc();
+    cannon->mApp=&visual.app; cannon->mBoard=&visual.board; cannon->mState=STATE_COBCANNON_READY; cannon->mRow=4;
+    cannon->MouseDown(100,400,1); assert(visual.board.cursor.mCursorType==CURSOR_TYPE_NORMAL && cannon->mState==STATE_COBCANNON_READY);
+    cannon->CobCannonFire(300,100); assert(cannon->mState==STATE_COBCANNON_READY);
+    visual.challenge.mVersusPlayer=1;
+    cannon->MouseDown(100,400,1); assert(visual.board.cursor.mCursorType==CURSOR_TYPE_COBCANNON_TARGET);
+    visual.challenge.mVersusPlayer=0;
+    cannon->CobCannonFire(300,100); assert(cannon->mState==STATE_COBCANNON_READY && visual.board.cursor.mCursorType==CURSOR_TYPE_NORMAL);
+    visual.challenge.mVersusPlayer=1;
+    cannon->MouseDown(100,400,1); cannon->CobCannonFire(300,100);
+    assert(cannon->mState==STATE_COBCANNON_FIRING && cannon->mShootingCounter==206);
+    World migrated; migrated.challenge.VersusInit(); migrated.board.bank.mNumPackets=10;
+    migrated.board.mGridItems[0]->mDead=true;
+    auto* oldPlant=migrated.board.mPlants.DataArrayAlloc(); oldPlant->mRow=5; oldPlant->mY=580;
+    auto* oldZombie=migrated.board.mZombies.DataArrayAlloc(); oldZombie->mRow=4; oldZombie->mY=480; oldZombie->mPosY=480;
+    auto* oldShot=migrated.board.mProjectiles.DataArrayAlloc(); oldShot->mRow=3; oldShot->mY=380; oldShot->mPosY=380; oldShot->mShadowY=380;
+    auto* oldSun=migrated.board.mCoins.DataArrayAlloc();
+    migrated.challenge.VersusFixAfterLoad();
+    assert(migrated.board.bank.mNumPackets==6 && migrated.board.mSunMoney==350 && migrated.challenge.mVersusSun[1]==250);
+    assert(oldPlant->mY==505 && oldZombie->mPosY==420 && oldShot->mPosY==335 && oldShot->mShadowY==335 && oldSun->mDead);
+    auto migratedHand=hand(migrated.board); migrated.challenge.VersusFixAfterLoad();
+    assert(oldPlant->mY==505 && hand(migrated.board)==migratedHand && migrated.board.mSunMoney==350);
     for(int phase=0;phase<=3;++phase) for(int player=0;player<2;++player) {
         Challenge original{}; original.mVersusPhase=phase; original.mVersusPlayer=player;
         original.mVersusLives[0]=1; original.mVersusLives[1]=2; original.mVersusWinner=phase==3?player:-1;
+        original.mVersusSun[0]=75; original.mVersusSun[1]=675;
         original.mChallengeState=STATECHALLENGE_SCARY_POTTER_MALLETING;
         original.mChallengeGridX=7; original.mChallengeGridY=player*3+1;
         original.mReanimChallenge=static_cast<ReanimationID>(19);
@@ -334,13 +511,18 @@ int main() {
         Challenge loaded{}; SyncChallengeTailPortable(in,loaded); assert(!in.mFailed && in.reader.AtEnd());
         assert(loaded.mVersusPhase==phase && loaded.mVersusPlayer==player && loaded.mVersusLives[0]==1 && loaded.mVersusLives[1]==2 && loaded.mVersusWinner==original.mVersusWinner);
         assert(loaded.mChallengeGridX==7 && loaded.mChallengeGridY==player*3+1 && loaded.mReanimChallenge==original.mReanimChallenge && loaded.mChallengeState==original.mChallengeState);
-        auto legacy=out.reader.data; legacy.resize(legacy.size()-5);
+        assert(loaded.mVersusSun[0]==75 && loaded.mVersusSun[1]==675);
+        auto legacy=out.reader.data; legacy.resize(legacy.size()-7);
         PortableSaveContext old; old.mReading=true; old.reader.data=legacy;
         Challenge defaults{}; SyncChallengeTailPortable(old,defaults);
         assert(!old.mFailed && defaults.mVersusLives[0]==3 && defaults.mVersusLives[1]==3 && defaults.mVersusWinner==-1);
-        for(int index=0;index<5;++index) {
+        PortableSaveContext oldVersus; oldVersus.mReading=true; oldVersus.reader.data=out.reader.data;
+        oldVersus.reader.data.resize(oldVersus.reader.data.size()-2);
+        Challenge oldTurn{}; SyncChallengeTailPortable(oldVersus,oldTurn);
+        assert(!oldVersus.mFailed && oldTurn.mVersusPhase==phase && oldTurn.mVersusSun[0]==250);
+        for(int index=0;index<7;++index) {
             PortableSaveContext bad; bad.mReading=true; bad.reader.data=out.reader.data;
-            bad.reader.data[bad.reader.data.size()-5+index]=100;
+            bad.reader.data[bad.reader.data.size()-7+index]=10000;
             Challenge invalid{}; SyncChallengeTailPortable(bad,invalid); assert(bad.mFailed);
         }
     }
@@ -353,7 +535,7 @@ int main() {
     assert(Cataclysm::ForBoard(&b).health==100);
     w.app.mGameMode=GAMEMODE_SCARY_POTTER_1; assert(!Cataclysm::HasZombieAbilities(&b) && Cataclysm::ForBoard(&b).number==0);
     w.app.mGameMode=GAMEMODE_ADVENTURE; b.mLevel=21; assert(Cataclysm::HasZombieAbilities(&b) && Cataclysm::ForBoard(&b).number==3);
-    std::cout << "Passed: 36 uniformly selected zombie-only vases, 10 unique attacking plants, owned-half turns, direct upgrades, one plant/vase, spawn failure recovery, every zombie type, Bobsled followers, custom Zomboss, summons, lives/elimination/draw, pause/time stop, persistent turn and mallet state, legacy and corrupt saves, shared Adventure mechanics.\n";
+    std::cout << "Passed: real six-row pool geometry and click mapping; every vase/shadow fits above the footer; six unique cards with affordable choices; personal sun, vase rewards, combined upgrade costs, Cob ownership and stale targeting; migration, saved sun/turn/mallet state; all zombie types, summons and shared Adventure mechanics.\n";
 }
 """
 
@@ -376,6 +558,11 @@ assert "mMinigamesLocked = false;" in block(
     (root / "src/Lawn/Widget/GameSelector.cpp").read_text(), "void GameSelector::SyncProfile(")
 assert "GAMEMODE_VASEBREAKER_VERSUS" in block(
     (root / "src/Lawn/Plant.cpp").read_text(), "void Plant::ApplyInstantPotatoMineArming()")
+assert "PoolEffectDraw" in block(board, "void Board::DrawBackdrop(")
+coin = (root / "src/Lawn/Coin.cpp").read_text()
+assert "mRow = mBoard->PixelToGridYKeepOnBoard" in block(coin, "void Coin::CoinInitialize(")
+assert "VersusAddSun(std::clamp(mRow / 3" in block(coin, "void Coin::ScoreCoin()")
+assert "theObject.mRow" in block(save, "static void SyncGameObjectPortable(")
 
 with tempfile.TemporaryDirectory(prefix="versus-test-") as directory:
     executable = str(Path(directory) / "versus-test")

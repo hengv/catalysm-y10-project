@@ -2,6 +2,8 @@
 #include "CursorObject.h"
 #include "GridItem.h"
 #include "Plant.h"
+#include "Projectile.h"
+#include "Coin.h"
 #include "SeedPacket.h"
 #include "Zombie.h"
 #include "../LawnApp.h"
@@ -42,8 +44,11 @@ void Challenge::VersusRollPlants()
 {
 	mBoard->RefreshSeedPacketFromCursor();
 	auto aChoices = VERSUS_ATTACKERS;
-	mBoard->mSeedBank->mNumPackets = 10;
-	for (int i = 0; i < 10; ++i)
+	mBoard->mSeedBank->UpdateWidth();
+	for (int i = 6; i < SEEDBANK_MAX; ++i)
+		mBoard->mSeedBank->mSeedPackets[i].SetPacketType(SEED_NONE);
+	bool anAffordableChoice = false;
+	for (int i = 0; i < 6; ++i)
 	{
 		const int aPick = i + Rand(static_cast<int>(aChoices.size()) - i);
 		std::swap(aChoices[i], aChoices[aPick]);
@@ -52,8 +57,58 @@ void Challenge::VersusRollPlants()
 		aPacket.mActive = true;
 		aPacket.mRefreshing = false;
 		aPacket.mRefreshCounter = 0;
+		anAffordableChoice |= aChoices[i] != SEED_COBCANNON &&
+			mBoard->GetCurrentPlantCost(aChoices[i], SEED_NONE) <= mBoard->mSunMoney;
+	}
+	if (!anAffordableChoice)
+	{
+		std::array<SeedType, VERSUS_ATTACKERS.size()> anAffordableSeeds{};
+		int aCount = 0;
+		for (SeedType aSeed : VERSUS_ATTACKERS)
+			if (aSeed != SEED_COBCANNON && mBoard->GetCurrentPlantCost(aSeed, SEED_NONE) <= mBoard->mSunMoney)
+				anAffordableSeeds[aCount++] = aSeed;
+		mBoard->mSeedBank->mSeedPackets[Rand(6)].SetPacketType(anAffordableSeeds[Rand(aCount)]);
 	}
 	mBoard->mSeedBank->mY = 0;
+}
+
+void Challenge::VersusAddSun(int thePlayer, int theAmount)
+{
+	mVersusSun[thePlayer] = std::clamp(mVersusSun[thePlayer] + theAmount, 0, 9990);
+	if (thePlayer == mVersusPlayer)
+		mBoard->mSunMoney = mVersusSun[thePlayer];
+}
+
+void Challenge::VersusFixAfterLoad()
+{
+	if (mBoard->mSeedBank->mNumPackets > 6)
+	{
+		for (int player = 0; player < 2; ++player)
+			mVersusSun[player] = 250 + (18 - VersusPotsRemaining(player)) * 100;
+		for (Plant* aPlant : mBoard->mPlants)
+			aPlant->mY -= aPlant->mRow * 15;
+		for (Zombie* aZombie : mBoard->mZombies)
+		{
+			aZombie->mY -= aZombie->mRow * 15;
+			aZombie->mPosY -= aZombie->mRow * 15;
+		}
+		for (Projectile* aProjectile : mBoard->mProjectiles)
+		{
+			aProjectile->mY -= aProjectile->mRow * 15;
+			aProjectile->mPosY -= aProjectile->mRow * 15;
+			aProjectile->mShadowY -= aProjectile->mRow * 15;
+		}
+		for (GridItem* aItem : mBoard->mGridItems)
+			if (aItem->mGridItemType == GRIDITEM_BUCKET_BOI)
+				aItem->mPosY -= aItem->mGridY * 15;
+		for (Coin* aCoin : mBoard->mCoins)
+			if (aCoin->IsSun() && aCoin->mType != COIN_PURPLE_SUN)
+				aCoin->Die();
+		mBoard->mSunMoney = mVersusSun[mVersusPlayer];
+		VersusRollPlants();
+	}
+	mBoard->mSeedBank->UpdateWidth();
+	mBoard->mSunMoney = mVersusSun[mVersusPlayer];
 }
 
 void Challenge::VersusInit()
@@ -63,7 +118,8 @@ void Challenge::VersusInit()
 	mVersusLives[0] = mVersusLives[1] = 3;
 	mVersusWinner = -1;
 	mBoard->mLevel = 1;
-	mBoard->mSunMoney = 9990;
+	mVersusSun[0] = mVersusSun[1] = 250;
+	mBoard->mSunMoney = 250;
 	for (int row = 0; row < MAX_GRID_SIZE_Y; ++row)
 	{
 		mBoard->mPlantRow[row] = PLANTROW_NORMAL;
@@ -175,6 +231,7 @@ bool Challenge::VersusOpenPot(GridItem* thePot)
 	}
 	mVersusPhase = VERSUS_FIGHT;
 	thePot->GridItemDie();
+	VersusAddSun(mVersusPlayer, 100);
 	mApp->PlaySample(Sexy::SOUND_BONK);
 	mApp->PlayFoley(FOLEY_VASE_BREAKING);
 	mApp->AddPvzpParticle(aX + 20, mBoard->GridToPixelY(thePot->mGridX, thePot->mGridY),
@@ -219,6 +276,7 @@ void Challenge::VersusEndTurn()
 	if (VersusPotsRemaining(mVersusPlayer) == 0)
 		mVersusPlayer = 1 - mVersusPlayer;
 	mVersusPhase = VERSUS_PLANT;
+	mBoard->mSunMoney = mVersusSun[mVersusPlayer];
 	VersusRollPlants();
 }
 
@@ -270,13 +328,25 @@ void Challenge::VersusDraw(Graphics* g)
 {
 	if (mApp->mGameScene != SCENE_PLAYING)
 		return;
+	const int aDividerY = mBoard->GridToPixelY(0, 3);
+	for (int player = 0; player < 2; ++player)
+	{
+		const Color aColor = player == mVersusPlayer ? Color(255, 215, 80) : Color(150, 170, 190);
+		g->SetColor(aColor);
+		g->FillRect(LAWN_XMIN - 6, player == 0 ? 88 : aDividerY, 4,
+			player == 0 ? aDividerY - 88 : 574 - aDividerY);
+		g->SetColor(Color(20, 35, 30, 230));
+		g->FillRect(455, 4 + player * 38, 185, 36);
+		PvzpDrawString(g, std::format("P{} {}: {} lives / {} vases", player + 1,
+			player == 0 ? "TOP" : "BOTTOM", mVersusLives[player], VersusPotsRemaining(player)),
+			462, 18 + player * 38, Sexy::FONT_TINYBOLD, aColor, DS_ALIGN_LEFT);
+		PvzpDrawString(g, std::format("{} sun  |  +100 / vase", mVersusSun[player]),
+			462, 33 + player * 38, Sexy::FONT_TINYBOLD, Color::White, DS_ALIGN_LEFT);
+	}
 	g->SetColor(Color(255, 215, 80, 190));
-	g->FillRect(0, mBoard->GridToPixelY(0, 3) - 3, BOARD_WIDTH, 3);
+	g->FillRect(LAWN_XMIN - 2, aDividerY - 2, BOARD_WIDTH - LAWN_XMIN + 2, 2);
 	g->SetColor(Color(20, 25, 30, 230));
 	g->FillRect(0, 574, BOARD_WIDTH, 26);
-	const std::string aScore = std::format("P1 TOP: {} lives / {} vases    |    P2 BOTTOM: {} lives / {} vases    |    INFINITE SUN",
-		mVersusLives[0], VersusPotsRemaining(0), mVersusLives[1], VersusPotsRemaining(1));
-	PvzpDrawString(g, aScore, 400, 584, Sexy::FONT_TINYBOLD, Color::White, DS_ALIGN_CENTER);
 	std::string aStatus;
 	if (mVersusPhase == VERSUS_FINISHED)
 		aStatus = mVersusWinner < 0 ? "DRAW! Collect the trophy to finish." :
@@ -284,10 +354,10 @@ void Challenge::VersusDraw(Graphics* g)
 	else
 		aStatus = std::format("PLAYER {}: {}", mVersusPlayer + 1,
 			mVersusPhase == VERSUS_PLANT ? "Choose ONE plant and place it in your half." :
-			mVersusPhase == VERSUS_SMASH ? "Smash ONE vase in your half." : "Battle! Next turn starts when all hostile zombies are gone.");
-	PvzpDrawString(g, aStatus, 400, 597, Sexy::FONT_TINYBOLD, Color(255, 225, 100), DS_ALIGN_CENTER);
+			mVersusPhase == VERSUS_SMASH ? "Smash ONE vase in your half." : "Defeat all hostile zombies to end your turn.");
+	PvzpDrawString(g, aStatus, 400, 592, Sexy::FONT_BRIANNETOD12, Color(255, 225, 100), DS_ALIGN_CENTER);
 	for (Zombie* aZombie : mBoard->mZombies)
 		if (!aZombie->mDead && aZombie->mCataclysmRole == CataclysmZombieRole::VASE_BOSS)
-			PvzpDrawString(g, "ZOMBOSS", aZombie->mX + 60, aZombie->mY - 5,
+			PvzpDrawString(g, "ZOMBOSS", std::clamp(aZombie->mX + 60, 45, 755), std::clamp(aZombie->mY - 5, 95, 559),
 				Sexy::FONT_TINYBOLD, Color(255, 100, 100), DS_ALIGN_CENTER);
 }

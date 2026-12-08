@@ -319,6 +319,29 @@ void GridItem::DrawCrater(Graphics* g)
 
 void GridItem::DrawScaryPot(Graphics* g)
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+	{
+		const float aScale = std::min(60.0f / IMAGE_SCARY_POT->GetCelWidth(),
+			60.0f / IMAGE_SCARY_POT->GetCelHeight());
+		const float aWidth = IMAGE_SCARY_POT->GetCelWidth() * aScale;
+		const float aX = mBoard->GridToPixelX(mGridX, mGridY) + (80 - aWidth) / 2;
+		const float aY = mBoard->GridToPixelY(mGridX, mGridY) + 8;
+		const float aShadowScaleX = 56.0f / IMAGE_PLANTSHADOW2->GetCelWidth();
+		const float aShadowScaleY = 12.0f / IMAGE_PLANTSHADOW2->GetCelHeight();
+		PvzpDrawImageCelScaledF(g, IMAGE_PLANTSHADOW2,
+			mBoard->GridToPixelX(mGridX, mGridY) + 12, aY + 49, 0, 0, aShadowScaleX, aShadowScaleY);
+		PvzpDrawImageCelScaledF(g, IMAGE_SCARY_POT, aX, aY, 0, 1, aScale, aScale);
+		if (mHighlighted && mBoard->mChallenge->VersusCanSmash(this))
+		{
+			g->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
+			g->SetColorizeImages(true);
+			g->SetColor(Color(255, 235, 140, 150));
+			PvzpDrawImageCelScaledF(g, IMAGE_SCARY_POT, aX, aY, 0, 1, aScale, aScale);
+			g->SetDrawMode(Graphics::DRAWMODE_NORMAL);
+			g->SetColorizeImages(false);
+		}
+		return;
+	}
 	int aImageCol = static_cast<int>(mGridItemState) - static_cast<int>(GridItemState::GRIDITEM_STATE_SCARY_POT_QUESTION);
 	PVZP_ASSERT(aImageCol >= 0 && aImageCol < 3);
 

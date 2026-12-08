@@ -4535,6 +4535,12 @@ void Plant::MouseDown(int x, int y, int theClickCount)
 
 	if (mState == PlantState::STATE_COBCANNON_READY)
 	{
+		if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS &&
+			mRow / 3 != mBoard->mChallenge->mVersusPlayer)
+		{
+			mApp->PlaySample(Sexy::SOUND_BUZZER);
+			return;
+		}
 		mBoard->ClearCursor();
 		mBoard->mCursorObject->mType = SeedType::SEED_NONE;
 		mBoard->mCursorObject->mCursorType = CursorType::CURSOR_TYPE_COBCANNON_TARGET;
@@ -4825,6 +4831,13 @@ void Plant::UpdateImitater()
 void Plant::CobCannonFire(int theTargetX, int theTargetY)
 {
 	PVZP_ASSERT(mState == PlantState::STATE_COBCANNON_READY);
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS &&
+		mRow / 3 != mBoard->mChallenge->mVersusPlayer)
+	{
+		mBoard->ClearCursor();
+		mApp->PlaySample(Sexy::SOUND_BUZZER);
+		return;
+	}
 
 	mState = PlantState::STATE_COBCANNON_FIRING;
 	mShootingCounter = 206;
@@ -5439,10 +5452,26 @@ int Plant::GetCost(SeedType theSeedType, SeedType theImitaterType)
 	default:
 	{
 		const SeedType aSeed = theSeedType == SEED_IMITATER && theImitaterType != SEED_NONE ? theImitaterType : theSeedType;
+		int aPrerequisiteCost = 0;
+		if (gLawnApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		{
+			switch (aSeed)
+			{
+			case SEED_GATLINGPEA: aPrerequisiteCost = GetCost(SEED_REPEATER); break;
+			case SEED_TWINSUNFLOWER: aPrerequisiteCost = GetCost(SEED_SUNFLOWER); break;
+			case SEED_GLOOMSHROOM: aPrerequisiteCost = GetCost(SEED_FUMESHROOM); break;
+			case SEED_CATTAIL: aPrerequisiteCost = GetCost(SEED_LILYPAD); break;
+			case SEED_WINTERMELON: aPrerequisiteCost = GetCost(SEED_MELONPULT); break;
+			case SEED_GOLD_MAGNET: aPrerequisiteCost = GetCost(SEED_MAGNETSHROOM); break;
+			case SEED_SPIKEROCK: aPrerequisiteCost = GetCost(SEED_SPIKEWEED); break;
+			case SEED_COBCANNON: aPrerequisiteCost = 2 * GetCost(SEED_KERNELPULT); break;
+			default: break;
+			}
+		}
 		if (const auto* aTuning = Cataclysm::PlantTuningFor(gLawnApp->mBoard, aSeed))
-			return aTuning->cost;
+			return aTuning->cost + aPrerequisiteCost;
 
-		return GetPlantDefinition(aSeed).mSeedCost;
+		return GetPlantDefinition(aSeed).mSeedCost + aPrerequisiteCost;
 	}
 	}
 }

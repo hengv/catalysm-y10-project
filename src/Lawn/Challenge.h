@@ -90,10 +90,13 @@ public:
 	int32_t                 mVersusPhase = VERSUS_PLANT;
 	int32_t                 mVersusLives[2]{3, 3};
 	int32_t                 mVersusWinner = -1;
+	int32_t                 mVersusSun[2]{250, 250};
 
 public:
 	Challenge();
 	void                    VersusInit();
+	void                    VersusFixAfterLoad();
+	void                    VersusAddSun(int thePlayer, int theAmount);
 	void                    VersusRollPlants();
 	void                    VersusUpdate();
 	void                    VersusEndTurn();

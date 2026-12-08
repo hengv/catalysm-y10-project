@@ -749,6 +749,12 @@ static void SyncChallengeTailPortable(PortableSaveContext& theContext, Challenge
 		theChallenge.mVersusLives[1] < 0 || theChallenge.mVersusLives[1] > 3 ||
 		theChallenge.mVersusWinner < -1 || theChallenge.mVersusWinner > 1))
 		theContext.mFailed = true;
+	if (theContext.mReading && theContext.mReader->AtEnd())
+		return;
+	SyncInt32Array(theContext, theChallenge.mVersusSun, 2);
+	if (theContext.mReading && (theChallenge.mVersusSun[0] < 0 || theChallenge.mVersusSun[0] > 9990 ||
+		theChallenge.mVersusSun[1] < 0 || theChallenge.mVersusSun[1] > 9990))
+		theContext.mFailed = true;
 }
 
 static void SyncMusicTailPortable(PortableSaveContext& theContext, Music& theMusic)
@@ -2593,6 +2599,8 @@ static void FixBoardAfterLoad(Board* theBoard)
 	}
 	theBoard->mChallenge->mApp = theBoard->mApp;
 	theBoard->mChallenge->mBoard = theBoard;
+	if (theBoard->mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		theBoard->mChallenge->VersusFixAfterLoad();
 	theBoard->mApp->mMusic->mApp = theBoard->mApp;
 	theBoard->mApp->mMusic->mMusicInterface = theBoard->mApp->mMusicInterface.get();
 	if (theBoard->mApp->IsAdventureMode())
