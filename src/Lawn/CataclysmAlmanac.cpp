@@ -17,7 +17,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_POTATOMINE: return "Armed immediately in Adventure. Detonates twice before disappearing; survivors can trigger the second blast on the next tick.";
     case SEED_SNOWPEA: return "Each pea hits up to two zombies at full damage and chills eligible zombies centered on each hit tile. Normal chill immunities apply.";
     case SEED_CHOMPER: return "Repeatedly bites targets on its tile or anywhere ahead in its lane. Can hit vaulting Pole Vaulters; other airborne immunities remain.";
-    case SEED_REPEATER: return "Fires two 30-damage peas per burst. Each pierces one zombie and can hit a second at full damage. Can be upgraded to Gatling Pea.";
+    case SEED_REPEATER: return "Fires two 30-damage peas with its original paired-shot timing (about 0.25 seconds apart). Each pierces one zombie and can hit a second at full damage. Can be upgraded to Gatling Pea.";
     case SEED_PUFFSHROOM: return "Short-range spore shooter. Planting a regular seed packet adds 25 sun to your bank.";
     case SEED_SUNSHROOM: return "Produces 25 sun while small and 50 when grown. Grows after 120 seconds awake.";
     case SEED_FUMESHROOM: return "Damages eligible zombies to the far end of its lane and bypasses screen doors. Cannot hit flying Balloons, tunneling Diggers or submerged Snorkels.";

@@ -29,6 +29,10 @@ def block(text, marker):
 
 shooting = block(plant, "void Plant::UpdateShooting()")
 volley = block(shooting, "else if (mSeedType == SeedType::SEED_GATLINGPEA)")
+ordinary_shot = block(shooting, "else if (mShootingCounter == 1)")
+ordinary_shot = block(ordinary_shot[ordinary_shot.rindex("\n\t\telse\n"):], "else")[len("else"):]
+repeater_setup = block(plant, "if (mSeedType == SeedType::SEED_REPEATER || mSeedType == SeedType::SEED_SPLITPEA || mSeedType == SeedType::SEED_LEFTPEATER)")
+repeater_counter = next(line for line in repeater_setup.splitlines() if "mShootingCounter =" in line)
 fire = block(plant, "void Plant::Fire(")
 marking = fire[fire.index("\taProjectile->mDamageRangeFlags = GetDamageRangeFlags"):
                fire.index("\n\tif (mSeedType == SeedType::SEED_CABBAGEPULT")]
@@ -156,11 +160,12 @@ struct Plant {
     SeedType mSeedType = SEED_GATLINGPEA;
     PlantState mState = STATE_NOTREADY;
     int mRow = 2, mShootingCounter = 0, mLaunchCounter = 0, mLaunchRate = 150;
-    int mLaunches = 0;
+    int mLaunches = 0, realTicks = 0;
     uint32_t mScaredyPulseStacks = 0, mGatlingFireTicks = 0, mGatlingIdleTicks = 500, remainder = 0;
     bool mDead = false, mSquished = false, onBoard = true, boost = false, paused = false;
     PlantOnBungeeState mOnBungeeState = NOT_ON_BUNGEE;
     std::vector<Projectile> shots;
+    std::vector<int> shotTicks;
     bool MakesSun() const { return false; }
     bool ProvidesAttackSpeedBoost() const { return boost; }
     bool IsOnBoard() { return onBoard; }
@@ -173,13 +178,17 @@ struct Plant {
     }
     bool FindTargetAndFire(int, PlantWeapon) {
         if (!mBoard->target) return false;
-        const auto* tuning = Cataclysm::PlantTuningFor(mBoard, mSeedType);
-        mShootingCounter = mSeedType == SEED_GATLINGPEA ? 100 : tuning && tuning->shots ? 35 : 26;
+        const auto* aTuning = Cataclysm::PlantTuningFor(mBoard, mSeedType);
+        if (mSeedType == SEED_GATLINGPEA) mShootingCounter = 100;
+        else {
+""" + repeater_counter + r"""
+        }
         ++mLaunches; return true;
     }
     unsigned GetDamageRangeFlags(PlantWeapon) { return 1; }
     void Fire(Zombie*, int, PlantWeapon thePlantWeapon) {
         shots.push_back(Projectile{mBoard, mApp});
+        shotTicks.push_back(realTicks);
         auto* aProjectile = &shots.back();
 """ + marking + r"""
     }
@@ -189,10 +198,12 @@ struct Plant {
     void UpdateShooting() {
 """ + shooting[shooting.index("\tif (NotOnGround()"):shooting.index("\tif (mSeedType ==")] + r"""
         if (false) {}
-""" + block(shooting, "else if (aTuning && aTuning->shots > 0)") + "\n" + volley + r"""
+""" + block(shooting, "else if (aTuning && aTuning->shots > 0)") + "\n" + volley + \
+    "\nelse if (mShootingCounter == 1)" + ordinary_shot + r"""
     }
     void Tick() {
         if (paused) return;
+        ++realTicks;
         remainder += AttackSpeedUnits();
         const int ticks = remainder / ATTACK_RATE_SCALE;
         remainder %= ATTACK_RATE_SCALE;
@@ -310,7 +321,8 @@ int main() {
 
     Plant repeater{&board,&app}; repeater.mSeedType = SEED_REPEATER;
     for (int tick=0; tick<500; ++tick) repeater.Tick();
-    assert(repeater.mLaunches == 4 && repeater.shots.size() == 8);
+    assert(repeater.mLaunches == 7 && repeater.shots.size() == 7);
+    assert((repeater.shotTicks == std::vector<int>{26,151,176,301,326,451,476}));
     for (const auto& shot : repeater.shots) {
         assert(shot.mDamageRangeFlags & Projectile::CATACLYSM_REPEATER);
         assert(shot.mDamageRangeFlags & Projectile::CATACLYSM_PIERCE);
