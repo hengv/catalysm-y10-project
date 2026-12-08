@@ -17,7 +17,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_POTATOMINE: return "Armed immediately in Adventure. Detonates twice before disappearing; survivors can trigger the second blast on the next tick.";
     case SEED_SNOWPEA: return "Each pea hits up to two zombies at full damage and chills eligible zombies centered on each hit tile. Normal chill immunities apply.";
     case SEED_CHOMPER: return "Repeatedly bites targets on its tile or anywhere ahead in its lane. Can hit vaulting Pole Vaulters; other airborne immunities remain.";
-    case SEED_REPEATER: return "Fires two 30-damage peas per burst. Each pierces two zombies and can hit a third at full damage. Can be upgraded to Gatling Pea.";
+    case SEED_REPEATER: return "Fires two 30-damage peas per burst. Each pierces one zombie and can hit a second at full damage. Can be upgraded to Gatling Pea.";
     case SEED_PUFFSHROOM: return "Short-range spore shooter. Planting a regular seed packet adds 25 sun to your bank.";
     case SEED_SUNSHROOM: return "Produces 25 sun while small and 50 when grown. Grows after 120 seconds awake.";
     case SEED_FUMESHROOM: return "Damages eligible zombies to the far end of its lane and bypasses screen doors. Cannot hit flying Balloons, tunneling Diggers or submerged Snorkels.";
@@ -32,7 +32,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_TANGLEKELP: return "Captures one zombie on land, or up to three in water within 80 pixels of its main target. Includes submerged Snorkels. Sacrifices itself; roofs need a Flower Pot.";
     case SEED_JALAPENO: return "Single-use fire across its lane. Clears the lane's ice and ladders; normal targeting and fire-resistance rules apply.";
     case SEED_SPIKEWEED: return "Damages grounded enemies walking over it and punctures vehicles. Cannot be eaten; is sacrificed when destroying a vehicle.";
-    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater and Gatling fire peas hit up to three targets without splash. Other fire peas splash but lose piercing.";
+    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater fire peas hit up to two targets; Gatling fire peas hit up to three. Neither splashes. Other fire peas splash but lose piercing.";
     case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Protect it from crushing and attacks that bypass barriers.";
     case SEED_SEASHROOM: return "Water-only short-range spore shooter. Sleeps during the day.";
     case SEED_PLANTERN: return "Illuminates nearby fog. Support plant with no attack.";

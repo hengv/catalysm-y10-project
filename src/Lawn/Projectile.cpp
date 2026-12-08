@@ -961,7 +961,7 @@ void Projectile::DoImpact(Zombie* theZombie)
 		(mDamageRangeFlags & CATACLYSM_PIERCE) != 0 &&
 		(Cataclysm::ForBoard(mBoard).number != 0 || (mDamageRangeFlags & CATACLYSM_GATLING) != 0))
 	{
-		if ((mDamageRangeFlags & (CATACLYSM_GATLING | CATACLYSM_REPEATER)) != 0 &&
+		if ((mDamageRangeFlags & CATACLYSM_GATLING) != 0 &&
 			(mDamageRangeFlags & CATACLYSM_PIERCED) == 0)
 			mFirstPiercedZombieID = mBoard->ZombieGetID(theZombie);
 		else
