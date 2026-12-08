@@ -97,6 +97,7 @@ inline constexpr int GRANTED_DOOR_HEALTH = 1100;
 inline constexpr int PROTECTOR_GRANT_INTERVAL = 500;
 inline constexpr int NEWSPAPER_BODY_HEALTH = 1200;
 inline constexpr int FOOTBALL_BODY_HEALTH = 2100;
+inline constexpr int DOLPHIN_BODY_HEALTH = 2500;
 inline constexpr int ZAMBONI_BODY_HEALTH = 2500;
 inline constexpr int BLACK_ICE_BODY_HEALTH = 4300;
 inline constexpr int VANILLA_GATLING_HEAD_HEALTH = 270;

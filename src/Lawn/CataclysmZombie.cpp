@@ -342,6 +342,12 @@ bool Zombie::HasCataclysmGrantedDoor()
 
 int Zombie::CataclysmDamageReductionPercent()
 {
+    if (mZombieType == ZOMBIE_DOLPHIN_RIDER && mFromWave >= 0 &&
+        Cataclysm::HasZombieAbilities(mBoard) &&
+        (mZombiePhase == PHASE_DOLPHIN_WALKING || mZombiePhase == PHASE_DOLPHIN_INTO_POOL ||
+         mZombiePhase == PHASE_DOLPHIN_RIDING))
+        return 100;
+
     if (mZombieType == ZOMBIE_DOOR && Cataclysm::ActiveVariant(*this))
         return 60;
 

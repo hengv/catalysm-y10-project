@@ -1024,8 +1024,8 @@ void Zombie::ApplyCataclysmStats(bool theVariant)
 			mBodyHealth = Cataclysm::FOOTBALL_BODY_HEALTH;
 		break;
 	case ZOMBIE_DOLPHIN_RIDER:
-		if (aRegularAdventure && !aVariant)
-			mBodyHealth = 1000;
+		if (aRegularAdventure)
+			mBodyHealth = Cataclysm::DOLPHIN_BODY_HEALTH;
 		break;
 	case ZOMBIE_ZAMBONI:
 		if (aRegularAdventure)
@@ -8851,6 +8851,9 @@ bool Zombie::CanBeFrozen()
 
 bool Zombie::EffectedByDamage(unsigned int theDamageRangeFlags)
 {
+	if (mZombieType == ZOMBIE_DOLPHIN_RIDER && CataclysmDamageReductionPercent() == 100)
+		return false;
+
 	if (!TestBit(theDamageRangeFlags, static_cast<int>(DamageRangeFlags::DAMAGES_DYING)) && IsDeadOrDying())
 	{
 		return false;

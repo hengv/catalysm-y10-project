@@ -148,7 +148,7 @@ struct Zombie {
     ZombieType mZombieType = ZOMBIE_NORMAL;
     ZombiePhase mZombiePhase = PHASE_ZOMBIE_NORMAL;
     ZombieHeight mZombieHeight = HEIGHT_ZOMBIE_NORMAL;
-    int mRow = 2, mTargetCol = 4, mBodyReanimID = 0, x = 340, kills = 0, drags = 0, vines = 0;
+    int mRow = 2, mTargetCol = 4, mBodyReanimID = 0, x = 340, kills = 0, drags = 0, vines = 0, reduction = 0;
     bool mDead = false, mHasHead = true, mInPool = false, mIsEating = false;
     bool mOnHighGround = false, mMindControlled = false, flying = false, grabbed = false, mHasObject = false;
     Rect GetZombieRect() { return {x, 200}; }
@@ -157,6 +157,7 @@ struct Zombie {
     bool IsTanglekelpTarget();
     bool IsFlying() { return flying; }
     int GetBobsledPosition() { return 0; }
+    int CataclysmDamageReductionPercent() { return reduction; }
     bool EffectedByDamage(unsigned);
     void PoolSplash(bool) {}
     Reanimation* AddAttachedReanim(float, float, ReanimationType) { ++vines; return &mApp->reanim; }
@@ -349,6 +350,12 @@ int main() {
     kelp.UpdateTanglekelp();
     assert(edge[10].kills == 1);
     for (int i = 0; i < 10; ++i) assert(edge[i].kills == 0);
+    edge[10] = Zombie{&board, &app};
+    edge[10].mZombieType = ZOMBIE_DOLPHIN_RIDER;
+    edge[10].reduction = 100;
+    kelp.mTargetZombieID = board.ZombieGetID(&edge[10]);
+    kelp.KillTangleKelpTargets();
+    assert(edge[10].kills == 0 && kelp.mTargetZombieID == ZOMBIEID_NULL);
     std::cout << "Passed: land/water/roof planting, occupied tiles and hazards, "
                  "land and submerged targets, normal immunities/range, and "
                  "one-target land grabs, three-target water grabs and saved grab/kill lifecycle.\n";

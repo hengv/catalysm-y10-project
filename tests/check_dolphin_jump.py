@@ -10,6 +10,8 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / "src/Lawn/Zombie.cpp").read_text()
 save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
+tuning = (root / "src/Lawn/Cataclysm.cpp").read_text()
+abilities = (root / "src/Lawn/CataclysmZombie.cpp").read_text()
 
 
 def block(text, marker):
@@ -29,6 +31,12 @@ anim = block(source, "void Zombie::UpdateAnimSpeed()")
 anim = anim[:anim.index("\n\tif (mIsEating)")] + "\n}"
 resume_start = save.index("\t\t\t\tauto* aBody = theBoard->mApp->ReanimationTryToGet")
 resume = save[resume_start:save.index("\n\t\t\t\tif ((aZombie->mZombieType", resume_start)]
+stats = block(source, "void Zombie::ApplyCataclysmStats(")
+stats = stats[stats.index("\tcase ZOMBIE_DOLPHIN_RIDER:"):stats.index("\tcase ZOMBIE_ZAMBONI:")]
+migration_start = save.index("\t\t\tcase ZOMBIE_DOLPHIN_RIDER:", save.index("aZombie->mApp = theBoard->mApp"))
+migration = save[migration_start:save.index("\t\t\tcase ZOMBIE_PAIL:", migration_start)]
+burn = block(source, "void Zombie::ApplyBurn(")
+burn = burn[:burn.index("\n\tif (mDead")]
 
 harness = r"""
 #include "Lawn/Cataclysm.h"
@@ -38,9 +46,12 @@ harness = r"""
 #include <iostream>
 #include <vector>
 constexpr int DOLPHIN_JUMP_TIME = 120, CATACLYSM_POGO_BOUNCE_TIME = 60, MAX_GRID_SIZE_X = 9;
+constexpr int TICKS_BETWEEN_EATS = 4, WIDE_BOARD_WIDTH = 800;
 constexpr float CHILLED_SPEED_FACTOR = 0.5f;
-struct Rect { Rect(int, int, int, int) {} };
-enum class FoleyType { FOLEY_ZOMBIE_ENTERING_WATER, FOLEY_DOLPHIN_BEFORE_JUMPING, FOLEY_PLANT_WATER, FOLEY_BONK };
+bool TestBit(unsigned flags, int bit) { return flags & (1U << bit); }
+struct Rect { int mX; Rect(int x, int, int, int) : mX(x) {} };
+enum class FoleyType { FOLEY_ZOMBIE_ENTERING_WATER, FOLEY_DOLPHIN_BEFORE_JUMPING, FOLEY_PLANT_WATER, FOLEY_BONK, FOLEY_SHIELD_HIT };
+constexpr auto FOLEY_SHIELD_HIT = FoleyType::FOLEY_SHIELD_HIT;
 enum ZombieAttackType { ATTACKTYPE_VAULT };
 struct Plant {
     SeedType mSeedType = SEED_PEASHOOTER;
@@ -62,6 +73,7 @@ struct Reanimation {
 struct LawnApp {
     Reanimation body, splash;
     int frames = 23;
+    bool IsAdventureMode() { return true; }
     Reanimation* ReanimationGet(int) { return &body; }
     Reanimation* ReanimationTryToGet(int) { return &body; }
     Reanimation* AddReanimation(float, float, int, ReanimationType) { return &splash; }
@@ -83,6 +95,12 @@ struct Zombie {
     Plant target;
     bool golden = false, chilled = false, frozen = false, opening = false;
     bool mMindControlled = false, mHasHead = true, mInPool = true, mYuckyFace = false;
+    bool mIsEating = false, mDead = false, mCataclysmFootballGiga = false;
+    CataclysmZombieRole mCataclysmRole = CataclysmZombieRole::NONE;
+    ShieldType mShieldType = SHIELDTYPE_NONE;
+    HelmType mHelmType = HELMTYPE_NONE;
+    int mBodyHealth = 500, mBodyMaxHealth = 500, mZombieAge = 0, mCataclysmGrantedDoorHealth = 0;
+    int burns = 0;
     int mFromWave = 1, mCataclysmJumpStart = -1, mTargetCol = -1, mPhaseCounter = 0;
     int mRow = 3, mX = 615, mY = 335, mRenderOrder = 0, mBodyReanimID = 0, mYuckyFaceCounter = 0;
     float mPosX = 615, mAltitude = 0, mVelX = 0.5f, mOriginalAnimRate = 10, mScaleZombie = 1;
@@ -95,7 +113,25 @@ struct Zombie {
     bool IsMovingAtChilledSpeed() { return chilled; }
     bool IsImmobilizied() { return frozen; }
     bool IsOnBoard() { return true; }
-    bool IsDeadOrDying() { return false; }
+    bool IsDeadOrDying() { return mDead; }
+    bool IsChilled() const { return chilled; }
+    bool IsFlying() { return false; }
+    int GetBobsledPosition() { return 0; }
+    Rect GetZombieRect() { return Rect(300, 0, 42, 115); }
+    bool HasCataclysmDoorProtection() { return false; }
+    bool HasCataclysmGrantedDoor() { return false; }
+    void GetGrantedDoorCenter(float&, float&) {}
+    void TryEnderTeleport() {}
+    void ThrowCataclysmGargantuar(bool) {}
+    int TakeFlyingDamage(int damage, unsigned) { return damage; }
+    int TakeShieldDamage(int damage, unsigned) { return damage; }
+    int TakeHelmDamage(int damage, unsigned) { return damage; }
+    void TakeBodyDamage(int damage, unsigned) { mBodyHealth -= damage; }
+    void TakeDamage(int, unsigned);
+    void ApplyBurn(int);
+    bool EffectedByDamage(unsigned);
+    int CataclysmDamageReductionPercent();
+    void TestStats();
     bool ZombieNotWalking() { return frozen; }
     bool IsBouncingPogo() { return false; }
     bool IsBobsledTeamWithSled() { return false; }
@@ -123,12 +159,35 @@ const Variant* ActiveVariant(const Zombie& z) {
     static const Variant golden{ZOMBIE_DOLPHIN_RIDER, "Golden", "", 255, 255, 255};
     return z.golden ? &golden : nullptr;
 }
-float WalkMultiplier(const Zombie& z) { return z.golden ? 2.75f : 1; }
 bool UsesLongPoleVault(const Zombie& z) { return z.mZombieType == ZOMBIE_POLEVAULTER; }
+""" + "\n".join(block(tuning, marker) for marker in (
+    "int FlagSpeedPercent(", "static float BaseWalkMultiplier(", "float WalkMultiplier(",
+    "bool IsRoadrunner(", "int ChewSpeedPercent(")) + r"""
 }
 """ + block(source, "float Zombie::OpeningWalkMultiplier() const") + \
     block(source, "void Zombie::ApplyAnimRate(") + anim + walking + \
-    block(source, "void Zombie::UpdateZombieDolphinRider()") + r"""
+    block(source, "void Zombie::UpdateZombieDolphinRider()") + \
+    block(abilities, "int Zombie::CataclysmDamageReductionPercent()") + \
+    block(source, "void Zombie::TakeDamage(") + \
+    block(source, "bool Zombie::EffectedByDamage(") + \
+    block(source, "static int BitesThisTick(") + burn + r"""
+    ++burns;
+    TakeDamage(theDamage, 18U);
+}
+void Zombie::TestStats() {
+    const bool aRegularAdventure = Cataclysm::HasZombieAbilities(mBoard);
+    switch (mZombieType) {
+""" + stats + r"""
+    default: break;
+    }
+    mBodyMaxHealth = mBodyHealth;
+}
+void Migrate(Zombie* aZombie, Board* theBoard) {
+    switch (aZombie->mZombieType) {
+""" + migration + r"""
+    default: break;
+    }
+}
 void Resume(Zombie* aZombie, Board* theBoard) {
 """ + resume + r"""
     aZombie->UpdateAnimSpeed();
@@ -195,6 +254,52 @@ int Flight(bool golden, int frames, int chillMode, bool opening, int col = 6, bo
     return ticks;
 }
 int main() {
+    const unsigned damageFlags = (1U << DAMAGES_GROUND) | (1U << DAMAGES_OFF_GROUND);
+    for (bool golden : {false, true}) {
+        LawnApp app; Board board{&app}; Zombie z{&app, &board};
+        z.golden = golden; z.TestStats();
+        assert(z.mBodyHealth == 2500 && z.mBodyMaxHealth == 2500);
+        for (auto phase : {PHASE_DOLPHIN_WALKING, PHASE_DOLPHIN_INTO_POOL, PHASE_DOLPHIN_RIDING}) {
+            z.mZombiePhase = phase;
+            assert(z.CataclysmDamageReductionPercent() == 100);
+            assert(!z.EffectedByDamage(damageFlags));
+            z.TakeDamage(9000, 0U); z.ApplyBurn(9000);
+            assert(z.mBodyHealth == 2500 && z.burns == 0);
+        }
+        for (auto phase : {PHASE_DOLPHIN_IN_JUMP, PHASE_DOLPHIN_WALKING_IN_POOL,
+                           PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN}) {
+            z.mZombiePhase = phase;
+            assert(z.CataclysmDamageReductionPercent() == 0 && z.EffectedByDamage(damageFlags));
+            z.mBodyHealth = 2500; z.TakeDamage(100, 0U);
+            assert(z.mBodyHealth == 2400);
+        }
+        for (auto phase : {PHASE_DOLPHIN_WALKING_IN_POOL, PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN}) {
+            z.mZombiePhase = phase;
+            assert(Cataclysm::WalkMultiplier(z) == 6.0f && Cataclysm::ChewSpeedPercent(z) == 600);
+            for (bool opening : {false, true}) for (bool chilled : {false, true}) {
+                z.opening = opening; z.chilled = chilled;
+                z.mPosX = 600; z.mVelX = 0.5f;
+                z.UpdateZombieWalking();
+                const float expectedDistance = 3.0f / (opening ? 2 : 1) / (chilled ? 2 : 1);
+                assert(std::abs(600 - z.mPosX - expectedDistance) < 0.0001f);
+                int bites = 0;
+                for (z.mZombieAge = 1; z.mZombieAge <= 200; ++z.mZombieAge) bites += BitesThisTick(z);
+                assert(bites == 300 / (opening ? 2 : 1) / (chilled ? 2 : 1));
+            }
+        }
+        for (int oldMax : {500, 640, 1000, 2500}) {
+            z.mBodyMaxHealth = oldMax; z.mBodyHealth = oldMax / 2;
+            Migrate(&z, &board);
+            assert(z.mBodyMaxHealth == 2500 && z.mBodyHealth == 1250);
+            z.mBodyHealth -= 100; Migrate(&z, &board);
+            assert(z.mBodyHealth == 1150);
+        }
+        board.adventure = false; z.mZombiePhase = PHASE_DOLPHIN_RIDING;
+        z.mBodyHealth = 500; z.TestStats();
+        assert(z.mBodyHealth == 500 && z.CataclysmDamageReductionPercent() == 0);
+        z.mZombiePhase = PHASE_DOLPHIN_WALKING_IN_POOL;
+        assert(Cataclysm::WalkMultiplier(z) == 1 && Cataclysm::ChewSpeedPercent(z) == 100);
+    }
     for (int frames : {23, 37}) for (bool golden : {false, true}) for (bool opening : {false, true}) {
         int normal = Flight(golden, frames, 0, opening);
         int chilled = Flight(golden, frames, 1, opening);
@@ -209,7 +314,7 @@ int main() {
     for (int i = 0; i < 300 && z.mZombiePhase == PHASE_DOLPHIN_IN_JUMP; ++i) Tick(z);
     assert(z.mZombieHeight == HEIGHT_FALLING && z.crushed.empty());
     assert(z.mPosX == z.target.mX + 25 && z.mCataclysmJumpStart == -1);
-    std::cout << "Passed: animation-synchronized Dolphin leaps, no Golden speed overshoot, chill/freeze changes, near-house clamping, Tall-nut, crushing and older mid-jump saves.\n";
+    std::cout << "Passed: 2500-HP regular and Golden Dolphins, pre-jump immunity, 6x post-jump walking and bite cadence, proportional save migration, animation-synchronized leaps, chill/freeze changes, Tall-nut and crushing.\n";
 }
 """
 

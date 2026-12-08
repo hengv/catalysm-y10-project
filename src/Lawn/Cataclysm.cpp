@@ -175,7 +175,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_DUCKY_TUBE: return "Waterborne basics, Coneheads and Bucketheads keep their land stats, abilities and variant chances.";
     case ZOMBIE_SNORKEL: return "Destroys plants as soon as it starts biting them.";
     case ZOMBIE_ZAMBONI: return "    Has 2,500 health and moves at 8 times vanilla speed. Its driver escapes a wreck and runs right to get another Zomboni.";
-    case ZOMBIE_DOLPHIN_RIDER: return "Has 1,000 health and jumps four tiles. Golden Dolphin keeps 500 health.";
+    case ZOMBIE_DOLPHIN_RIDER: return "Has 2,500 health and is immune until it starts its four-tile jump. After landing, walks and eats at 6x its normal rate. Golden Dolphins share these stats and crush plants in their leap's path.";
     case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 7.5 times vanilla speed. Explodes instantly on first plant contact instead of using a random fuse.";
     case ZOMBIE_BALLOON: return "Moves at 6.5 times vanilla speed.";
     case ZOMBIE_DIGGER: return "Spawns a Buckethead every 2.5 tiles of underground travel.";
@@ -433,6 +433,11 @@ static float BaseWalkMultiplier(const Zombie& theZombie)
         case ZOMBIE_BALLOON: return aVariant ? 7.0f : 5.0f;
         case ZOMBIE_POGO: return 3.0f;
         case ZOMBIE_LADDER: return 2.0f;
+        case ZOMBIE_DOLPHIN_RIDER:
+            if (theZombie.mZombiePhase == PHASE_DOLPHIN_WALKING_IN_POOL ||
+                theZombie.mZombiePhase == PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN)
+                return 6.0f;
+            break;
         case ZOMBIE_IMP: return 5.0f;
         default: break;
         }
@@ -447,7 +452,8 @@ static float BaseWalkMultiplier(const Zombie& theZombie)
 float WalkMultiplier(const Zombie& theZombie)
 {
     const float aBase = BaseWalkMultiplier(theZombie);
-    if (HasZombieAbilities(theZombie.mBoard) && theZombie.mFromWave >= 0 &&
+    if (theZombie.mZombieType != ZOMBIE_DOLPHIN_RIDER &&
+        HasZombieAbilities(theZombie.mBoard) && theZombie.mFromWave >= 0 &&
         !theZombie.mMindControlled && theZombie.mZombiePhase != PHASE_ZOMBIE_DYING &&
         (aBase > 1.0f || theZombie.mZombieType == ZOMBIE_FLAG))
         return aBase + 1.5f;
@@ -467,7 +473,8 @@ int ChewSpeedPercent(const Zombie& theZombie)
         return 300;
     if (theZombie.mZombieType == ZOMBIE_IMP && HasZombieAbilities(theZombie.mBoard))
         return 500;
-    if (theZombie.mZombieType == ZOMBIE_FOOTBALL || theZombie.mZombieType == ZOMBIE_NEWSPAPER)
+    if (theZombie.mZombieType == ZOMBIE_FOOTBALL || theZombie.mZombieType == ZOMBIE_NEWSPAPER ||
+        theZombie.mZombieType == ZOMBIE_DOLPHIN_RIDER)
         return static_cast<int>(BaseWalkMultiplier(theZombie) * 100.0f);
     return FlagSpeedPercent(theZombie);
 }

@@ -1280,7 +1280,7 @@ void Plant::KillTangleKelpTargets()
 	for (ZombieID aTarget : {mTargetZombieID, mKelpExtraTargetIDs[0], mKelpExtraTargetIDs[1]})
 	{
 		Zombie* aZombie = mBoard->ZombieTryToGet(aTarget);
-		if (aZombie && !aZombie->IsDeadOrDying())
+		if (aZombie && !aZombie->IsDeadOrDying() && aZombie->CataclysmDamageReductionPercent() < 100)
 			aZombie->DieWithLoot();
 	}
 	mTargetZombieID = ZOMBIEID_NULL;

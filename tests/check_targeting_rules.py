@@ -111,6 +111,7 @@ struct Zombie {
     bool IsFlying() { return flying; }
     bool IsDeadOrDying() { return mDead; }
     int GetBobsledPosition() { return 0; }
+    int CataclysmDamageReductionPercent() { return 0; }
     Rect GetZombieRect() { return {mX}; }
     Rect GetZombieAttackRect() { return {mX, 0, 100, 100}; }
     bool CanTargetPlant(Plant*, ZombieAttackType);
