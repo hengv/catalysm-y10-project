@@ -1,0 +1,235 @@
+#include "CataclysmAlmanac.h"
+#include "Cataclysm.h"
+#include "Plant.h"
+
+#include <format>
+
+namespace Cataclysm
+{
+const char* PlantAbilityDescription(SeedType theSeed)
+{
+    switch (theSeed)
+    {
+    case SEED_PEASHOOTER: return "Fires down its lane. In Day Adventure, each pea has a 50% chance to pierce one extra zombie at full damage.";
+    case SEED_SUNFLOWER: return "Produces one 50-sun pickup per cycle. No random board-wipe ability.";
+    case SEED_CHERRYBOMB: return "Single-use blast hitting its lane and adjacent lanes within 115 pixels. Armor absorbs damage normally; suppresses Bucket Boi splitting.";
+    case SEED_WALLNUT: return "Blocks grounded zombies with 6,000 health. Can be repaired by planting another Wall-nut over a damaged one after buying First Aid.";
+    case SEED_POTATOMINE: return "Armed immediately in Adventure. Detonates twice before disappearing; survivors can trigger the second blast on the next tick.";
+    case SEED_SNOWPEA: return "Each pea hits up to two zombies at full damage and chills eligible zombies centered on each hit tile. Normal chill immunities apply.";
+    case SEED_CHOMPER: return "Repeatedly bites targets on its tile or anywhere ahead in its lane. Can hit vaulting Pole Vaulters; other airborne immunities remain.";
+    case SEED_REPEATER: return "Fires three peas per burst. Each hits up to two zombies at full damage. Can be upgraded to Gatling Pea.";
+    case SEED_PUFFSHROOM: return "Short-range spore shooter. Planting a regular seed packet adds 25 sun to your bank.";
+    case SEED_SUNSHROOM: return "Produces 25 sun while small and 50 when grown. Grows after 120 seconds awake.";
+    case SEED_FUMESHROOM: return "Damages eligible zombies to the far end of its lane and bypasses screen doors. Cannot hit flying Balloons, tunneling Diggers or submerged Snorkels.";
+    case SEED_GRAVEBUSTER: return "Single-use grave removal. Plant directly on a gravestone to clear that tile.";
+    case SEED_HYPNOSHROOM: return "When awake, instantly kills the zombie that bites it and is consumed. Does not convert that zombie.";
+    case SEED_SCAREDYSHROOM: return "Shares a tile with one other plant. Every 10 seconds grants nearby plants +5% damage and sun-production speed: +100% per source, +600% total. Earned bonuses persist.";
+    case SEED_ICESHROOM: return "Single-use board-wide chill and freeze. Deals 20 damage to freeze-eligible zombies; freeze duration depends on prior chill and water. Normal immunities apply.";
+    case SEED_DOOMSHROOM: return "Single-use 1,800-damage blast across the lawn. Leaves no crater, but destroys plants sharing its tile. Normal target restrictions and armor apply.";
+    case SEED_LILYPAD: return "Water-only platform for a land plant. Required to upgrade to Cattail.";
+    case SEED_SQUASH: return "Tracks its chosen target through a 1.79-second wind-up, then strikes in one tick. Adds a 300-damage 3x3 aftershock and 4-second freeze outside the main hit.";
+    case SEED_THREEPEATER: return "Fires in five lanes: 40 direct + 20 same-lane splash within 80 pixels, including the target. Splash also hits submerged Snorkels and underground Diggers. Pool/Fog coverage shifts toward the planting half.";
+    case SEED_TANGLEKELP: return "Captures one zombie on land, or up to three in water within 80 pixels of its main target. Includes submerged Snorkels. Sacrifices itself; roofs need a Flower Pot.";
+    case SEED_JALAPENO: return "Single-use fire across its lane. Clears the lane's ice and ladders; normal targeting and fire-resistance rules apply.";
+    case SEED_SPIKEWEED: return "Damages grounded enemies walking over it and punctures vehicles. Cannot be eaten; is sacrificed when destroying a vehicle.";
+    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Fire peas splash but lose piercing, except Gatling peas, which keep their two-target limit without fire splash.";
+    case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Protect it from crushing and attacks that bypass barriers.";
+    case SEED_SEASHROOM: return "Water-only short-range spore shooter. Sleeps during the day.";
+    case SEED_PLANTERN: return "Illuminates nearby fog. Support plant with no attack.";
+    case SEED_CACTUS: return "Shoots spikes down its lane and extends to target flying Balloons.";
+    case SEED_BLOVER: return "Single-use removal of flying Balloon Zombies and temporary clearing of fog.";
+    case SEED_SPLITPEA: return "Fires one pea forward and two backward per cycle. Useful against enemies behind your defenses.";
+    case SEED_STARFRUIT: return "Fires five stars in different directions. Combined damage depends on how many trajectories connect.";
+    case SEED_PUMPKINSHELL: return "Adds a separate 4,000-health shell around a plant without replacing it. The shell can be repaired after buying First Aid.";
+    case SEED_MAGNETSHROOM: return "Removes one eligible metal item, then recovers for 15 seconds. Cannot strip every armor or vehicle type.";
+    case SEED_CABBAGEPULT: return "Lobs cabbages over obstacles and screen doors. Suitable for roof lanes.";
+    case SEED_FLOWERPOT: return "Platform for planting on a roof. Takes its own damage separately from the plant it supports.";
+    case SEED_KERNELPULT: return "Lobs kernels; each shot has a 25% chance to be butter, dealing extra damage and immobilizing its target. Two side-by-side Kernel-pults are needed for Cob Cannon.";
+    case SEED_INSTANT_COFFEE: return "Single-use wake-up for a sleeping mushroom, letting it function during daytime.";
+    case SEED_GARLIC: return "Redirects eligible biting zombies into an adjacent lane. Does not redirect vehicles or enemies that do not eat it.";
+    case SEED_UMBRELLA: return "Protects its tile and the eight surrounding tiles against Bungees and basketballs.";
+    case SEED_MARIGOLD: return "Produces a coin each cycle: 90% silver, 10% gold. Generates money, not sun.";
+    case SEED_MELONPULT: return "Lobs melons with full direct damage and reduced splash to nearby eligible zombies in up to three lanes.";
+    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six piercing peas per burst. Ramps to 2x speed over 15 seconds of continued fire; resets after 5 seconds without firing. Side meter shows speed.";
+    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a 10-second purple sun. Each living Twin also grants +15% attack speed across the lawn.";
+    case SEED_GLOOMSHROOM: return "Upgrade for Fume-shroom. Fires four close-range fumes per cycle around itself, hitting multiple eligible zombies and bypassing screen doors.";
+    case SEED_CATTAIL: return "Upgrade for Lily Pad. Fires two homing spikes per cycle at eligible zombies across the lawn, including flying Balloons.";
+    case SEED_WINTERMELON: return "Upgrade for Melon-pult. Adds chill to direct hits and splash; normal chill immunities remain.";
+    case SEED_GOLD_MAGNET: return "Upgrade for Magnet-shroom. Automatically collects nearby coins, not sun. Does not remove zombie armor.";
+    case SEED_SPIKEROCK: return "Upgrade for Spikeweed. Strikes twice per attack cycle and survives multiple vehicle impacts. Cannot be eaten.";
+    case SEED_COBCANNON: return "Replaces two adjacent Kernel-pults. Click the loaded cannon and choose a target for a large blast. Reloading and aiming, not seed recharge, limit repeated shots.";
+    case SEED_IMITATER: return "Copies a selected non-upgrade plant after transforming, providing a second independently recharging seed packet. Final cost, recharge, health and attack match the copied plant.";
+    default: return nullptr;
+    }
+}
+
+std::string PlantAlmanacDescription(SeedType theSeed)
+{
+    const char* anAbility = PlantAbilityDescription(theSeed);
+    if (!anAbility)
+        return "No Almanac entry for this challenge-only plant.";
+    if (theSeed == SEED_IMITATER)
+        return std::format("CATACLYSM ADVENTURE\n\nSTATS\nCost / recharge: copied plant\nHealth: 300 HP before transforming\nDamage / DPS: copied plant\n\nABILITY\n{}", anAbility);
+
+    const auto& aDefinition = GetPlantDefinition(theSeed);
+    const auto* aTuning = FindPlantTuning(theSeed);
+    const int aCost = aTuning ? aTuning->cost : aDefinition.mSeedCost;
+    int aHealth = 300;
+    if (theSeed == SEED_WALLNUT) aHealth = WALLNUT_MAX_HEALTH;
+    else if (theSeed == SEED_TALLNUT) aHealth = 8000;
+    else if (theSeed == SEED_PUMPKINSHELL) aHealth = 4000;
+    else if (theSeed == SEED_GARLIC) aHealth = 400;
+    else if (theSeed == SEED_SPIKEROCK) aHealth = 450;
+    if (aTuning && aTuning->health) aHealth = aTuning->health;
+
+    std::string aDamage = "None (support)";
+    std::string aDPS = "N/A (support)";
+    double aVolleyDamage = 0;
+    std::string aCadence;
+    switch (theSeed)
+    {
+    case SEED_PEASHOOTER: case SEED_SNOWPEA: case SEED_PUFFSHROOM: case SEED_SEASHROOM: case SEED_CACTUS:
+        aDamage = "20 per projectile"; aVolleyDamage = 20; break;
+    case SEED_REPEATER: aDamage = "30 per pea; 3 peas / burst"; aVolleyDamage = 90; break;
+    case SEED_FUMESHROOM: aDamage = "40 per zombie / fume"; aVolleyDamage = 40; break;
+    case SEED_THREEPEATER: aDamage = "40 direct + 20 splash"; aVolleyDamage = 60; break;
+    case SEED_SPLITPEA: aDamage = "20 per pea"; aVolleyDamage = 20; break;
+    case SEED_STARFRUIT: aDamage = "20 per star; 5 directions"; aVolleyDamage = 20; break;
+    case SEED_CABBAGEPULT: aDamage = "40 per cabbage"; aVolleyDamage = 40; break;
+    case SEED_KERNELPULT: aDamage = "20 kernel / 40 butter"; aVolleyDamage = 25; break;
+    case SEED_MELONPULT: case SEED_WINTERMELON:
+        aDamage = "80 direct; 26 base splash"; aVolleyDamage = 80; break;
+    case SEED_GATLINGPEA: aDamage = "40 per pea; 6 peas / burst"; aVolleyDamage = 240; break;
+    case SEED_GLOOMSHROOM: aDamage = "20 per fume; 4 / cycle"; aVolleyDamage = 80; break;
+    case SEED_CATTAIL: aDamage = "20 per spike; 2 / cycle"; aVolleyDamage = 40; break;
+    case SEED_CHOMPER:
+    {
+        double aMeanTicks = 0;
+        const int aPeaRate = GetPlantDefinition(SEED_PEASHOOTER).mLaunchRate;
+        for (int i = 0; i < 15; ++i) aMeanTicks += (aPeaRate - i) / 2;
+        aMeanTicks /= 15;
+        aDamage = "70 per bite";
+        aDPS = std::format("~{:.1f} per target", 7000 / aMeanTicks);
+        aCadence = "Cycle: 0.68-0.75 s\n";
+        break;
+    }
+    case SEED_SPIKEWEED: case SEED_SPIKEROCK:
+        aDamage = theSeed == SEED_SPIKEROCK ? "20 per hit; 2 hits / cycle" : "20 per hit";
+        aDPS = theSeed == SEED_SPIKEROCK ? "~39.6 per grounded target" : "~19.8 per grounded target";
+        break;
+    case SEED_CHERRYBOMB: case SEED_DOOMSHROOM: case SEED_JALAPENO:
+        aDamage = "1,800 per target"; aDPS = "N/A (single-use blast)"; break;
+    case SEED_POTATOMINE:
+        aDamage = "1,800 per blast; 2 blasts"; aDPS = "N/A (triggered mine)"; break;
+    case SEED_SQUASH:
+        aDamage = "1,800 slam / 300 aftershock"; aDPS = "N/A (single-use attack)"; break;
+    case SEED_ICESHROOM:
+        aDamage = "20 per freeze-eligible target"; aDPS = "N/A (single-use control)"; break;
+    case SEED_HYPNOSHROOM: case SEED_TANGLEKELP:
+        aDamage = "Execute eligible target(s)"; aDPS = "N/A (single-use execute)"; break;
+    case SEED_TWINSUNFLOWER:
+        aDamage = "20 per purple-sun pulse"; aDPS = "20 per target / active purple sun"; break;
+    case SEED_COBCANNON:
+        aDamage = "1,800 per target in blast"; aDPS = "Variable (manual fire / reload)"; break;
+    default: break;
+    }
+    if (aVolleyDamage > 0)
+    {
+        const int aRate = aTuning && aTuning->launchRate ? aTuning->launchRate : aDefinition.mLaunchRate;
+        const double aBaseDPS = aVolleyDamage * 100 / (aRate - 7.0);
+        aDPS = std::format("~{:.1f}", aBaseDPS);
+        aCadence = std::format("Cycle: {:.2f}-{:.2f} s\n", (aRate - 14) / 100.0, aRate / 100.0);
+        if (theSeed == SEED_GATLINGPEA)
+            aDPS += std::format("-{:.1f} (1x-2x ramp)", aBaseDPS * 2);
+        else if (theSeed == SEED_THREEPEATER) aDPS += " per lane's main target";
+        else if (theSeed == SEED_SPLITPEA) aDPS += std::format(" front / {:.1f} rear", aBaseDPS * 2);
+        else if (theSeed == SEED_STARFRUIT) aDPS += " per star direction";
+        else if (theSeed == SEED_FUMESHROOM || theSeed == SEED_GLOOMSHROOM) aDPS += " per eligible target";
+        else if (theSeed == SEED_KERNELPULT) aDPS += " average (25% butter)";
+        else aDPS += " direct, one target";
+    }
+    std::string aResult = std::format("CATACLYSM ADVENTURE\n\nBASE STATS\nCost: {}\nRecharge: {:g} s\nHealth: {} HP\nDamage: {}\nDPS: {}\n{}",
+        aCost < 0 ? std::format("gain {} sun", -aCost) : std::format("{} sun", aCost),
+        Plant::GetRefreshTime(theSeed) / 100.0, aHealth, aDamage, aDPS, aCadence);
+    if (theSeed == SEED_SUNFLOWER || theSeed == SEED_SUNSHROOM || theSeed == SEED_TWINSUNFLOWER || theSeed == SEED_MARIGOLD)
+        aResult += "Production cycle: 23.5-25 s\n";
+    aResult += std::format("\nABILITY\n{}\n", anAbility);
+    if (theSeed == SEED_TWINSUNFLOWER)
+        aResult += "\nPURPLE SUN\nUncollectable; no sun value. Pulses once per second for 10 seconds (200 damage per target). Hits hostile on-board flying, submerged and underground enemies. Armor applies; multiple suns stack. Its attack-speed aura does not speed up sun production.\n";
+    if (Plant::IsNocturnal(theSeed))
+        aResult += "\nDAYTIME\nSleeps until awakened with Coffee Bean.\n";
+    aResult += "\nDPS GUIDE\nUnbuffed sustained damage before armor, with targets continuously available. Excludes Torchwood, Scaredy bonuses, Twin attack-speed auras, extra piercing targets, and splash beyond the stated main target. Actual burst timing and target state matter.";
+    return aResult;
+}
+
+std::string ZombieAlmanacDescription(ZombieType theType)
+{
+    int aBody = 270, aHelmet = 0, aShield = 0;
+    std::string aSpeed = "Vanilla type/phase baseline";
+    std::string aDamage = "4 plant HP per bite event";
+    std::string aDPS = "100 plant HP/s while eating";
+    std::string anAbility;
+    switch (theType)
+    {
+    case ZOMBIE_NORMAL: anAbility = "Basic grounded zombie. May spawn as a Roadrunner; waterborne basics share its identity and variant rolls."; break;
+    case ZOMBIE_FLAG: aBody = 1350; aSpeed = "Starts at 2.5x vanilla"; aDPS = "Starts at 100; ramps with age"; anAbility = "Raises graves on eligible open land or water as it walks. Every 0.1 seconds adds 1% of vanilla walking and biting speed."; break;
+    case ZOMBIE_TRAFFIC_CONE: aHelmet = 370; anAbility = "Cone armor absorbs ordinary frontal damage. Ender Conehead and Cone Thrower are separate possible variants."; break;
+    case ZOMBIE_POLEVAULTER: aBody = 1000; anAbility = "Vaults four tiles and crushes its landing tile. Tall-nut blocks normal vaulting. Chill changes vault duration, not its landing range."; break;
+    case ZOMBIE_PAIL: aBody = BUCKETHEAD_TOTAL_HEALTH - 1100; aHelmet = 1100; anAbility = "Heavy bucket armor. Bucket Boi is a splitting variant; no new Bucket Bois spawn on Adventure 3-4."; break;
+    case ZOMBIE_NEWSPAPER: aBody = NEWSPAPER_BODY_HEALTH; aShield = 150; aSpeed = "Vanilla intact; 14x after rage"; aDPS = "100 intact; 1,200 after rage"; anAbility = "Breaking its paper triggers a short transition before its fast charge. Squires use stronger paper and summon Knights when it breaks."; break;
+    case ZOMBIE_DOOR: aBody = VANILLA_GARGANTUAR_HEALTH - 2200; aHelmet = 1100; aShield = 1100; anAbility = "Carries a bucket and a screen door. Fumes and lobbed attacks can bypass door protection. Protector variants also aid other zombies."; break;
+    case ZOMBIE_FOOTBALL: aBody = FOOTBALL_BODY_HEALTH; aHelmet = 1400; anAbility = "Armored fast-running type. All-Star and Giga rolls are independent; both can occur on one zombie."; break;
+    case ZOMBIE_DANCER: anAbility = "Summons Gatling Pea Zombies instead of Backup Dancers. Those minions have 810 body + 1,100 door HP. Kings of Dancers summon more Kings."; break;
+    case ZOMBIE_BACKUP_DANCER: anAbility = "Grounded follower. Regular Adventure Dancers instead summon Gatling Pea Zombies."; break;
+    case ZOMBIE_DUCKY_TUBE: anAbility = "Waterborne basic. Bare Ducky Tubes use the basic zombie identity; Coneheads and Bucketheads keep their land health, armor, abilities and variant odds."; break;
+    case ZOMBIE_SNORKEL: aDamage = "Destroys a bitten plant"; aDPS = "N/A (instant plant destruction)"; anAbility = "Submerged while swimming, avoiding normal straight shots. Surfaces to eat. Tangle Kelp can grab it while submerged."; break;
+    case ZOMBIE_ZAMBONI: aBody = ZAMBONI_BODY_HEALTH; aSpeed = "8x vanilla driving speed"; aDamage = "Crushes plants on contact"; aDPS = "N/A (vehicle crushing)"; anAbility = "Lays ice and crushes plants. Its driver can escape a wreck and return with another vehicle. Puncturing its tires stops the vehicle."; break;
+    case ZOMBIE_BOBSLED: aDamage = "Vehicle / occupant dependent"; aDPS = "N/A while riding the sled"; anAbility = "Travels along an ice trail as a team. Listed HP is per zombie, not the combined health of all occupants."; break;
+    case ZOMBIE_DOLPHIN_RIDER: aBody = 1000; anAbility = "Vaults four tiles over pool defenses. Golden Dolphins keep 500 HP and crush plants in their leap's path."; break;
+    case ZOMBIE_JACK_IN_THE_BOX: aSpeed = "7.5x vanilla"; aDamage = "Explosive plant destruction"; aDPS = "N/A (explosion)"; anAbility = "In Adventure, explodes on first plant contact. Magnet-shroom can remove its box."; break;
+    case ZOMBIE_BALLOON: aSpeed = "6.5x vanilla"; aDamage = "Bites only when grounded"; aDPS = "100 when grounded and eating"; anAbility = "Flying Balloons avoid ordinary ground attacks. Cactus, Cattail and Blover counter them. Losing the balloon ends flight."; break;
+    case ZOMBIE_DIGGER: aHelmet = 100; anAbility = "Tunnels beneath defenses and surfaces behind them. Spawns a Buckethead every 200 pixels of underground travel. Magnet-shroom can remove its pickaxe."; break;
+    case ZOMBIE_POGO: aSpeed = "4.5x vanilla"; aDamage = "Crushes plants while bouncing"; aDPS = "N/A (bounce / crush)"; anAbility = "Rapid bounces squish plants. Tall-nut blocks its passage and Magnet-shroom removes the pogo stick."; break;
+    case ZOMBIE_YETI: aBody = 1350; anAbility = "A rare visitor that eventually retreats. Defeating it drops diamonds."; break;
+    case ZOMBIE_BUNGEE: aBody = 450; aDamage = "Steals a plant"; aDPS = "N/A (plant theft)"; anAbility = "Descends onto a selected tile, takes a plant, then leaves. Umbrella Leaf protects its tile and adjacent tiles."; break;
+    case ZOMBIE_LADDER: aBody = 1500; aShield = 1500; anAbility = "Can place ladders over any eligible grounded plant, not only Wall-nuts or Tall-nuts. Ladders let grounded followers bypass that tile."; break;
+    case ZOMBIE_CATAPULT: aBody = 850; aDamage = "75 per basketball / plant crush"; aDPS = "Variable (reload and target state)"; anAbility = "Lobs basketballs at defenses, then drives forward when it cannot keep firing. Umbrella Leaf blocks basketballs."; break;
+    case ZOMBIE_GARGANTUAR: aBody = 3000; aDamage = "Crushes plants with its smash"; aDPS = "N/A (animation-driven smash)"; anAbility = "Throws an Imp after losing enough health. The Garg-throwing variant throws a full-health Gargantuar instead."; break;
+    case ZOMBIE_IMP: aBody = 1350; aSpeed = "6.5x vanilla"; aDPS = "500 plant HP/s while eating"; anAbility = "Small, fast attacker with five times normal health and bite rate in Adventure. Garg-throwing Imps retaliate when they survive damage."; break;
+    case ZOMBIE_BOSS: aBody = 40000; aSpeed = "Boss-controlled"; aDamage = "Phase-dependent boss attacks"; aDPS = "N/A (summons and special attacks)"; anAbility = "Summons zombies and uses stomps, vehicles and elemental attacks. Ice-shroom counters fireballs; Jalapeno counters iceballs."; break;
+    case ZOMBIE_REDEYE_GARGANTUAR: aBody = 6000; aDamage = "Crushes plants with its smash"; aDPS = "N/A (animation-driven smash)"; anAbility = "Giga-Gargantuar: double a regular Gargantuar's health. Uses a powerful smash and can throw Imps."; break;
+    default: return "No Almanac entry for this challenge-only zombie.";
+    }
+    std::string aResult = std::format("CATACLYSM ADVENTURE\n\nREGULAR STATS\nHealth: {} HP total\nBody: {} | Helmet: {} | Shield: {}\nSpeed: {}\nAttack: {}\nDPS: {}\n\nABILITY\n{}\n",
+        aBody + aHelmet + aShield, aBody, aHelmet, aShield, aSpeed, aDamage, aDPS, anAbility);
+    if (const auto* aVariant = FindVariant(theType))
+    {
+        std::string aVariantText;
+        switch (theType)
+        {
+        case ZOMBIE_NORMAL: aVariantText = "270 HP. Always walks at 7.5x vanilla basic speed and bites at 3x rate (300 plant HP/s), without sprint cycles."; break;
+        case ZOMBIE_TRAFFIC_CONE: aVariantText = "640 total HP. Each survived hit has a 20% chance to teleport it one tile toward the house in its lane."; break;
+        case ZOMBIE_POLEVAULTER: aVariantText = "2,000 HP. Four-tile vault; its landing also crushes the adjacent lanes."; break;
+        case ZOMBIE_PAIL: aVariantText = "3,000 combined HP. Splits into two children for three generations: 1,800, 1,080, then 648 HP per child. Each generation is 20% smaller. Disabled on Adventure 3-4."; break;
+        case ZOMBIE_NEWSPAPER: aVariantText = "1,200 body + 600 paper HP. Summons bucket-and-door Knights on its tile and eligible tiles above/below when the paper breaks. Same rage as regular Newspaper."; break;
+        case ZOMBIE_DOOR: aVariantText = "3,000 combined HP before protection. Takes 60% less damage and grants eligible on-screen allies additional 1,100-HP doors every 5 seconds."; break;
+        case ZOMBIE_FOOTBALL: aVariantText = "3,000 total HP, 4.5x vanilla walking speed and 3x bite rate. A separate 15% Giga roll gives 9,000 total HP; without All-Star it keeps vanilla walking/bite rate. Both rolls combine."; break;
+        case ZOMBIE_DANCER: aVariantText = "270 body + 1,100 door HP. Diamond head; summons copies that can keep summoning."; break;
+        case ZOMBIE_ZAMBONI: aVariantText = std::format("{} HP. Threepeater driver head (cosmetic only). Keeps 8x driving speed and changes to a legal adjacent lane every second. Flat tires, control effects and death stop switching.", BLACK_ICE_BODY_HEALTH); break;
+        case ZOMBIE_BOBSLED: aVariantText = "Unloads four zombies from the level's allowed roster, excluding Zombonis."; break;
+        case ZOMBIE_DOLPHIN_RIDER: aVariantText = "500 HP. Four-tile leap crushes plants in its path."; break;
+        case ZOMBIE_BALLOON: aVariantText = "270 HP. Flies at 8.5x vanilla speed and crushes plants while airborne; losing its balloon ends crushing."; break;
+        case ZOMBIE_BUNGEE: aVariantText = "450 HP. Crushes its landing tile, raises a legal grave on land or water, and delivers two random zombies excluding Jalapeno and Zomboss. Umbrella Leaf blocks it."; break;
+        case ZOMBIE_LADDER: aVariantText = "1,500 body + 1,500 ladder HP. Moves at 3.5x vanilla speed and attempts to raise a legal grave every 2 seconds."; break;
+        case ZOMBIE_GARGANTUAR: aVariantText = "3,000 HP. Throws a full-health Gargantuar at half health instead of an Imp; thrown Gargantuars can repeat the chain."; break;
+        case ZOMBIE_IMP: aVariantText = "1,350 HP. Each survived damaging hit throws a Gargantuar. Its health and movement retain the regular Adventure Imp balance."; break;
+        default: aVariantText = aVariant->description; break;
+        }
+        aResult += std::format("\nVARIANT - {} ({}%)\n{}\n", aVariant->name, VariantChance(theType), aVariantText);
+        if (theType == ZOMBIE_TRAFFIC_CONE)
+            aResult += std::format("\nVARIANT - {} ({}%)\n640 total HP. Launches a 250-damage piercing cone toward plants every 3.2 seconds, up to three tiles ahead.\n", ConeThrowerVariant().name, VARIANT_CHANCE);
+    }
+    aResult += "\nREADING THESE STATS\nSpeed is relative to that zombie type's vanilla movement, before opening slowdown, chill or immobilization. Bite DPS assumes uninterrupted contact with a plant. Armor, shields, protection and attack phase affect actual results.";
+    return aResult;
+}
+}

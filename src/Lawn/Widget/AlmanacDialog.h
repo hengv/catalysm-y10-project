@@ -67,6 +67,9 @@ public:
 	std::unique_ptr<Plant>		mPlant;
 	std::unique_ptr<Zombie>		mZombie;
 	std::array<std::unique_ptr<Zombie>, 400>	mZombiePerfTest;
+	Rect						mDescriptionBounds;
+	int							mDescriptionScroll = 0;
+	int							mDescriptionMaxScroll = 0;
 
 public:
 	AlmanacDialog(LawnApp* theApp);
@@ -81,6 +84,8 @@ public:
 	void						DrawIndex(Graphics* g);
 	void						DrawPlants(Graphics* g);
 	void						DrawZombies(Graphics* g);
+	void						DrawDescription(Graphics* g, const std::string& theText, const Rect& theBounds);
+	void						ScrollDescription(int theDelta);
 	void						Draw(Graphics* g) override;
 	void						GetSeedPosition(SeedType theSeedType, int& x, int& y);
 	SeedType					SeedHitTest(int x, int y);
@@ -91,6 +96,7 @@ public:
 	ZombieType					ZombieHitTest(int x, int y);
 	void						MouseUp(int x, int y, int theClickCount) override;
 	void						MouseDown(int x, int y, int theClickCount) override;
+	void						MouseWheel(int theDelta) override;
 	void						KeyDown(KeyCode theKey) override;
 //	virtual void				KeyChar(char theChar);
 

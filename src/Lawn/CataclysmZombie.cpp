@@ -9,6 +9,8 @@
 #include "graphics/Graphics.h"
 #include "misc/ResourceManager.h"
 #include "PvzpLib/Reanimator.h"
+#include "System/ReanimationLawn.h"
+#include "graphics/MemoryImage.h"
 
 #include <algorithm>
 #include <array>
@@ -400,7 +402,7 @@ void Zombie::DrawCataclysmVariantAccessory(Graphics* g, Reanimation& theBody, in
     if (!Cataclysm::ActiveVariant(*this))
         return;
 
-    const auto aDrawOnTrack = [&](const char* theTrack, Image* theImage, float theScale, float theX, float theY)
+    const auto aDrawOnTrack = [&](const char* theTrack, Image* theImage, float theScale, float theX, float theY, bool theMirror = false)
     {
         if (!theImage || !theBody.TrackExists(theTrack) || !theBody.IsTrackShowing(theTrack))
             return;
@@ -408,13 +410,13 @@ void Zombie::DrawCataclysmVariantAccessory(Graphics* g, Reanimation& theBody, in
         SexyTransform2D aTrackMatrix;
         theBody.GetTrackMatrix(theBody.FindTrackIndex(theTrack), aTrackMatrix);
         SexyTransform2D anOffset;
-        anOffset.Scale(theScale, theScale);
+        anOffset.Scale(theMirror ? -theScale : theScale, theScale);
         anOffset.Translate(theX, theY);
         SexyTransform2D aMatrix;
         SexyMatrix3Multiply(aMatrix, aTrackMatrix, anOffset);
         Graphics aGraphics(*g);
         aGraphics.SetColorizeImages(true);
-        aGraphics.SetColor(Color(255, 255, 255, theAlpha));
+        aGraphics.SetColor(mZombiePhase == PHASE_ZOMBIE_BURNED ? Color(0, 0, 0, theAlpha) : Color(255, 255, 255, theAlpha));
         aGraphics.DrawImageMatrix(theImage, aMatrix);
     };
     if (mZombieType == ZOMBIE_DOOR)
@@ -428,5 +430,13 @@ void Zombie::DrawCataclysmVariantAccessory(Graphics* g, Reanimation& theBody, in
     {
         auto aHelmet = mApp->mResourceManager->GetImage("IMAGE_ZOMBATAR_HATS_11");
         aDrawOnTrack("anim_head1", aHelmet, 0.52f, 3.0f, 14.0f);
+    }
+    else if (mZombieType == ZOMBIE_ZAMBONI && mHasHead)
+    {
+        auto* aCache = mApp->mReanimatorCache.get();
+        auto& aHead = aCache->mPlantImages[SEED_THREEPEATER];
+        if (!aHead)
+            aHead = aCache->MakeCachedPlantFrame(SEED_THREEPEATER, VARIATION_NORMAL);
+        aDrawOnTrack("Zombie_head", aHead.get(), 0.65f, 55.0f, -25.0f, true);
     }
 }

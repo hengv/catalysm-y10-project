@@ -1,0 +1,241 @@
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--compile-only", action="store_true")
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+plant = (root / "src/Lawn/Plant.cpp").read_text()
+tuning = (root / "src/Lawn/Cataclysm.cpp").read_text()
+dialog = (root / "src/Lawn/Widget/AlmanacDialog.cpp").read_text()
+catalog = (root / "src/Lawn/CataclysmAlmanac.cpp").read_text()
+plant_header = (root / "src/Lawn/Plant.h").read_text()
+dialog_header = (root / "src/Lawn/Widget/AlmanacDialog.h").read_text()
+
+
+def block(text, marker):
+    start = text.index(marker)
+    opening = text.index("{", start)
+    depth = 1
+    end = opening + 1
+    while depth:
+        depth += (text[end] == "{") - (text[end] == "}")
+        end += 1
+    return text[start:end]
+
+
+def declaration(text, marker):
+    start = text.index(marker)
+    return text[start:text.index(";", start) + 1]
+
+
+harness = r"""
+#include "Lawn/CataclysmAlmanac.h"
+#include "Lawn/Cataclysm.h"
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <format>
+#include <iostream>
+#include <memory>
+#include <ranges>
+#include <vector>
+struct Board {};
+struct Widgets { int mLastMouseX = 0, mLastMouseY = 0; };
+struct LawnApp {
+    Board* mBoard = nullptr;
+    Widgets widgets;
+    Widgets* mWidgetManager = &widgets;
+    int closed = 0, taps = 0;
+    void KillAlmanacDialog() { ++closed; }
+    void PlaySample(int) { ++taps; }
+} app;
+LawnApp* gLawnApp = &app;
+struct Challenge { static bool IsZombieSeedType(SeedType) { return false; } };
+""" + block(plant_header, "enum PlantSubClass") + ";\n" + \
+    declaration(dialog_header, "constexpr const int NUM_ALMANAC_SEEDS") + \
+    declaration(dialog_header, "constexpr const int NUM_ALMANAC_ZOMBIES") + r"""
+struct PlantDefinition {
+    SeedType mSeedType;
+    void* mPlantImage;
+    ReanimationType mReanimationType;
+    int mPacketIndex, mSeedCost, mRefreshTime;
+    PlantSubClass mSubClass;
+    int mLaunchRate;
+    const char* mPlantName;
+};
+struct Plant {
+    void Die() {}
+    static int GetBaseRefreshTime(SeedType, SeedType = SEED_NONE);
+    static int GetRefreshTime(SeedType, SeedType = SEED_NONE);
+    static bool IsNocturnal(SeedType);
+};
+struct Zombie { void DieNoLoot() {} };
+""" + block(plant, "constinit const PlantDefinition gPlantDefs") + r""";
+const PlantDefinition& GetPlantDefinition(SeedType seed) { return gPlantDefs[seed]; }
+namespace Cataclysm {
+""" + declaration(tuning, "constexpr std::array ACTIVE_PLANT_MODS") + \
+    declaration(tuning, "constexpr std::array ADVENTURE_VARIANTS") + \
+    block(tuning, "constexpr auto PLANTS") + "();\n" + \
+    block(tuning, "constexpr Variant VARIANTS[]") + ";\n" + \
+    block(tuning, "const PlantTuning* FindPlantTuning(") + \
+    block(tuning, "const Variant* FindVariant(") + \
+    block(tuning, "const Variant& ConeThrowerVariant(") + \
+    block(tuning, "int VariantChance(") + r"""
+const PlantTuning* PlantTuningFor(const Board* board, SeedType seed) {
+    return board ? FindPlantTuning(seed) : nullptr;
+}
+}
+""" + block(plant, "int Plant::GetBaseRefreshTime(") + \
+    block(plant, "int Plant::GetRefreshTime(") + \
+    block(plant, "bool Plant::IsNocturnal(") + \
+    "\n".join(line for line in catalog.splitlines() if not line.startswith("#include")) + r"""
+struct Rect {
+    int mX = 0, mY = 0, mWidth = 0, mHeight = 0;
+    Rect() = default;
+    Rect(int x, int y, int w, int h) : mX(x), mY(y), mWidth(w), mHeight(h) {}
+    bool Contains(int x, int y) const { return x >= mX && y >= mY && x < mX + mWidth && y < mY + mHeight; }
+};
+struct Color { Color(int, int, int) {} };
+struct Graphics {
+    Rect clip;
+    void SetClipRect(Rect r) { clip = r; }
+    void SetColor(Color) {}
+    void FillRect(int, int, int, int) {}
+};
+constexpr int FONT_BRIANNETOD12 = 1, FONT_TINYBOLD = 2;
+namespace Sexy { constexpr int SOUND_TAP = 0; }
+int measuredHeight = 900, drawnY = 0;
+Rect drawnClip;
+int PvzpDrawStringWrappedHelper(Graphics*, const std::string&, Rect, int, Color, int, bool draw) {
+    assert(!draw);
+    return measuredHeight;
+}
+void PvzpDrawStringWrapped(Graphics* g, const std::string&, Rect r, int, Color, int) {
+    drawnClip = g->clip; drawnY = r.mY;
+}
+void PvzpDrawString(Graphics*, const std::string&, int, int, int, Color, int) {}
+enum KeyCode { KEYCODE_UP, KEYCODE_DOWN, KEYCODE_PRIOR, KEYCODE_NEXT, KEYCODE_HOME, KEYCODE_END, KEYCODE_ESCAPE, OTHER_KEY };
+struct LawnDialog { int delegated = 0; void KeyDown(KeyCode) { ++delegated; } };
+struct AlmanacDialog : LawnDialog {
+    LawnApp* mApp = &app;
+    AlmanacPage mOpenPage = ALMANAC_PAGE_PLANTS;
+    Rect mDescriptionBounds;
+    int mDescriptionScroll = 0, mDescriptionMaxScroll = 0, dirty = 0;
+    std::unique_ptr<Plant> mPlant;
+    std::unique_ptr<Zombie> mZombie;
+    std::vector<std::unique_ptr<Zombie>> mZombiePerfTest;
+    void MarkDirty() { ++dirty; }
+    void SetPage(AlmanacPage page) { mOpenPage = page; ClearPlantsAndZombies(); }
+    void DrawDescription(Graphics*, const std::string&, const Rect&);
+    void ScrollDescription(int);
+    void MouseWheel(int);
+    void MouseDown(int, int, int);
+    void KeyDown(KeyCode);
+    void ClearPlantsAndZombies();
+};
+""" + block(dialog, "void AlmanacDialog::DrawDescription(") + \
+    block(dialog, "void AlmanacDialog::ScrollDescription(") + \
+    block(dialog, "void AlmanacDialog::MouseWheel(") + \
+    block(dialog, "void AlmanacDialog::KeyDown(") + \
+    block(dialog, "void AlmanacDialog::ClearPlantsAndZombies(") + \
+    block(dialog, "void AlmanacDialog::MouseDown(").split("\n\tif (mPlantButton")[0] + "}\n" + r"""
+void Has(const std::string& text, const std::string& part) { assert(text.find(part) != std::string::npos); }
+double DPS(SeedType seed) {
+    auto text = Cataclysm::PlantAlmanacDescription(seed);
+    return std::stod(text.substr(text.find("DPS: ~") + 6));
+}
+int main() {
+    for (int i = 0; i < NUM_ALMANAC_SEEDS; ++i) {
+        auto seed = static_cast<SeedType>(i);
+        assert(Cataclysm::PlantAbilityDescription(seed));
+        auto text = Cataclysm::PlantAlmanacDescription(seed);
+        for (auto section : {"CATACLYSM ADVENTURE", "Health:", "ABILITY", "DPS"}) Has(text, section);
+        if (seed == SEED_IMITATER) Has(text, "recharge: copied plant");
+        if (seed != SEED_IMITATER) {
+            Has(text, "Cost:"); Has(text, "Recharge:"); Has(text, "Damage:"); Has(text, "DPS GUIDE");
+        }
+        Has(text, Cataclysm::PlantAbilityDescription(seed));
+    }
+    Has(Cataclysm::PlantAlmanacDescription(SEED_WALLNUT), "Health: 6000 HP");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "Cost: 250 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_PUFFSHROOM), "gain 25 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TANGLEKELP), "Recharge: 20 s");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "167.8-335.7");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "20 per target / active purple sun");
+    assert(std::abs(DPS(SEED_REPEATER) - 90 / 1.43) < 0.06);
+    assert(std::abs(DPS(SEED_KERNELPULT) - 25 / 2.93) < 0.06);
+    assert(std::abs(DPS(SEED_GLOOMSHROOM) - 80 / 1.93) < 0.06);
+    assert(std::abs(DPS(SEED_CHOMPER) - 98.22) < 0.06);
+    assert(Cataclysm::PlantAlmanacDescription(SEED_SUNFLOWER).find("DPS: ~") == std::string::npos);
+    for (int i = 0; i < NUM_ALMANAC_ZOMBIES; ++i) {
+        auto type = i == NUM_ALMANAC_ZOMBIES - 1 ? ZOMBIE_REDEYE_GARGANTUAR : static_cast<ZombieType>(i);
+        auto text = Cataclysm::ZombieAlmanacDescription(type);
+        for (auto section : {"REGULAR STATS", "Health:", "Body:", "Helmet:", "Shield:", "Attack:", "DPS:", "ABILITY"})
+            Has(text, section);
+        assert((text.find("\nVARIANT - ") != std::string::npos) == (Cataclysm::FindVariant(type) != nullptr));
+    }
+    auto ice = Cataclysm::ZombieAlmanacDescription(ZOMBIE_ZAMBONI);
+    Has(ice, "Health: 1800 HP total"); Has(ice, "3600 HP"); Has(ice, "cosmetic only");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_REDEYE_GARGANTUAR), "Health: 6000 HP total");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_NEWSPAPER), "Health: 1350 HP total");
+
+    AlmanacDialog ui;
+    Graphics g;
+    Rect plantBounds(485, 309, 258, 228), zombieBounds(484, 377, 258, 160);
+    for (auto bounds : {plantBounds, zombieBounds}) {
+        measuredHeight = 900;
+        ui.DrawDescription(&g, ice, bounds);
+        assert(ui.mDescriptionMaxScroll == 900 - bounds.mHeight);
+        assert(drawnClip.mY + drawnClip.mHeight == 537);
+        assert(drawnClip.mWidth == bounds.mWidth - 22);
+        ui.KeyDown(KEYCODE_END);
+        ui.DrawDescription(&g, ice, bounds);
+        assert(ui.mDescriptionScroll == ui.mDescriptionMaxScroll);
+        assert(drawnY + measuredHeight == 537);
+        ui.KeyDown(KEYCODE_DOWN);
+        assert(ui.mDescriptionScroll == ui.mDescriptionMaxScroll);
+        ui.KeyDown(KEYCODE_HOME);
+        ui.KeyDown(KEYCODE_PRIOR);
+        assert(ui.mDescriptionScroll == 0);
+        ui.KeyDown(KEYCODE_NEXT);
+        assert(ui.mDescriptionScroll == bounds.mHeight - 24);
+        app.widgets = {bounds.mX + 10, bounds.mY + 10};
+        ui.MouseWheel(-1);
+        assert(ui.mDescriptionScroll == bounds.mHeight + 24);
+        app.widgets = {0, 0};
+        ui.MouseWheel(1);
+        assert(ui.mDescriptionScroll == bounds.mHeight + 24);
+        ui.MouseDown(bounds.mX + bounds.mWidth - 5, bounds.mY + 5, 1);
+        assert(ui.mDescriptionScroll == bounds.mHeight - 24);
+        ui.mPlant = std::make_unique<Plant>();
+        ui.mZombie = std::make_unique<Zombie>();
+        ui.ClearPlantsAndZombies();
+        assert(ui.mDescriptionScroll == 0 && ui.mDescriptionMaxScroll == 0);
+        assert(!ui.mPlant && !ui.mZombie);
+    }
+    ui.mOpenPage = ALMANAC_PAGE_INDEX;
+    ui.KeyDown(KEYCODE_NEXT);
+    assert(ui.delegated == 1 && ui.mDescriptionScroll == 0);
+    ui.mOpenPage = ALMANAC_PAGE_PLANTS;
+    measuredHeight = 30;
+    ui.mDescriptionScroll = 100;
+    ui.DrawDescription(&g, "Short entry", plantBounds);
+    assert(ui.mDescriptionMaxScroll == 0 && ui.mDescriptionScroll == 0);
+    assert(g.clip.mHeight == 0);
+    std::cout << "Passed: complete formatted plant/zombie catalogs, active-only variants, current stats/DPS, clipped scrolling, input clamping and selection reset.\n";
+}
+"""
+
+with tempfile.TemporaryDirectory(prefix="almanac-test-") as directory:
+    executable = str(Path(directory) / "almanac-test")
+    subprocess.run(
+        ["/usr/bin/c++", "-std=c++20", "-I", str(root / "src"), "-x", "c++", "-", "-o", executable],
+        input=harness, text=True, check=True,
+    )
+    if not args.compile_only:
+        subprocess.run([executable], check=True)

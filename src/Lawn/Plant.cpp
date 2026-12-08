@@ -23,6 +23,7 @@
 #include "Plant.h"
 #include "Board.h"
 #include "Cataclysm.h"
+#include "CataclysmAlmanac.h"
 #include "Zombie.h"
 #include "Cutscene.h"
 #include "GridItem.h"
@@ -5481,17 +5482,8 @@ std::string Plant::GetNameString(SeedType theSeedType, SeedType theImitaterType)
 
 std::string Plant::GetToolTip(SeedType theSeedType)
 {
-	if (theSeedType == SEED_HYPNOSHROOM)
-		return "Kills the zombie that eats it.";
-	if (theSeedType == SEED_SCAREDYSHROOM)
-		return "Plant on top of it. +5% per pulse; +100% per source and +600% total per plant.";
-	if (theSeedType == SEED_DOOMSHROOM)
-		return "Deals 1,800 damage across the whole board without leaving a crater.";
-	if (theSeedType == SEED_SQUASH)
-		return "1,800-damage slam with a 300-damage 3x3 aftershock that freezes for 4 seconds.";
-	if (theSeedType == SEED_THREEPEATER)
-		return "Fires in five lanes. Each pea deals 40 direct damage plus 20 same-lane splash, including the target.";
-
+	if (const char* aDescription = Cataclysm::PlantAbilityDescription(theSeedType))
+		return aDescription;
 	const PlantDefinition& aPlantDef = GetPlantDefinition(theSeedType);
 	std::string aToolTip = std::format("[{}_TOOLTIP]", aPlantDef.mPlantName);
 	return std::string(PvzpStringTranslate(aToolTip));

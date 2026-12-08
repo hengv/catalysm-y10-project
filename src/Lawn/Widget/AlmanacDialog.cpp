@@ -23,6 +23,7 @@
 #include <memory>
 #include "../Board.h"
 #include "../Cataclysm.h"
+#include "../CataclysmAlmanac.h"
 #include "../Plant.h"
 #include "../Zombie.h"
 #include "GameButton.h"
@@ -112,6 +113,8 @@ AlmanacDialog::~AlmanacDialog()
 
 void AlmanacDialog::ClearPlantsAndZombies()
 {
+	mDescriptionScroll = 0;
+	mDescriptionMaxScroll = 0;
 	if (mPlant)
 	{
 		mPlant->Die();
@@ -242,7 +245,9 @@ void AlmanacDialog::Update()
 	int aMouseX = mApp->mWidgetManager->mLastMouseX;
 	int aMouseY = mApp->mWidgetManager->mLastMouseY;
 	if (SeedHitTest(aMouseX, aMouseY) != SeedType::SEED_NONE || ZombieHitTest(aMouseX, aMouseY) != ZombieType::ZOMBIE_INVALID ||
-		mCloseButton->IsMouseOver() || mIndexButton->IsMouseOver() || mPlantButton->IsMouseOver() || mZombieButton->IsMouseOver())
+		mCloseButton->IsMouseOver() || mIndexButton->IsMouseOver() || mPlantButton->IsMouseOver() || mZombieButton->IsMouseOver() ||
+		(mDescriptionMaxScroll > 0 && Rect(mDescriptionBounds.mX + mDescriptionBounds.mWidth - 16,
+			mDescriptionBounds.mY, 16, mDescriptionBounds.mHeight).Contains(aMouseX, aMouseY)))
 	{
 		mApp->SetCursor(CURSOR_HAND);
 	}
@@ -340,83 +345,9 @@ void AlmanacDialog::DrawPlants(Graphics* g)
 	}
 
 	g->DrawImage(Sexy::IMAGE_ALMANAC_PLANTCARD, 459, 86);
-	const PlantDefinition& aPlantDef = GetPlantDefinition(mSelectedSeed);
 	std::string aName = Plant::GetNameString(mSelectedSeed, SEED_NONE);
-	std::string aDescriptionName = std::format("[{}_DESCRIPTION]", aPlantDef.mPlantName);
-	const auto* aTuning = Cataclysm::FindPlantTuning(mSelectedSeed);
-	if (mSelectedSeed == SEED_WALLNUT)
-		aDescriptionName = std::format("Cataclysm Adventure\n\n{} health.\n\nDay ability\n{}",
-			Cataclysm::WALLNUT_MAX_HEALTH, Cataclysm::DayPlantAbility(mSelectedSeed));
-	else if (mSelectedSeed == SEED_CHERRYBOMB)
-		aDescriptionName = "Deals 1,800 damage in its blast. Armor absorbs damage normally; no burn-based instant kills.";
-	else if (mSelectedSeed == SEED_POTATOMINE)
-		aDescriptionName = std::format("Cataclysm Adventure\n\nArms as soon as it is planted.\n\nDay ability\n{}",
-			Cataclysm::DayPlantAbility(mSelectedSeed));
-	else if (mSelectedSeed == SEED_SUNFLOWER)
-		aDescriptionName = std::format("Cataclysm Adventure\n\n{}", Cataclysm::DayPlantAbility(mSelectedSeed));
-	else if (const char* aDayAbility = Cataclysm::DayPlantAbility(mSelectedSeed))
-		aDescriptionName = std::format("Day Adventure\n\n{}", aDayAbility);
-	else if (aTuning)
-	{
-		aDescriptionName = "Cataclysm Adventure\n\n";
-		if (aTuning->shots)
-			aDescriptionName += std::format("Fires {} {} in each burst.\n", aTuning->shots,
-				mSelectedSeed == SEED_SNOWPEA ? "frozen peas" : "peas");
-		if (aTuning->ability)
-			aDescriptionName += std::format("{}\n", aTuning->ability);
-		if (!aTuning->shots && !aTuning->ability)
-			aDescriptionName += Plant::GetToolTip(mSelectedSeed) + "\n";
-		if (aTuning->launchRate)
-		{
-			const bool aProduction = mSelectedSeed == SEED_SUNFLOWER || mSelectedSeed == SEED_SUNSHROOM ||
-				mSelectedSeed == SEED_TWINSUNFLOWER || mSelectedSeed == SEED_MARIGOLD;
-			aDescriptionName += std::format("{} takes {:g} to {:g} seconds.\n",
-				aProduction ? "A production cycle" : "The main attack cycle",
-				(aTuning->launchRate - (aProduction ? 150 : 14)) / 100.0, aTuning->launchRate / 100.0);
-		}
-		if (aTuning->health)
-			aDescriptionName += std::format("{} health.", aTuning->health);
-	}
-	else if (mSelectedSeed == SEED_PUFFSHROOM)
-		aDescriptionName = "Fires short-range spores. Adds 25 sun to your bank when planted from a regular seed packet.";
-	else if (mSelectedSeed == SEED_SUNSHROOM)
-		aDescriptionName = "Produces 25 sun while small and 50 when fully grown in Cataclysm Adventure.";
-	else if (mSelectedSeed == SEED_HYPNOSHROOM)
-		aDescriptionName = "An awake Hypno-shroom is consumed by the first zombie that bites it and instantly kills that zombie.";
-	else if (mSelectedSeed == SEED_FUMESHROOM)
-		aDescriptionName = "Sends fumes forward to the far end of its lane. Each fume deals 40 damage and passes through screen doors at vanilla Repeater cadence. Normal target and elevation restrictions apply: no flying Balloons, tunneling Diggers, or submerged Snorkels.";
-	else if (mSelectedSeed == SEED_SCAREDYSHROOM)
-		aDescriptionName = "Scaredy-shroom can share a tile with another plant, planted in either order. One per tile; normal terrain requirements apply. Every 10 seconds while awake, it gives nearby plants +5% damage and sun production speed. Each source grants at most +100% per plant, with a combined +600% cap per plant. Earned bonuses persist after sources are removed; replacements cannot bypass the total cap.";
-	else if (mSelectedSeed == SEED_DOOMSHROOM)
-		aDescriptionName = "Deals 1,800 damage to each targetable zombie across the lawn. Armor absorbs damage normally. Leaves no crater, but still destroys any plants sharing its tile.";
-	else if (mSelectedSeed == SEED_SQUASH)
-		aDescriptionName = "Winds up for 1.79 seconds, then strikes in 0.01 seconds while tracking its chosen eligible target. The main slam deals 1,800 damage. Its 3x3 aftershock deals 300 damage outside the main hit and freezes eligible zombies for 4 seconds. Normal freeze immunities apply.";
-	else if (mSelectedSeed == SEED_TANGLEKELP)
-		aDescriptionName = "Works on land or directly in water. On land, grabs one target. In water, also grabs up to two more eligible zombies within one tile ahead or behind its target in the same lane, including submerged Snorkels. Drags them under and sacrifices itself. Roof planting needs a Flower Pot. Costs 25 sun; 20-second recharge.";
-	else if (mSelectedSeed == SEED_GATLINGPEA)
-		aDescriptionName = "Costs 350 sun to upgrade a Repeater. Fires six peas per burst, each dealing 40 damage to up to two zombies at full strength. Ramps gradually to twice its firing speed over 15 seconds of continued fire; resets after 5 seconds without firing. The side bar shows acceleration and current attack speed.";
-	else if (mSelectedSeed == SEED_TWINSUNFLOWER)
-		aDescriptionName = "Costs 225 sun. Produces two 50-sun pickups per cycle. Every third cycle adds an uncollectable purple sun lasting 10 seconds. Each purple sun deals 20 damage exactly once per second to all hostile on-board zombies, including flying, submerged and underground enemies. Armor applies; purple suns stack. Each living Twin adds +15% attack speed in Adventure.";
-	else if (mSelectedSeed == SEED_THREEPEATER)
-		aDescriptionName = "Costs 550 sun and fires in five lanes from any planting row. In Pool/Fog, the top three rows cover lanes 1-5 and the bottom three cover lanes 2-6. Peas deal 40 direct damage plus 20 splash within one tile ahead and behind the target in its lane, including the target. Normal recharge and firing cadence.";
-
 	PvzpDrawString(g, aName, 617, 288, Sexy::FONT_DWARVENTODCRAFT18YELLOW, Color::White, DS_ALIGN_CENTER);
-	PvzpDrawStringWrapped(g, aDescriptionName, Rect(485, 309, 258, 230), Sexy::FONT_BRIANNETOD12, Color(40, 50, 90), DS_ALIGN_LEFT);
-
-	if (mSelectedSeed != SeedType::SEED_IMITATER)
-	{
-		const int aSunCost = aTuning ? aTuning->cost : aPlantDef.mSeedCost;
-		std::string aCostStr = PvzpReplaceString(std::format("{{KEYWORD}}{{COST}}:{{STAT}} {}", aSunCost), "{COST}", "[COST]");
-		PvzpDrawStringWrapped(g, aCostStr, Rect(485, 520, 134, 50), Sexy::FONT_BRIANNETOD12, Color::White, DS_ALIGN_LEFT);
-
-		std::string aRechargeStr = PvzpReplaceString(
-			"{KEYWORD}{WAIT_TIME}: {STAT}{WAIT_TIME_LENGTH}",
-			"{WAIT_TIME_LENGTH}",
-			std::format("{:g} s", Plant::GetRefreshTime(mSelectedSeed) / 100.0)
-		);
-		aRechargeStr = PvzpReplaceString(aRechargeStr, "{WAIT_TIME}", "[WAIT_TIME]");
-		PvzpDrawStringWrapped(g, aRechargeStr, Rect(600, 520, 139, 50), Sexy::FONT_BRIANNETOD12, Color(40, 50, 90), DS_ALIGN_RIGHT);
-	}
+	DrawDescription(g, Cataclysm::PlantAlmanacDescription(mSelectedSeed), Rect(485, 309, 258, 228));
 }
 
 void AlmanacDialog::DrawZombies(Graphics* g)
@@ -531,63 +462,52 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 		ZombieHasSilhouette(mSelectedZombie) ? "???" : std::format("[{}]", aZombieDef.mZombieName);
 	PvzpDrawString(g, aName, 613, 362, Sexy::FONT_DWARVENTODCRAFT18GREENINSET, Color(190, 255, 235, 255), DS_ALIGN_CENTER);
 
-	std::string aDescription;
-	DrawStringJustification aAlign;
-	const auto* aVariant = Cataclysm::FindVariant(mSelectedZombie);
-	const char* anAbility = Cataclysm::ZombieAbility(mSelectedZombie);
-	if ((aVariant || anAbility) && !ZombieHasSilhouette(mSelectedZombie))
+	const bool aKnown = !ZombieHasSilhouette(mSelectedZombie) && (ZombieHasDescription(mSelectedZombie) ||
+		Cataclysm::FindVariant(mSelectedZombie) || Cataclysm::ZombieAbility(mSelectedZombie) || mSelectedZombie == ZOMBIE_BOSS);
+	DrawDescription(g, aKnown ? Cataclysm::ZombieAlmanacDescription(mSelectedZombie) :
+		std::string(PvzpStringTranslate("[NOT_ENCOUNTERED_YET]")), Rect(484, 377, 258, 160));
+}
+
+void AlmanacDialog::DrawDescription(Graphics* g, const std::string& theText, const Rect& theBounds)
+{
+	mDescriptionBounds = theBounds;
+	Rect aTextBounds(theBounds.mX, theBounds.mY, theBounds.mWidth - 22, theBounds.mHeight);
+	const Color aTextColor(40, 50, 90);
+	const int aHeight = PvzpDrawStringWrappedHelper(g, theText, aTextBounds, FONT_BRIANNETOD12, aTextColor, DS_ALIGN_LEFT, false);
+	mDescriptionMaxScroll = std::max(0, aHeight - theBounds.mHeight);
+	mDescriptionScroll = std::clamp(mDescriptionScroll, 0, mDescriptionMaxScroll);
+	Graphics aTextGraphics(*g);
+	aTextGraphics.SetClipRect(aTextBounds);
+	aTextBounds.mY -= mDescriptionScroll;
+	PvzpDrawStringWrapped(&aTextGraphics, theText, aTextBounds, FONT_BRIANNETOD12, aTextColor, DS_ALIGN_LEFT);
+
+	if (mDescriptionMaxScroll > 0)
 	{
-		if (anAbility)
-			aDescription = std::format("Cataclysm Adventure\n{}\n\n", anAbility);
-		if (aVariant)
-		{
-			aDescription += "All Adventure worlds\n";
-			aDescription += std::format("Variant ({}%): {}\n{}", Cataclysm::VariantChance(mSelectedZombie),
-				aVariant->name, aVariant->description);
-		}
-		if (mSelectedZombie == ZOMBIE_TRAFFIC_CONE)
-		{
-			const auto& aThrower = Cataclysm::ConeThrowerVariant();
-			aDescription += std::format("\n\nVariant ({}%): {}\n{}", Cataclysm::VARIANT_CHANCE,
-				aThrower.name, aThrower.description);
-		}
-		aAlign = DS_ALIGN_LEFT;
+		const int aX = theBounds.mX + theBounds.mWidth - 14;
+		const int aTrackY = theBounds.mY + 22;
+		const int aTrackHeight = theBounds.mHeight - 44;
+		const int aThumbHeight = std::max(16, aTrackHeight * theBounds.mHeight / aHeight);
+		g->SetColor(Color(201, 188, 150));
+		g->FillRect(aX, aTrackY, 12, aTrackHeight);
+		g->SetColor(Color(107, 100, 74));
+		g->FillRect(aX, aTrackY + mDescriptionScroll * (aTrackHeight - aThumbHeight) / mDescriptionMaxScroll, 12, aThumbHeight);
+		PvzpDrawString(g, "^", aX + 6, theBounds.mY + 14, FONT_BRIANNETOD12, aTextColor, DS_ALIGN_CENTER);
+		PvzpDrawString(g, "v", aX + 6, theBounds.mY + theBounds.mHeight - 3, FONT_BRIANNETOD12, aTextColor, DS_ALIGN_CENTER);
+		PvzpDrawString(g, "Scroll / arrows / PgUp / PgDn", 615, 553, FONT_TINYBOLD, aTextColor, DS_ALIGN_CENTER);
 	}
-	else if (mSelectedZombie == ZOMBIE_BOSS)
-	{
-		aDescription = "Cataclysm Zomboss has 40,000 health.";
-		if (Cataclysm::ENABLE_BOSS_ESCORT)
-			aDescription += " Every summon adds an escort in another lane.";
-		aAlign = DS_ALIGN_LEFT;
-	}
-	else if (ZombieHasDescription(mSelectedZombie))
-	{
-		aDescription = PvzpStringTranslate(std::format("[{}_DESCRIPTION]", aZombieDef.mZombieName));
-		aAlign = DS_ALIGN_LEFT;
-	}
-	else
-	{
-		aDescription = "[NOT_ENCOUNTERED_YET]";
-		aAlign = DS_ALIGN_CENTER_VERTICAL_MIDDLE;
-	}
-	for (PvzpStringListFormat& aFormat : gLawnStringFormats)
-	{
-		if (TestBit(aFormat.mFormatFlags, PvzpStringFormatFlag::PVZP_FORMAT_HIDE_UNTIL_MAGNETSHROOM))
-		{
-			if (mApp->HasSeedType(SeedType::SEED_MAGNETSHROOM))
-			{
-				aFormat.mNewColor.mAlpha = 255;
-				aFormat.mLineSpacingOffset = 0;
-			}
-			else
-			{
-				aFormat.mNewColor.mAlpha = 0;
-				aFormat.mLineSpacingOffset = -17;
-			}
-		}
-	}
-	// todo: fix stuff that have another formatter after them, ex: "{KEYWORD}Weakness:{STAT} fume-shroom{METAL} and magnet-shroom{KEYWORD}" (magnet-shroom will show with the {KEYWORD} colors)
-	PvzpDrawStringWrapped(g, aDescription, Rect(484, mSelectedZombie == ZombieType::ZOMBIE_ZAMBONI ? 372 : 377, 258, 170), Sexy::FONT_BRIANNETOD12, Color(40, 50, 90), aAlign);
+}
+
+void AlmanacDialog::ScrollDescription(int theDelta)
+{
+	mDescriptionScroll = std::clamp(mDescriptionScroll + theDelta, 0, mDescriptionMaxScroll);
+	MarkDirty();
+}
+
+void AlmanacDialog::MouseWheel(int theDelta)
+{
+	if (mOpenPage != ALMANAC_PAGE_INDEX && mDescriptionBounds.Contains(
+		mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY))
+		ScrollDescription(-theDelta * 48);
 }
 
 void AlmanacDialog::Draw(Graphics* g)
@@ -747,6 +667,19 @@ void AlmanacDialog::MouseUp([[maybe_unused]] int x, [[maybe_unused]] int y, [[ma
 
 void AlmanacDialog::MouseDown(int x, int y, [[maybe_unused]] int theClickCount)
 {
+	if (mDescriptionMaxScroll > 0 && Rect(mDescriptionBounds.mX + mDescriptionBounds.mWidth - 16,
+		mDescriptionBounds.mY, 16, mDescriptionBounds.mHeight).Contains(x, y))
+	{
+		if (y < mDescriptionBounds.mY + 22)
+			ScrollDescription(-48);
+		else if (y >= mDescriptionBounds.mY + mDescriptionBounds.mHeight - 22)
+			ScrollDescription(48);
+		else
+			ScrollDescription((y - mDescriptionBounds.mY - 22) * mDescriptionMaxScroll /
+				(mDescriptionBounds.mHeight - 44) - mDescriptionScroll);
+		mApp->PlaySample(Sexy::SOUND_TAP);
+		return;
+	}
 	if (mPlantButton->IsMouseOver() || mCloseButton->IsMouseOver() || mIndexButton->IsMouseOver())
 		mApp->PlaySample(Sexy::SOUND_TAP);
 	if (mZombieButton->IsMouseOver())
@@ -770,6 +703,17 @@ void AlmanacDialog::MouseDown(int x, int y, [[maybe_unused]] int theClickCount)
 
 void AlmanacDialog::KeyDown(KeyCode theKey)
 {
+	if (mOpenPage != ALMANAC_PAGE_INDEX)
+	{
+		if (theKey == KEYCODE_UP || theKey == KEYCODE_DOWN || theKey == KEYCODE_PRIOR || theKey == KEYCODE_NEXT ||
+			theKey == KEYCODE_HOME || theKey == KEYCODE_END)
+		{
+			const int aStep = std::max(24, mDescriptionBounds.mHeight - 24);
+			ScrollDescription(theKey == KEYCODE_HOME ? -mDescriptionMaxScroll : theKey == KEYCODE_END ? mDescriptionMaxScroll :
+				theKey == KEYCODE_UP ? -24 : theKey == KEYCODE_DOWN ? 24 : theKey == KEYCODE_PRIOR ? -aStep : aStep);
+			return;
+		}
+	}
 	if (theKey == KeyCode::KEYCODE_ESCAPE)
 	{
 		if (mOpenPage == AlmanacPage::ALMANAC_PAGE_INDEX)

@@ -209,7 +209,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	mCataclysmFlightTime = 0.0f;
 	mCataclysmFlightDuration = 0;
 	mCataclysmFlightStartX = mCataclysmFlightEndX = 0.0f;
-	mCataclysmBalanceRevision = 3;
+	mCataclysmBalanceRevision = 4;
 	mTargetCol = -1;
 	mZombiePhase = ZombiePhase::PHASE_ZOMBIE_NORMAL;
 	mZombieHeight = ZombieHeight::HEIGHT_ZOMBIE_NORMAL;
@@ -1028,10 +1028,10 @@ void Zombie::ApplyCataclysmStats(bool theVariant)
 			mBodyHealth = 1000;
 		break;
 	case ZOMBIE_ZAMBONI:
-		if (aVariant)
-			mBodyHealth = mBodyHealth * aVariant->bodyHealth / 100;
 		if (aRegularAdventure)
-			mBodyHealth *= 2;
+			mBodyHealth = aVariant ? Cataclysm::BLACK_ICE_BODY_HEALTH : Cataclysm::ZAMBONI_BODY_HEALTH;
+		else if (aVariant)
+			mBodyHealth = mBodyHealth * aVariant->bodyHealth / 100;
 		break;
 	case ZOMBIE_LADDER:
 		if (aRegularAdventure)
@@ -4873,6 +4873,12 @@ void Zombie::ApplyDayVariantArt()
 		aReanim->AssignRenderGroupToPrefix("Zombie_disco_glasses", RENDER_GROUP_HIDDEN);
 		aReanim->GetTrackInstanceByName("anim_head1")->mIgnoreColorOverride = true;
 	}
+	else if (mZombieType == ZOMBIE_ZAMBONI)
+	{
+		for (const char* aTrack : {"Zombie_head", "Zombie_jaw", "Zombie_zambonidriver_mullet2", "Zombie_zambonidriver_beanie"})
+			if (aReanim->TrackExists(aTrack))
+				aReanim->AssignRenderGroupToTrack(aTrack, RENDER_GROUP_HIDDEN);
+	}
 	else if (mZombieType == ZOMBIE_FOOTBALL)
 	{
 		aReanim->SetImageOverride("anim_head1", IMAGE_TROPHY);
@@ -6436,6 +6442,9 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		}
 		g->mTransX -= aShieldHitOffset;
 	}
+
+	if (theBaseRenderGroup == RENDER_GROUP_NORMAL && mZombieType == ZOMBIE_ZAMBONI)
+		DrawCataclysmVariantAccessory(g, *aBodyReanim, aFadeAlpha);
 
 	if (theBaseRenderGroup == RENDER_GROUP_NORMAL && mZombiePhase != PHASE_ZOMBIE_BURNED)
 	{

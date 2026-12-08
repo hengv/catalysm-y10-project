@@ -2304,14 +2304,14 @@ static void FixBoardAfterLoad(Board* theBoard)
 				aZombie->mCataclysmBalanceRevision = 1;
 			}
 
-			if (aZombie->mZombieType == ZOMBIE_ZAMBONI && aZombie->mCataclysmBalanceRevision < 3 &&
+			if (aZombie->mZombieType == ZOMBIE_ZAMBONI && aZombie->mCataclysmBalanceRevision < 4 &&
 				Cataclysm::HasZombieAbilities(theBoard) && aZombie->mFromWave >= 0 &&
-				aZombie->mBodyHealth > 0 && !aZombie->IsDeadOrDying())
+				aZombie->mBodyHealth > 0 && aZombie->mBodyMaxHealth > 0 && !aZombie->IsDeadOrDying())
 			{
-				const int anOldMultiplier = aZombie->mCataclysmBalanceRevision < 2 ? 1 : 3;
-				aZombie->mBodyHealth = std::max(1, aZombie->mBodyHealth * 2 / anOldMultiplier);
-				aZombie->mBodyMaxHealth = aZombie->mBodyMaxHealth * 2 / anOldMultiplier;
-				aZombie->mCataclysmBalanceRevision = 3;
+				const int aNewMax = Cataclysm::ActiveVariant(*aZombie) ? Cataclysm::BLACK_ICE_BODY_HEALTH : Cataclysm::ZAMBONI_BODY_HEALTH;
+				aZombie->mBodyHealth = std::max(1, static_cast<int>(static_cast<int64_t>(aZombie->mBodyHealth) * aNewMax / aZombie->mBodyMaxHealth));
+				aZombie->mBodyMaxHealth = aNewMax;
+				aZombie->mCataclysmBalanceRevision = 4;
 			}
 
 			switch (aZombie->mZombieType)
