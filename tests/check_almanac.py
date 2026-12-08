@@ -163,6 +163,7 @@ int main() {
     }
     Has(Cataclysm::PlantAlmanacDescription(SEED_WALLNUT), "Health: 6000 HP");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "Cost: 250 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_SPIKEWEED), "Cost: 6969 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUFFSHROOM), "gain 25 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TANGLEKELP), "Recharge: 20 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "Recharge: 10 s");
