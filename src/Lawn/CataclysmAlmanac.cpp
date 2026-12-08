@@ -32,7 +32,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_TANGLEKELP: return "Captures one zombie on land, or up to three in water within 80 pixels of its main target. Includes submerged Snorkels. Sacrifices itself; roofs need a Flower Pot.";
     case SEED_JALAPENO: return "Single-use fire across its lane. Clears the lane's ice and ladders; normal targeting and fire-resistance rules apply.";
     case SEED_SPIKEWEED: return "Damages grounded enemies walking over it and punctures vehicles. Cannot be eaten; is sacrificed when destroying a vehicle.";
-    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater fire peas hit up to two targets; Gatling fire peas hit up to three. Neither splashes. Other fire peas splash but lose piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
+    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater and Gatling fire peas hit up to two targets without splash. Other fire peas splash but lose piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
     case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Protect it from crushing and attacks that bypass barriers.";
     case SEED_SEASHROOM: return "Water-only short-range spore shooter. Sleeps during the day.";
     case SEED_PLANTERN: return "Clears nearby fog, protecting plants in the cleared area from its 100 damage per second. Fog covers the entire screen, including the seed bank and menu. Support plant with no attack.";
@@ -50,8 +50,8 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_UMBRELLA: return "Protects its tile and the eight surrounding tiles against Bungees and basketballs.";
     case SEED_MARIGOLD: return "Produces a coin each cycle: 90% silver, 10% gold. Generates money, not sun.";
     case SEED_MELONPULT: return "Lobs melons with full direct damage and reduced splash to nearby eligible zombies in up to three lanes.";
-    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 35-damage peas per burst at a constant 1.8x attack speed, with no ramp or idle reset. Each pea hits up to three zombies. Side meter shows current speed.";
-    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a 10-second purple sun. Each living Twin also grants +15% attack speed across the lawn.";
+    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 35-damage peas per burst at a constant 1.4x attack speed, with no ramp or idle reset. Each pea hits up to two zombies. Side meter shows current speed.";
+    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a 10-second purple sun. Each living Twin also grants +11% attack speed across the lawn.";
     case SEED_GLOOMSHROOM: return "Upgrade for Fume-shroom. Fires four close-range fumes per cycle around itself, hitting multiple eligible zombies and bypassing screen doors.";
     case SEED_CATTAIL: return "Upgrade for Lily Pad. Fires two homing spikes per cycle at eligible zombies across the lawn, including flying Balloons.";
     case SEED_WINTERMELON: return "Upgrade for Melon-pult. Adds chill to direct hits and splash; normal chill immunities remain.";
@@ -136,12 +136,12 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     if (aVolleyDamage > 0)
     {
         const int aRate = aTuning && aTuning->launchRate ? aTuning->launchRate : aDefinition.mLaunchRate;
-        const double aSpeed = theSeed == SEED_GATLINGPEA ? 1.8 : 1.0;
+        const double aSpeed = theSeed == SEED_GATLINGPEA ? 1.4 : 1.0;
         const double aBaseDPS = aVolleyDamage * 100 * aSpeed / (aRate - 7.0);
         aDPS = std::format("~{:.1f}", aBaseDPS);
         aCadence = std::format("Cycle: {:.2f}-{:.2f} s\n", (aRate - 14) / (100.0 * aSpeed), aRate / (100.0 * aSpeed));
         if (theSeed == SEED_GATLINGPEA)
-            aDPS += " direct (constant 1.8x speed)";
+            aDPS += " direct (constant 1.4x speed)";
         else if (theSeed == SEED_THREEPEATER) aDPS += " per lane's main target";
         else if (theSeed == SEED_SPLITPEA) aDPS += std::format(" front / {:.1f} rear", aBaseDPS * 2);
         else if (theSeed == SEED_STARFRUIT) aDPS += " per star direction";

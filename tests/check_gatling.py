@@ -254,7 +254,7 @@ int main() {
     for (int withAura : {0,1}) {
         board.mPlants = withAura ? std::vector<Plant*>{&twin} : std::vector<Plant*>{};
         Plant sustained{&board,&app};
-        const uint32_t expectedRate = (withAura ? 230 : 200) * 9 / 5;
+        const uint32_t expectedRate = (withAura ? 222 : 200) * 7 / 5;
         assert(sustained.AttackSpeedUnits() == expectedRate);
         for (int tick=1; tick<=2000; ++tick) {
             sustained.Tick();
@@ -277,7 +277,7 @@ int main() {
     for (uint32_t oldRamp : {0, 700, 1500}) for (uint32_t oldIdle : {0, 100, 500}) {
         Plant legacyRate{&board,&app};
         legacyRate.mGatlingFireTicks = oldRamp; legacyRate.mGatlingIdleTicks = oldIdle;
-        assert(legacyRate.AttackSpeedUnits() == 360);
+        assert(legacyRate.AttackSpeedUnits() == 280);
     }
 
     Zombie first, second, third, fourth, immune;
@@ -296,20 +296,18 @@ int main() {
         assert(pea.FindCollisionTarget() == &second);
         Projectile resumed = pea;
         assert(resumed.FindCollisionTarget() == &second);
-        resumed.Hit(&second);
-        assert(!resumed.mDead);
         PortableSaveContext savedPea; savedPea.mReading = false;
         SyncProjectileExtras(savedPea, resumed);
         Projectile loadedPea = resumed; loadedPea.mFirstPiercedZombieID = 0;
         PortableSaveContext loadPea; loadPea.reader.values = savedPea.output;
         SyncProjectileExtras(loadPea, loadedPea);
-        assert(loadedPea.FindCollisionTarget() == &third);
-        loadedPea.Hit(&third);
+        assert(!loadedPea.mDead && loadedPea.FindCollisionTarget() == &second);
+        loadedPea.Hit(&second);
         assert(loadedPea.mDead);
         const int expected = ((fireball ? 70 : 35) * (100 + 5 * std::min(stacks, 120U)) + 50) / 100;
-        assert(first.health == 1000 - expected && second.health == 1000 - expected && third.health == 1000 - expected);
-        assert(first.hits == 1 && second.hits == 1 && third.hits == 1 && fourth.hits == 0 && immune.hits == 0);
-        if (fireball) assert(!first.cold && !second.cold && !third.cold);
+        assert(first.health == 1000 - expected && second.health == 1000 - expected && third.health == 1000);
+        assert(first.hits == 1 && second.hits == 1 && third.hits == 0 && fourth.hits == 0 && immune.hits == 0);
+        if (fireball) assert(!first.cold && !second.cold && third.cold);
     }
     third.health = 1000;
     Projectile ordinary{&board,&app};
@@ -356,8 +354,8 @@ int main() {
     assert(!firePea.mDead && firePea.FindCollisionTarget() == &second);
     firePea.Hit(&second);
     assert(firePea.mDead && first.health == 940 && second.health == 940 && third.health == 1000 && fourth.health == 1000 && !first.cold);
-    for (int previousHits : {1, 2}) {
-        Projectile olderRepeater = repeater.shots.front();
+    for (const Projectile& templatePea : {repeater.shots.front(),gun.shots.front()}) for (int previousHits : {1, 2}) {
+        Projectile olderRepeater = templatePea;
         olderRepeater.mDamageRangeFlags |= Projectile::CATACLYSM_PIERCED;
         olderRepeater.mFirstPiercedZombieID = board.ZombieGetID(&first);
         olderRepeater.mTargetZombieID = board.ZombieGetID(previousHits == 1 ? &first : &second);
@@ -386,7 +384,7 @@ int main() {
     assert(!reading.mFailed && loaded.mGatlingFireTicks == 999 && loaded.mGatlingIdleTicks == 123);
     PortableSaveContext old; Plant legacy{&board,&app}; SyncGatling(old,legacy);
     assert(!old.mFailed && legacy.mGatlingFireTicks == 0 && legacy.mGatlingIdleTicks == 500);
-    assert(loaded.AttackSpeedUnits() == 360 && legacy.AttackSpeedUnits() == 360);
+    assert(loaded.AttackSpeedUnits() == 280 && legacy.AttackSpeedUnits() == 280);
     Projectile oldProjectile{&board,&app}; PortableSaveContext oldProjectileSave;
     oldProjectileSave.reader.values = {0};
     SyncProjectileExtras(oldProjectileSave, oldProjectile);
@@ -403,14 +401,14 @@ int main() {
         assert(draws.size() == 2 && draws[0].mX == 70 && draws[0].mHeight == 40);
         assert(draws[1].mHeight == 36);
         assert(draws[1].mY + draws[1].mHeight == 52);
-        assert(meterText == "1.80x");
+        assert(meterText == "1.40x");
     }
     draws.clear(); gun.onBoard = false; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.onBoard = true; gun.mSquished = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
-    std::cout << "Passed: six-shot Gatling hits three targets; two-shot Repeater hits two; "
+    std::cout << "Passed: six-shot Gatling and two-shot Repeater each hit two targets; "
                  "35 base / 70 Torchwood Gatling damage and 30 / 60 Repeater damage without splash; "
-                 "constant 1.8x Gatling speed, pause, gaps, legacy saves and Twin aura; "
+                 "constant 1.4x Gatling speed, pause, gaps, legacy saves and 11% Twin aura; "
                  "distinct overlapping targets, Scaredy buffs, saved piercing history and speed meter.\n";
 }
 """

@@ -152,18 +152,18 @@ int main() {
     SyncTwin(invalid, fresh); assert(invalid.mFailed);
     Plant attacker{&app, &board}; attacker.mSeedType = SEED_PEASHOOTER;
     board.mPlants = {&twin, &resumed};
-    assert(attacker.AttackSpeedUnits() == 260);
+    assert(attacker.AttackSpeedUnits() == 244);
     resumed.mDead = true;
-    assert(attacker.AttackSpeedUnits() == 230);
+    assert(attacker.AttackSpeedUnits() == 222);
     resumed.mDead = false; resumed.mSquished = true;
-    assert(attacker.AttackSpeedUnits() == 230);
+    assert(attacker.AttackSpeedUnits() == 222);
     twin.mPlantHealth = 0;
     assert(attacker.AttackSpeedUnits() == 200);
     twin.mPlantHealth = 300;
     assert(twin.AttackSpeedUnits() == 200);
     std::cout << "Passed: normal/Imitater Sunflower production and stop guards; "
                  "Twins keep two normal suns, add purple every third cycle per plant, "
-                 "persist cycle progress, and grant 15% attack speed each without "
+                 "persist cycle progress, and grant 11% attack speed each without "
                  "boosting sun production.\n";
 }
 """

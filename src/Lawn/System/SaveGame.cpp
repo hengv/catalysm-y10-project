@@ -1068,7 +1068,8 @@ static void SyncProjectileTailPortable(PortableSaveContext& theContext, Projecti
 		theContext.SyncUInt32(theProjectile.mScaredyPulseStacks);
 	if (!theContext.mReading || !theContext.mReader->AtEnd())
 		SyncEnumU32(theContext, theProjectile.mFirstPiercedZombieID);
-	if (theContext.mReading && (theProjectile.mDamageRangeFlags & Projectile::CATACLYSM_REPEATER) != 0 &&
+	if (theContext.mReading &&
+		(theProjectile.mDamageRangeFlags & (Projectile::CATACLYSM_REPEATER | Projectile::CATACLYSM_GATLING)) != 0 &&
 		(theProjectile.mDamageRangeFlags & Projectile::CATACLYSM_PIERCED) != 0)
 	{
 		theProjectile.mDamageRangeFlags &= ~Projectile::CATACLYSM_PIERCE;

@@ -961,11 +961,7 @@ void Projectile::DoImpact(Zombie* theZombie)
 		(mDamageRangeFlags & CATACLYSM_PIERCE) != 0 &&
 		(Cataclysm::ForBoard(mBoard).number != 0 || (mDamageRangeFlags & CATACLYSM_GATLING) != 0))
 	{
-		if ((mDamageRangeFlags & CATACLYSM_GATLING) != 0 &&
-			(mDamageRangeFlags & CATACLYSM_PIERCED) == 0)
-			mFirstPiercedZombieID = mBoard->ZombieGetID(theZombie);
-		else
-			mDamageRangeFlags &= ~CATACLYSM_PIERCE;
+		mDamageRangeFlags &= ~CATACLYSM_PIERCE;
 		mDamageRangeFlags |= CATACLYSM_PIERCED;
 		mTargetZombieID = mBoard->ZombieGetID(theZombie);
 		mApp->AddPvzpParticle(mPosX + 12.0f, mPosY + 10.0f, mRenderOrder + 1, PARTICLE_STAR_SPLAT);

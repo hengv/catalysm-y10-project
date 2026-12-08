@@ -167,9 +167,11 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUFFSHROOM), "gain 25 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TANGLEKELP), "Recharge: 20 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "Recharge: 10 s");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "264.3 direct (constant 1.8x speed)");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "205.6 direct (constant 1.4x speed)");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "35 per pea; 6 peas / burst");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "20 per target / active purple sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 250 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "+11% attack speed");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_LADDER), "without stopping to place ladders or eat plants");
     assert(std::abs(DPS(SEED_REPEATER) - 60 / 1.43) < 0.06);
     assert(std::abs(DPS(SEED_KERNELPULT) - 25 / 2.93) < 0.06);
