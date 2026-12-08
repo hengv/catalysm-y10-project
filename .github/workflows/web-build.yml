@@ -66,8 +66,29 @@ jobs:
             test -s "build-wasm/$file"
             cp "build-wasm/$file" web-dist/
           done
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          site = Path("web-dist")
+          revision = os.environ["GITHUB_SHA"]
+          html = (site / "pvz-portable.html").read_text(encoding="utf-8")
+          javascript = (site / "pvz-portable.js").read_text(encoding="utf-8")
+          assert html.count("pvz-portable.js") == 1, "Missing or ambiguous engine script"
+          assert javascript.count("pvz-portable.wasm") == 1, "Missing or ambiguous WASM filename"
+          javascript = javascript.replace("pvz-portable.wasm", f"pvz-portable.{revision}.wasm")
+          html = html.replace("pvz-portable.js", f"pvz-portable.{revision}.js")
+          html = html.replace("<head>", f'<head>\n<meta name="cataclysm-build" content="{revision}">', 1)
+          html = html.replace("</title>", f" [build {revision[:7]}]</title>", 1)
+          (site / f"pvz-portable.{revision}.wasm").write_bytes((site / "pvz-portable.wasm").read_bytes())
+          (site / f"pvz-portable.{revision}.js").write_text(javascript, encoding="utf-8")
+          (site / "pvz-portable.js").write_text(javascript, encoding="utf-8")
+          (site / "pvz-portable.html").write_text(html, encoding="utf-8")
+          (site / "index.html").write_text(
+              f'<!doctype html><meta http-equiv="refresh" content="0; url=pvz-portable.html?build={revision}">\n',
+              encoding="utf-8")
+          PY
           cp COPYING README.md PLAY-CATACLYSM.md web-dist/
-          printf '<!doctype html><meta http-equiv="refresh" content="0; url=pvz-portable.html">\n' > web-dist/index.html
 
       - name: Upload browser build
         uses: actions/upload-artifact@v7

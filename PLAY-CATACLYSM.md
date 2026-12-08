@@ -2,6 +2,8 @@
 
 ## 2-Player Vasebreaker
 
+If the game still shows ten cards and INF sun, an older engine is running. Close that game tab and open the current build link with its `?build=` revision; do not clear browser saves. Published builds show their seven-character revision in the browser tab title and load revision-specific JavaScript and WebAssembly files together.
+
 Open **Mini-games**, then **2-Player Vasebreaker** at the bottom right. It is unlocked on a new profile. This is local hot-seat play: Player 1 owns the top three lanes, and Player 2 owns the bottom three. Each half starts with 18 zombie-only vases in six columns. Every vase independently picks uniformly from the entire zombie-type list, without progression restrictions; normal Cataclysm variant rolls also apply.
 
 Each turn offers six different randomly chosen damaging plants, including instant kills, attacking upgrades, and Wall-nut with its on-destruction damage. At least one choice is affordable, even with zero sun. Choose and place exactly one plant in your half, then click exactly one of your vases. Each player starts with a separate bank of 250 sun and earns 100 sun for each vase they smash; unused sun carries over. Sun produced by a plant is credited to the player who owns its lane, even during the other player's turn.
