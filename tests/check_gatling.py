@@ -386,7 +386,7 @@ int main() {
     assert(!reading.mFailed && loaded.mGatlingFireTicks == 999 && loaded.mGatlingIdleTicks == 123);
     PortableSaveContext old; Plant legacy{&board,&app}; SyncGatling(old,legacy);
     assert(!old.mFailed && legacy.mGatlingFireTicks == 0 && legacy.mGatlingIdleTicks == 500);
-    assert(loaded.AttackSpeedUnits() == 320 && legacy.AttackSpeedUnits() == 320);
+    assert(loaded.AttackSpeedUnits() == 360 && legacy.AttackSpeedUnits() == 360);
     Projectile oldProjectile{&board,&app}; PortableSaveContext oldProjectileSave;
     oldProjectileSave.reader.values = {0};
     SyncProjectileExtras(oldProjectileSave, oldProjectile);
