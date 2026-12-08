@@ -6633,7 +6633,10 @@ void Board::DrawGameObjects(Graphics* g)
 	}
 	if (StageHasFog())
 	{
-		AddUIRenderItem(aRenderList, RenderObjectType::RENDER_ITEM_FOG, MakeRenderOrder(RenderLayer::RENDER_LAYER_FOG, 0, 0));
+		const bool aFullScreenFog = Cataclysm::ForBoard(this).number != 0;
+		const auto aFogLayer = aFullScreenFog ?
+			RenderLayer::RENDER_LAYER_ABOVE_UI : RenderLayer::RENDER_LAYER_FOG;
+		AddUIRenderItem(aRenderList, RenderObjectType::RENDER_ITEM_FOG, MakeRenderOrder(aFogLayer, 0, aFullScreenFog ? 1 : 0));
 	}
 	if (mApp->IsStormyNightLevel() || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_RAINING_SEEDS)
 	{
@@ -7595,7 +7598,8 @@ void Board::ClearFogAroundPlant(Plant* thePlant, int theSize)
 	}
 
 	int aLeft = LeftFogColumn();
-	int aFogOffsetX = (mFogOffset + 50) / 100;
+	int aFogOffsetX = Cataclysm::ForBoard(this).number != 0 ?
+		static_cast<int>((mFogOffset + 40) / 80) : static_cast<int>((mFogOffset + 50) / 100);
 	int aStartX = thePlant->mPlantCol - theSize - aFogOffsetX;
 	int aEndX = thePlant->mPlantCol + theSize - aFogOffsetX;
 	aStartX = std::max(aStartX, aLeft);
@@ -7650,11 +7654,12 @@ void Board::UpdateFog()
 	}
 
 	int aLeft = LeftFogColumn();
+	const bool aFullScreenFog = Cataclysm::ForBoard(this).number != 0;
 	for (int x = aLeft; x < MAX_GRID_SIZE_X; x++)
 	{
 		for (int y = 0; y < MAX_GRID_SIZE_Y + 1; y++)
 		{
-			int aFogMax = x == aLeft ? 200 : 255;
+			int aFogMax = x == aLeft && !aFullScreenFog ? 200 : 255;
 			mGridCelFog[x][y] = std::min(mGridCelFog[x][y] + aFogFadeInSpeed, aFogMax);
 		}
 	}
@@ -7675,26 +7680,56 @@ void Board::UpdateFog()
 			ClearFogAroundPlant(aPlant, 1);
 		}
 	}
+	UpdateFogDamage();
+}
+
+void Board::UpdateFogDamage()
+{
+	if (!StageHasFog() || Cataclysm::ForBoard(this).number == 0 ||
+		mApp->mGameScene != GameScenes::SCENE_PLAYING || mPaused || mTimeStopCounter > 0 ||
+		HasLevelAwardDropped() || mMainCounter == 0 || mMainCounter % 100 != 0)
+		return;
+
+	const int aFogOffsetX = static_cast<int>((mFogOffset + 40) / 80);
+	for (Plant* aPlant : mPlants)
+	{
+		if (aPlant->mDead || aPlant->mSquished || !aPlant->IsOnBoard() || aPlant->mPlantHealth <= 0)
+			continue;
+		const int aFogCol = aPlant->mPlantCol - aFogOffsetX;
+		if (aFogCol < 0 || aFogCol >= MAX_GRID_SIZE_X || aPlant->mRow < 0 ||
+			aPlant->mRow >= MAX_GRID_SIZE_Y || mGridCelFog[aFogCol][aPlant->mRow] == 0)
+			continue;
+
+		aPlant->mPlantHealth -= 100;
+		aPlant->mRecentlyEatenCountdown = std::max(aPlant->mRecentlyEatenCountdown, 50);
+		if (aPlant->mPlantHealth <= 0)
+			aPlant->Die();
+	}
 }
 
 void Board::DrawFog(Graphics* g)
 {
+	const bool aFullScreenFog = Cataclysm::ForBoard(this).number != 0;
+	const int aFirstCell = aFullScreenFog ? -1 : 0;
+	const int anEndColumn = aFullScreenFog ? (BOARD_WIDTH + 79) / 80 + 1 : MAX_GRID_SIZE_X;
 	bool aIs3DAccelerated = mApp->Is3DAccelerated();
 	Image* aImageFog = aIs3DAccelerated ? Sexy::IMAGE_FOG : Sexy::IMAGE_FOG_SOFTWARE;
 	// the fog animation uses 900- and 500-frame periods; mod by their lcm (4500) to avoid float precision loss on large counters
 	constexpr uint32_t FOG_ANIM_PERIOD = 4500;
 	float aTime = static_cast<float>(mMainCounter % FOG_ANIM_PERIOD) * PI * 2;
 	g->SetColorizeImages(true);
-	for (int x = 0; x < MAX_GRID_SIZE_X; x++)
+	for (int x = aFirstCell; x < anEndColumn; x++)
 	{
-		for (int y = 0; y < MAX_GRID_SIZE_Y + 1; y++)
+		for (int y = aFirstCell; y < MAX_GRID_SIZE_Y + 1; y++)
 		{
-			int aFadeAmount = mGridCelFog[x][y];
+			const int aGridX = std::clamp(x, 0, MAX_GRID_SIZE_X - 1);
+			const int aGridY = std::max(y, 0);
+			int aFadeAmount = mGridCelFog[aGridX][aGridY];
 			if (aFadeAmount == 0)
 				continue;
 
 			// fog shape of the cell; the extra row 6 reuses row 0's shape
-			int aCelLook = mGridCelLook[x][y % MAX_GRID_SIZE_Y];
+			int aCelLook = mGridCelLook[aGridX][aGridY % MAX_GRID_SIZE_Y];
 			int aCelCol = aCelLook % 8;
 			float aPosX = x * 80 + mFogOffset - 15;
 			float aPosY = y * 85 + 20;
@@ -7716,7 +7751,7 @@ void Board::DrawFog(Graphics* g)
 			g->SetColor(Color(aColorVariant, aColorVariant, aLightnessVariant, aFadeAmount));
 			g->DrawImageCel(aImageFog, aPosX, aPosY, aCelCol, 0);
 
-			if (x == MAX_GRID_SIZE_X - 1)
+			if (!aFullScreenFog && x == MAX_GRID_SIZE_X - 1)
 			{
 				g->DrawImageCel(aImageFog, aPosX + 80, aPosY, aCelCol, 0);
 			}
@@ -9103,6 +9138,7 @@ bool Board::StageIsDayWithPool() {
 
 int Board::LeftFogColumn()
 {
+	if (Cataclysm::ForBoard(this).number != 0)							return 0;
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_AIR_RAID)		return 6;
 	if (!mApp->IsAdventureMode())										return 5;
 	if (mLevel == 31)													return 6;

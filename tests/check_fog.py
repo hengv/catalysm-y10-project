@@ -1,0 +1,250 @@
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--compile-only", action="store_true")
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+source = (root / "src/Lawn/Board.cpp").read_text()
+
+
+def block(text, marker):
+    start = text.index(marker)
+    opening = text.index("{", start)
+    depth = 1
+    end = opening + 1
+    while depth:
+        depth += (text[end] == "{") - (text[end] == "}")
+        end += 1
+    return text[start:end]
+
+
+registration = block(block(source, "void Board::DrawGameObjects("), "if (StageHasFog())")
+harness = r"""
+#include "Lawn/Cataclysm.h"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <vector>
+#define PVZP_ASSERT(condition) assert(condition)
+constexpr int MAX_GRID_SIZE_X = 9, MAX_GRID_SIZE_Y = 6, BOARD_WIDTH = 800, BOARD_HEIGHT = 600;
+constexpr float PI = 3.14159265358979323846f;
+[[noreturn]] void unreachable() { std::abort(); }
+struct Image { int mNumCols = 8; };
+namespace Sexy {
+Image fog, software;
+Image* IMAGE_FOG = &fog;
+Image* IMAGE_FOG_SOFTWARE = &software;
+}
+struct Color {
+    int alpha;
+    Color(int, int, int, int a) : alpha(a) {}
+};
+struct Draw { float x, y; int alpha; };
+struct Graphics {
+    bool colorized = false;
+    int alpha = 255;
+    std::vector<Draw> draws;
+    void SetColorizeImages(bool value) { colorized = value; }
+    void SetColor(Color color) { alpha = color.alpha; }
+    void DrawImageCel(Image*, float x, float y, int, int) { draws.push_back({x,y,alpha}); }
+};
+struct App {
+    GameScenes mGameScene = SCENE_PLAYING;
+    GameMode mGameMode = GAMEMODE_ADVENTURE;
+    bool adventure = true, storm = false, accelerated = true;
+    bool IsAdventureMode() { return adventure; }
+    bool IsStormyNightLevel() { return storm; }
+    bool Is3DAccelerated() { return accelerated; }
+};
+struct Plant {
+    SeedType mSeedType = SEED_PEASHOOTER;
+    int mPlantCol = 0, mRow = 0, mPlantHealth = 300, mRecentlyEatenCountdown = 0, deaths = 0;
+    bool mDead = false, mSquished = false, onBoard = true, airborne = false;
+    bool IsOnBoard() { return onBoard; }
+    bool NotOnGround() { return airborne; }
+    void Die() { mDead = true; ++deaths; }
+};
+struct RenderItem { RenderObjectType type; int order; };
+struct Board {
+    App app;
+    App* mApp = &app;
+    BackgroundType mBackground = BACKGROUND_4_FOG;
+    int world = 4, mLevel = 31, mFogBlownCountDown = 0, mTimeStopCounter = 0;
+    unsigned mMainCounter = 0;
+    float mFogOffset = 0;
+    bool mPaused = false, award = false;
+    int mGridCelFog[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y + 1]{};
+    int mGridCelLook[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y]{};
+    std::vector<Plant*> mPlants;
+    bool HasLevelAwardDropped() { return award; }
+    bool StageHasFog();
+    int LeftFogColumn();
+    void ClearFogAroundPlant(Plant*, int);
+    void UpdateFog();
+    void UpdateFogDamage();
+    void DrawFog(Graphics*);
+    static int MakeRenderOrder(RenderLayer, int, int);
+    void AddUIRenderItem(std::vector<RenderItem>& list, RenderObjectType type, int order) {
+        list.push_back({type,order});
+    }
+    void RegisterFog(std::vector<RenderItem>& aRenderList) {
+""" + registration + r"""
+    }
+    void FillFog() {
+        for (auto& col : mGridCelFog) for (int& cell : col) cell = 255;
+    }
+};
+namespace Cataclysm {
+const World& ForBoard(const Board* board) {
+    static const World custom{4}, vanilla{0};
+    return board->world == 4 ? custom : vanilla;
+}
+}
+""" + "\n".join(block(source, marker) for marker in (
+    "bool Board::StageHasFog()", "int Board::LeftFogColumn()",
+    "void Board::ClearFogAroundPlant(", "void Board::UpdateFog()",
+    "void Board::UpdateFogDamage()", "void Board::DrawFog(",
+    "int Board::MakeRenderOrder(",
+)) + r"""
+int main() {
+    Board fog;
+    std::vector<Plant> plants(54);
+    for (int col = 0; col < 9; ++col) for (int row = 0; row < 6; ++row) {
+        auto& plant = plants[col*6+row];
+        plant.mPlantCol = col; plant.mRow = row;
+        fog.mPlants.push_back(&plant);
+    }
+    fog.FillFog();
+    for (unsigned tick = 1; tick <= 300; ++tick) {
+        fog.mMainCounter = tick; fog.UpdateFog();
+        for (auto& plant : plants) {
+            assert(plant.mPlantHealth == 300 - 100 * static_cast<int>(tick / 100));
+            assert(plant.mDead == (tick == 300));
+        }
+    }
+    fog.mMainCounter = 400; fog.UpdateFog();
+    for (auto& plant : plants) assert(plant.deaths == 1);
+
+    for (int seed : {SEED_PLANTERN, SEED_TORCHWOOD}) {
+        Board cleared;
+        Plant light, near, far;
+        light.mSeedType = static_cast<SeedType>(seed);
+        light.mPlantCol = near.mPlantCol = 4; light.mRow = near.mRow = 2;
+        far.mPlantCol = 8; far.mRow = 5;
+        cleared.mPlants = {&light,&near,&far};
+        cleared.FillFog();
+        for (unsigned tick = 1; tick <= 100; ++tick) {
+            cleared.mMainCounter = tick; cleared.UpdateFog();
+        }
+        assert(light.mPlantHealth == 300 && near.mPlantHealth == 300);
+        assert(far.mPlantHealth == 200);
+        light.mDead = true;
+        cleared.mMainCounter = 200; cleared.UpdateFog();
+        assert(near.mPlantHealth == 200);
+    }
+    {
+        Board shifted;
+        Plant light, neighbor;
+        light.mSeedType = SEED_PLANTERN;
+        light.mPlantCol = neighbor.mPlantCol = 6;
+        light.mRow = neighbor.mRow = 2;
+        shifted.mPlants = {&light,&neighbor};
+        shifted.mFogOffset = 160;
+        shifted.FillFog();
+        for (unsigned tick = 1; tick <= 100; ++tick) {
+            shifted.mMainCounter = tick; shifted.UpdateFog();
+        }
+        assert(neighbor.mPlantHealth == 300 && shifted.mGridCelFog[4][2] == 0);
+    }
+    {
+        Board blow;
+        Plant left, right;
+        right.mPlantCol = 8;
+        blow.mPlants = {&left,&right};
+        blow.FillFog();
+        blow.mMainCounter = 100; blow.mFogOffset = 1065;
+        blow.UpdateFog();
+        assert(left.mPlantHealth == 300 && right.mPlantHealth == 300);
+        blow.mMainCounter = 200; blow.mFogOffset = 400;
+        blow.UpdateFog();
+        assert(left.mPlantHealth == 300 && right.mPlantHealth == 200);
+        blow.mMainCounter = 300; blow.mFogOffset = 0;
+        blow.UpdateFog();
+        assert(left.mPlantHealth == 200 && right.mPlantHealth == 100);
+    }
+    {
+        Board stacked;
+        Plant lily, main, pumpkin, preview, dead, squished;
+        lily.mSeedType = SEED_LILYPAD; pumpkin.mSeedType = SEED_PUMPKINSHELL;
+        preview.onBoard = false; dead.mDead = true; squished.mSquished = true;
+        main.airborne = true;
+        stacked.mPlants = {&lily,&main,&pumpkin,&preview,&dead,&squished};
+        stacked.FillFog(); stacked.mMainCounter = 100; stacked.UpdateFog();
+        assert(lily.mPlantHealth == 200 && main.mPlantHealth == 200 && pumpkin.mPlantHealth == 200);
+        assert(preview.mPlantHealth == 300 && dead.mPlantHealth == 300 && squished.mPlantHealth == 300);
+    }
+    for (int mode = 0; mode < 8; ++mode) {
+        Board safe; Plant plant;
+        safe.mPlants = {&plant}; safe.FillFog(); safe.mMainCounter = 100;
+        if (mode == 0) safe.mPaused = true;
+        if (mode == 1) safe.mTimeStopCounter = 1;
+        if (mode == 2) safe.app.mGameScene = SCENE_LEVEL_INTRO;
+        if (mode == 3) safe.award = true;
+        if (mode == 4) safe.world = 0;
+        if (mode == 5) safe.mBackground = BACKGROUND_1_DAY;
+        if (mode == 6) safe.app.storm = true;
+        if (mode == 7) safe.mMainCounter = 0;
+        safe.UpdateFog();
+        assert(plant.mPlantHealth == 300);
+    }
+    {
+        Board resumed;
+        Plant plant;
+        resumed.mPlants = {&plant}; resumed.FillFog();
+        resumed.mMainCounter = 199; resumed.UpdateFog();
+        assert(plant.mPlantHealth == 300);
+        ++resumed.mMainCounter; resumed.UpdateFog();
+        assert(plant.mPlantHealth == 200);
+    }
+    for (bool accelerated : {false,true}) {
+        Board screen; screen.FillFog(); screen.app.accelerated = accelerated;
+        Graphics g;
+        screen.DrawFog(&g);
+        assert(!g.colorized);
+        std::vector<bool> covered(BOARD_WIDTH * BOARD_HEIGHT);
+        for (auto draw : g.draws) {
+            assert(draw.alpha == 255);
+            for (int y = std::max(0,static_cast<int>(draw.y)); y < std::min(BOARD_HEIGHT,static_cast<int>(draw.y)+85); ++y)
+                for (int x = std::max(0,static_cast<int>(draw.x)); x < std::min(BOARD_WIDTH,static_cast<int>(draw.x)+80); ++x)
+                    covered[y*BOARD_WIDTH+x] = true;
+        }
+        assert(std::all_of(covered.begin(),covered.end(),[](bool value) { return value; }));
+        std::vector<RenderItem> render;
+        screen.RegisterFog(render);
+        assert(render.size() == 1 && render[0].order > Board::MakeRenderOrder(RENDER_LAYER_ABOVE_UI,0,0));
+        screen.world = 0; screen.app.adventure = false;
+        assert(screen.LeftFogColumn() == 5);
+        render.clear(); screen.RegisterFog(render);
+        assert(render[0].order == Board::MakeRenderOrder(RENDER_LAYER_FOG,0,0));
+    }
+    std::cout << "Passed: full-screen fog covers all 800x600 pixels above the UI in both renderers; "
+                 "100 plant damage exactly every 100 active ticks, all columns/rows and stacked plants; "
+                 "Plantern/Torchwood clear damage, Blover retreat and return track exposure; "
+                 "pause, intros, awards, non-fog/non-Adventure modes, deaths and saved-clock cadence.\n";
+}
+"""
+
+with tempfile.TemporaryDirectory(prefix="fog-test-") as directory:
+    executable = str(Path(directory) / "fog-test")
+    subprocess.run(
+        ["/usr/bin/c++", "-std=c++20", "-I", str(root / "src"), "-x", "c++", "-", "-o", executable],
+        input=harness, text=True, check=True,
+    )
+    if not args.compile_only:
+        subprocess.run([executable], check=True)

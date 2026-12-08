@@ -32,12 +32,12 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_TANGLEKELP: return "Captures one zombie on land, or up to three in water within 80 pixels of its main target. Includes submerged Snorkels. Sacrifices itself; roofs need a Flower Pot.";
     case SEED_JALAPENO: return "Single-use fire across its lane. Clears the lane's ice and ladders; normal targeting and fire-resistance rules apply.";
     case SEED_SPIKEWEED: return "Damages grounded enemies walking over it and punctures vehicles. Cannot be eaten; is sacrificed when destroying a vehicle.";
-    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater fire peas hit up to two targets; Gatling fire peas hit up to three. Neither splashes. Other fire peas splash but lose piercing.";
+    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater fire peas hit up to two targets; Gatling fire peas hit up to three. Neither splashes. Other fire peas splash but lose piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
     case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Protect it from crushing and attacks that bypass barriers.";
     case SEED_SEASHROOM: return "Water-only short-range spore shooter. Sleeps during the day.";
-    case SEED_PLANTERN: return "Illuminates nearby fog. Support plant with no attack.";
+    case SEED_PLANTERN: return "Clears nearby fog, protecting plants in the cleared area from its 100 damage per second. Fog covers the entire screen, including the seed bank and menu. Support plant with no attack.";
     case SEED_CACTUS: return "Shoots spikes down its lane and extends to target flying Balloons.";
-    case SEED_BLOVER: return "Single-use removal of flying Balloon Zombies and temporary clearing of fog.";
+    case SEED_BLOVER: return "Single-use removal of flying Balloon Zombies and temporary clearing of fog. Plants outside the retreating fog are protected from its 100 damage per second.";
     case SEED_SPLITPEA: return "Fires one pea forward and two backward per cycle. Useful against enemies behind your defenses.";
     case SEED_STARFRUIT: return "Fires five stars in different directions. Combined damage depends on how many trajectories connect.";
     case SEED_PUMPKINSHELL: return "Adds a separate 4,000-health shell around a plant without replacing it. The shell can be repaired after buying First Aid.";

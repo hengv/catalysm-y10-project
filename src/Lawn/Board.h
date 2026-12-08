@@ -404,6 +404,7 @@ public:
 	void							DrawTopRightUI(Graphics* g);
 	void							DrawFog(Graphics* g);
 	void							UpdateFog();
+	void							UpdateFogDamage();
 	int					LeftFogColumn();
 	static bool			IsZombieTypePoolOnly(ZombieType theZombieType);
 	void							DropLootPiece(int thePosX, int thePosY, int theDropFactor);
