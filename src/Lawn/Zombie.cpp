@@ -2080,23 +2080,25 @@ void Zombie::UpdateZombieDolphinRider()
 				mApp->PlayFoley(FoleyType::FOLEY_PLANT_WATER);
 
 				mVelX = 0.5f;
+				mZombiePhase = ZombiePhase::PHASE_DOLPHIN_IN_JUMP;
+				mPhaseCounter = DOLPHIN_JUMP_TIME;
+				PlayZombieReanim("anim_dolphinjump", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 10.0f);
 				if (mFromWave >= 0 && (Cataclysm::HasZombieAbilities(mBoard) || Cataclysm::ActiveVariant(*this)))
 				{
 					mCataclysmJumpStart = aPlant->mPlantCol;
 					mTargetCol = std::max(0, mCataclysmJumpStart - 4);
 					const float aLanding = mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f;
-					mVelX = std::max(0.0f, (mPosX - aLanding - 94.0f) / DOLPHIN_JUMP_TIME);
+					const auto* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
+					const float aDuration = aBodyReanim->mFrameCount / mOriginalAnimRate * 100.0f;
+					mVelX = std::max(0.0f, mPosX - aLanding - 94.0f) / aDuration;
 				}
-				mZombiePhase = ZombiePhase::PHASE_DOLPHIN_IN_JUMP;
-				mPhaseCounter = DOLPHIN_JUMP_TIME;
-				PlayZombieReanim("anim_dolphinjump", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 10.0f);
 			}
 		}
 	}
 	else if (mZombiePhase == ZombiePhase::PHASE_DOLPHIN_IN_JUMP)
 	{
 		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
-		mAltitude = PvzpAnimateCurveFloat(DOLPHIN_JUMP_TIME, 0, mPhaseCounter, 0.0f, 10.0f, PvzpCurves::CURVE_LINEAR);
+		mAltitude = 10.0f * aBodyReanim->mAnimTime;
 
 		bool aJumpEnds = false;
 		if (aBodyReanim->ShouldTriggerTimedEvent(0.3f))
@@ -4438,9 +4440,10 @@ void Zombie::UpdateZombieWalking()
 			aSpeed = mPosX - (mCataclysmFlightStartX +
 				(mCataclysmFlightEndX - mCataclysmFlightStartX) * aProgress);
 		}
-		else if (mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_IN_VAULT)
+		else if (mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_IN_VAULT ||
+			mZombiePhase == ZombiePhase::PHASE_DOLPHIN_IN_JUMP)
 		{
-			// Vault velocity and animation must advance together, even when chill changes mid-jump.
+			// Leap velocity and animation must advance together, even when chill changes mid-jump.
 			aSpeed = mVelX * aBodyReanim->mAnimRate / mOriginalAnimRate;
 		}
 		else if (IsBouncingPogo() || mZombiePhase == ZombiePhase::PHASE_BALLOON_FLYING || mZombiePhase == ZombiePhase::PHASE_DOLPHIN_RIDING ||
@@ -4452,7 +4455,7 @@ void Zombie::UpdateZombieWalking()
 				aSpeed *= CHILLED_SPEED_FACTOR;
 			}
 		}
-		else if (mZombieType == ZombieType::ZOMBIE_ZAMBONI || mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING || mZombiePhase == ZombiePhase::PHASE_DOLPHIN_IN_JUMP ||
+		else if (mZombieType == ZombieType::ZOMBIE_ZAMBONI || mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING ||
 			IsBobsledTeamWithSled() || mZombiePhase == ZombiePhase::PHASE_SNORKEL_INTO_POOL)
 		{
 			aSpeed = mVelX * aMultiplier;
@@ -7348,7 +7351,7 @@ void Zombie::UpdateAnimSpeed()
 		return;
 	}
 
-	if (mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_IN_VAULT ||
+	if (mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_IN_VAULT || mZombiePhase == ZombiePhase::PHASE_DOLPHIN_IN_JUMP ||
 		mZombiePhase == ZombiePhase::PHASE_SNORKEL_UP_TO_EAT || mZombiePhase == ZombiePhase::PHASE_SNORKEL_DOWN_FROM_EAT || IsDeadOrDying())
 	{
 		ApplyAnimRate(mOriginalAnimRate);

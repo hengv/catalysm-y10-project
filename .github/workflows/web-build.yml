@@ -35,6 +35,7 @@ jobs:
           python3 tests/check_breaches.py
           python3 tests/check_king_diamond.py
           python3 tests/check_black_ice_head.py
+          python3 tests/check_dolphin_jump.py
           python3 tests/check_almanac.py
           python3 tests/check_threepeater.py
           python3 tests/check_gatling.py

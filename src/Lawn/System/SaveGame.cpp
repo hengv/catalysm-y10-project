@@ -2580,13 +2580,17 @@ static void FixBoardAfterLoad(Board* theBoard)
 			if (!aZombie->mDead)
 			{
 				auto* aBody = theBoard->mApp->ReanimationTryToGet(aZombie->mBodyReanimID);
-				if (aZombie->mZombiePhase == PHASE_POLEVAULTER_IN_VAULT &&
-					Cataclysm::UsesLongPoleVault(*aZombie) &&
+				const bool aLongPoleVault = aZombie->mZombiePhase == PHASE_POLEVAULTER_IN_VAULT &&
+					Cataclysm::UsesLongPoleVault(*aZombie);
+				const bool aLongDolphinJump = aZombie->mZombiePhase == PHASE_DOLPHIN_IN_JUMP &&
+					aZombie->mCataclysmJumpStart >= 0;
+				if ((aLongPoleVault || aLongDolphinJump) &&
 					aZombie->mTargetCol >= 0 && aZombie->mTargetCol < MAX_GRID_SIZE_X &&
 					aBody && aBody->mFrameCount > 0 && aBody->mAnimTime < 1.0f && aZombie->mOriginalAnimRate > 0.0f)
 				{
-					// Resume older vault saves smoothly using the remaining distance and animation.
-					const float aEndX = theBoard->GridToPixelX(aZombie->mTargetCol, aZombie->mRow) - 20.0f + 150.0f;
+					// Include the final pose's position shift when resuming older leap saves.
+					const float aEndX = theBoard->GridToPixelX(aZombie->mTargetCol, aZombie->mRow) +
+						(aLongPoleVault ? 130.0f : 89.0f);
 					const float aRemainingTicks = (1.0f - aBody->mAnimTime) * aBody->mFrameCount /
 						aZombie->mOriginalAnimRate * 100.0f;
 					aZombie->mVelX = std::max(0.0f, aZombie->mPosX - aEndX) / aRemainingTicks;
