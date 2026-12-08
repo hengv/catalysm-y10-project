@@ -295,7 +295,7 @@ int main() {
         assert(loadedPea.FindCollisionTarget() == &third);
         loadedPea.Hit(&third);
         assert(loadedPea.dead);
-        const int expected = (fireball ? 60 : 30) * (100 + 5 * std::min(stacks, 120U)) / 100;
+        const int expected = ((fireball ? 60 : 30) * (100 + 5 * std::min(stacks, 120U)) + 50) / 100;
         assert(first.health == 1000 - expected && second.health == 1000 - expected && third.health == 1000 - expected);
         assert(first.hits == 1 && second.hits == 1 && third.hits == 1 && fourth.hits == 0 && immune.hits == 0);
         if (fireball) assert(!first.cold && !second.cold && !third.cold);
