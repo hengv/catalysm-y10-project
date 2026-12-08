@@ -95,6 +95,7 @@ void Projectile::ProjectileInitialize(int theX, int theY, int theRenderOrder, in
 	mAttachmentID = AttachmentID::ATTACHMENTID_NULL;
 	mCobTargetRow = 0;
 	mTargetZombieID = ZombieID::ZOMBIEID_NULL;
+	mFirstPiercedZombieID = ZombieID::ZOMBIEID_NULL;
 	mOnHighGround = mBoard->mGridSquareType[aGridX][theRow] == GridSquareType::GRIDSQUARE_HIGH_GROUND;
 	if (mBoard->StageHasRoof() && theX < 480)
 	{
@@ -270,7 +271,8 @@ Zombie* Projectile::FindCollisionTarget()
 	for (Zombie* aZombie : mBoard->mZombies)
 	{
 		if (aZombie->mDead ||
-			((mDamageRangeFlags & CATACLYSM_PIERCED) != 0 && mBoard->ZombieGetID(aZombie) == mTargetZombieID))
+			((mDamageRangeFlags & CATACLYSM_PIERCED) != 0 &&
+			 (mBoard->ZombieGetID(aZombie) == mTargetZombieID || mBoard->ZombieGetID(aZombie) == mFirstPiercedZombieID)))
 			continue;
 		if ((aZombie->mZombieType == ZombieType::ZOMBIE_BOSS || aZombie->mRow == mRow) && aZombie->EffectedByDamage(static_cast<unsigned int>(mDamageRangeFlags)))
 		{
@@ -433,7 +435,7 @@ void Projectile::CheckForHighGround()
 
 bool Projectile::IsSplashDamage(Zombie* theZombie)
 {
-	if ((mDamageRangeFlags & (CATACLYSM_THREEPEATER | CATACLYSM_GATLING)) != 0)
+	if ((mDamageRangeFlags & (CATACLYSM_THREEPEATER | CATACLYSM_GATLING | CATACLYSM_REPEATER)) != 0)
 		return false;
 
 	if (mProjectileType == ProjectileType::PROJECTILE_FIREBALL && theZombie && theZombie->IsFireResistant())
@@ -932,9 +934,9 @@ void Projectile::DoImpact(Zombie* theZombie)
 	{
 		DoThreepeaterDamage(theZombie);
 	}
-	else if (theZombie && (mDamageRangeFlags & CATACLYSM_GATLING) != 0)
+	else if (theZombie && (mDamageRangeFlags & (CATACLYSM_GATLING | CATACLYSM_REPEATER)) != 0)
 	{
-		const int aDamage = mProjectileType == PROJECTILE_FIREBALL ? 80 : 40;
+		const int aDamage = GetProjectileDef().mDamage;
 		if (mProjectileType == PROJECTILE_FIREBALL)
 			theZombie->RemoveColdEffects();
 		theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(aDamage, mScaredyPulseStacks), GetDamageFlags(theZombie));
@@ -955,11 +957,16 @@ void Projectile::DoImpact(Zombie* theZombie)
 	}
 
 	if (theZombie && (mProjectileType == PROJECTILE_PEA || mProjectileType == PROJECTILE_SNOWPEA ||
-		(mProjectileType == PROJECTILE_FIREBALL && (mDamageRangeFlags & CATACLYSM_GATLING) != 0)) &&
+		(mProjectileType == PROJECTILE_FIREBALL && (mDamageRangeFlags & (CATACLYSM_GATLING | CATACLYSM_REPEATER)) != 0)) &&
 		(mDamageRangeFlags & CATACLYSM_PIERCE) != 0 &&
 		(Cataclysm::ForBoard(mBoard).number != 0 || (mDamageRangeFlags & CATACLYSM_GATLING) != 0))
 	{
-		mDamageRangeFlags = (mDamageRangeFlags & ~CATACLYSM_PIERCE) | CATACLYSM_PIERCED;
+		if ((mDamageRangeFlags & (CATACLYSM_GATLING | CATACLYSM_REPEATER)) != 0 &&
+			(mDamageRangeFlags & CATACLYSM_PIERCED) == 0)
+			mFirstPiercedZombieID = mBoard->ZombieGetID(theZombie);
+		else
+			mDamageRangeFlags &= ~CATACLYSM_PIERCE;
+		mDamageRangeFlags |= CATACLYSM_PIERCED;
 		mTargetZombieID = mBoard->ZombieGetID(theZombie);
 		mApp->AddPvzpParticle(mPosX + 12.0f, mPosY + 10.0f, mRenderOrder + 1, PARTICLE_STAR_SPLAT);
 		return;
@@ -1385,14 +1392,14 @@ const ProjectileDefinition& Projectile::GetProjectileDef()
 	const ProjectileDefinition& aProjectileDef = gProjectileDefinition[mProjectileType];
 	PVZP_ASSERT(aProjectileDef.mProjectileType == mProjectileType);
 
-	if ((mDamageRangeFlags & CATACLYSM_REPEATER) != 0)
+	if ((mDamageRangeFlags & (CATACLYSM_REPEATER | CATACLYSM_GATLING)) != 0)
 	{
-		static constexpr ProjectileDefinition aRepeaterPea{PROJECTILE_PEA, 0, 30};
-		static constexpr ProjectileDefinition aRepeaterFireball{PROJECTILE_FIREBALL, 0, 60};
+		static constexpr ProjectileDefinition aPiercingPea{PROJECTILE_PEA, 0, 30};
+		static constexpr ProjectileDefinition aPiercingFireball{PROJECTILE_FIREBALL, 0, 60};
 		if (mProjectileType == PROJECTILE_PEA)
-			return aRepeaterPea;
+			return aPiercingPea;
 		if (mProjectileType == PROJECTILE_FIREBALL)
-			return aRepeaterFireball;
+			return aPiercingFireball;
 	}
 
 	return aProjectileDef;

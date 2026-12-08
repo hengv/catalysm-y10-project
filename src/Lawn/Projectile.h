@@ -82,6 +82,7 @@ public:
 	ZombieID                mTargetZombieID;
 	int32_t                 mLastPortalX;
 	uint32_t                mScaredyPulseStacks = 0;
+	ZombieID                mFirstPiercedZombieID = ZombieID::ZOMBIEID_NULL;
 
 public:
 	Projectile();

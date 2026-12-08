@@ -92,6 +92,7 @@ namespace Cataclysm {
 struct Projectile {
     static constexpr int CATACLYSM_THREEPEATER = 1 << 19;
     static constexpr int CATACLYSM_GATLING = 1 << 20;
+    static constexpr int CATACLYSM_REPEATER = 1 << 21;
     static constexpr int CATACLYSM_PIERCE = 1 << 16;
     Board* mBoard;
     int mDamageRangeFlags = 0, mRow = 0;

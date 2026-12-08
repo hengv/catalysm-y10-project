@@ -229,6 +229,7 @@ public:
 	std::vector<ScaredyPulseSource> mScaredyPulseSources;
 	ZombieID                mKelpExtraTargetIDs[2] = {ZOMBIEID_NULL, ZOMBIEID_NULL};
 	uint32_t                mTwinSunProductionCount = 0;
+	// Retained for compatibility with saved plants from the acceleration version.
 	uint32_t                mGatlingFireTicks = 0;
 	uint32_t                mGatlingIdleTicks = GATLING_IDLE_RESET_TICKS;
 
@@ -246,7 +247,6 @@ public:
 	void                    Die();
 	void                    StartTangleKelpGrab(Zombie* theZombie);
 	void                    KillTangleKelpTargets();
-	void                    UpdateGatlingAcceleration();
 	void                    DrawGatlingSpeedMeter(Graphics* g, float theHeightOffset);
 	void                    UpdateProductionPlant(int theProductionTicks = 1);
 	void                    UpdateShooter();

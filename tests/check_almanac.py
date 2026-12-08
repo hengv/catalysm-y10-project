@@ -165,9 +165,9 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "Cost: 250 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUFFSHROOM), "gain 25 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TANGLEKELP), "Recharge: 20 s");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "167.8-335.7");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "201.4 direct (constant 1.6x speed)");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "20 per target / active purple sun");
-    assert(std::abs(DPS(SEED_REPEATER) - 90 / 1.43) < 0.06);
+    assert(std::abs(DPS(SEED_REPEATER) - 60 / 1.43) < 0.06);
     assert(std::abs(DPS(SEED_KERNELPULT) - 25 / 2.93) < 0.06);
     assert(std::abs(DPS(SEED_GLOOMSHROOM) - 80 / 1.93) < 0.06);
     assert(std::abs(DPS(SEED_CHOMPER) - 98.22) < 0.06);
@@ -180,7 +180,7 @@ int main() {
         assert((text.find("\nVARIANT - ") != std::string::npos) == (Cataclysm::FindVariant(type) != nullptr));
     }
     auto ice = Cataclysm::ZombieAlmanacDescription(ZOMBIE_ZAMBONI);
-    Has(ice, "Health: 1800 HP total"); Has(ice, "3600 HP"); Has(ice, "cosmetic only");
+    Has(ice, "Health: 2500 HP total"); Has(ice, "4300 HP"); Has(ice, "cosmetic only");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_REDEYE_GARGANTUAR), "Health: 6000 HP total");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_NEWSPAPER), "Health: 1350 HP total");
 

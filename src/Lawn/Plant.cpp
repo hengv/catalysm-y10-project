@@ -2722,18 +2722,6 @@ int Plant::DamageWithScaredyPulse(int theDamage) const
 	return Cataclysm::ScaredyPulseDamage(theDamage, mScaredyPulseStacks);
 }
 
-void Plant::UpdateGatlingAcceleration()
-{
-	if (mGatlingIdleTicks < GATLING_IDLE_RESET_TICKS)
-	{
-		++mGatlingIdleTicks;
-		if (mGatlingIdleTicks == GATLING_IDLE_RESET_TICKS)
-			mGatlingFireTicks = 0;
-		else if (mShootingCounter > 0 || FindTargetZombie(mRow, WEAPON_PRIMARY))
-			mGatlingFireTicks = std::min(GATLING_ACCELERATION_TICKS, mGatlingFireTicks + 1);
-	}
-}
-
 uint32_t Plant::AttackSpeedUnits() const
 {
 	// Each unit contributes 0.5% of the base cadence.
@@ -2754,8 +2742,7 @@ uint32_t Plant::AttackSpeedUnits() const
 		}
 	}
 	if (mSeedType == SEED_GATLINGPEA)
-		aRate = static_cast<uint32_t>(static_cast<uint64_t>(aRate) *
-			(GATLING_ACCELERATION_TICKS + mGatlingFireTicks) / GATLING_ACCELERATION_TICKS);
+		aRate = static_cast<uint32_t>(static_cast<uint64_t>(aRate) * 8 / 5);
 	return aRate;
 }
 
@@ -2822,9 +2809,6 @@ void Plant::UpdateAbilities()
 
 	if (mIsAsleep || mSquished || mOnBungeeState != PlantOnBungeeState::NOT_ON_BUNGEE)
 		return;
-
-	if (mSeedType == SEED_GATLINGPEA)
-		UpdateGatlingAcceleration();
 
 	// A resumed board may still have a Scaredy-shroom saved as a shooter.
 	if (mSeedType == SEED_SCAREDYSHROOM && mSubclass == PlantSubClass::SUBCLASS_SHOOTER)
@@ -4283,7 +4267,7 @@ void Plant::DrawGatlingSpeedMeter(Graphics* g, float theHeightOffset)
 	const int aY = static_cast<int>(theHeightOffset) + 10;
 	aMeter.SetColor(Color(24, 24, 24, 220));
 	aMeter.FillRect(70, aY, 8, 40);
-	const int aFillHeight = 36 * mGatlingFireTicks / GATLING_ACCELERATION_TICKS;
+	const int aFillHeight = 36;
 	aMeter.SetColor(Color(255, 170, 45));
 	aMeter.FillRect(72, aY + 38 - aFillHeight, 4, aFillHeight);
 	PvzpDrawString(&aMeter, std::format("{:.2f}x", static_cast<float>(AttackSpeedUnits()) / ATTACK_RATE_SCALE),
@@ -5052,7 +5036,6 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 	if (mSeedType == SEED_GATLINGPEA)
 	{
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_GATLING | Projectile::CATACLYSM_PIERCE;
-		mGatlingIdleTicks = 0;
 	}
 	if (((mSeedType == SEED_REPEATER || mSeedType == SEED_SNOWPEA) && Cataclysm::PlantTuningFor(mBoard, mSeedType)) ||
 		(mSeedType == SEED_PEASHOOTER && Cataclysm::IsDay(mBoard) && Rand(2) == 0))

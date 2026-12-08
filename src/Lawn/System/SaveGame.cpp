@@ -1048,6 +1048,8 @@ static void SyncProjectileTailPortable(PortableSaveContext& theContext, Projecti
 	theContext.SyncInt32(theProjectile.mLastPortalX);
 	if (!theContext.mReading || !theContext.mReader->AtEnd())
 		theContext.SyncUInt32(theProjectile.mScaredyPulseStacks);
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+		SyncEnumU32(theContext, theProjectile.mFirstPiercedZombieID);
 }
 
 static void SyncCoinTailPortable(PortableSaveContext& theContext, Coin& theCoin)
@@ -2304,14 +2306,14 @@ static void FixBoardAfterLoad(Board* theBoard)
 				aZombie->mCataclysmBalanceRevision = 1;
 			}
 
-			if (aZombie->mZombieType == ZOMBIE_ZAMBONI && aZombie->mCataclysmBalanceRevision < 4 &&
+			if (aZombie->mZombieType == ZOMBIE_ZAMBONI && aZombie->mCataclysmBalanceRevision < 5 &&
 				Cataclysm::HasZombieAbilities(theBoard) && aZombie->mFromWave >= 0 &&
 				aZombie->mBodyHealth > 0 && aZombie->mBodyMaxHealth > 0 && !aZombie->IsDeadOrDying())
 			{
 				const int aNewMax = Cataclysm::ActiveVariant(*aZombie) ? Cataclysm::BLACK_ICE_BODY_HEALTH : Cataclysm::ZAMBONI_BODY_HEALTH;
 				aZombie->mBodyHealth = std::max(1, static_cast<int>(static_cast<int64_t>(aZombie->mBodyHealth) * aNewMax / aZombie->mBodyMaxHealth));
 				aZombie->mBodyMaxHealth = aNewMax;
-				aZombie->mCataclysmBalanceRevision = 4;
+				aZombie->mCataclysmBalanceRevision = 5;
 			}
 
 			switch (aZombie->mZombieType)
