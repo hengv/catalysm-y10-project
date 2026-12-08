@@ -4382,42 +4382,52 @@ void Zombie::UpdateLadder()
 	if (mMindControlled || !mHasHead || IsDeadOrDying())
 		return;
 
+	const bool aKeepMoving = mFromWave >= 0 && Cataclysm::HasZombieAbilities(mBoard);
+	if (aKeepMoving)
+		StopEating();
+
+	const bool aWasPlacing = mZombiePhase == ZombiePhase::PHASE_LADDER_PLACING;
 	if (mZombiePhase == ZombiePhase::PHASE_LADDER_CARRYING && mZombieHeight == ZombieHeight::HEIGHT_ZOMBIE_NORMAL)
 	{
-		if (FindPlantTarget(ZombieAttackType::ATTACKTYPE_LADDER))
+		if (!FindPlantTarget(ZombieAttackType::ATTACKTYPE_LADDER))
+			return;
+
+		if (!aKeepMoving)
 		{
 			StopEating();
 			mZombiePhase = ZombiePhase::PHASE_LADDER_PLACING;
 			PlayZombieReanim("anim_placeladder", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 10, 24.0f);
+			return;
 		}
 	}
-	else if (mZombiePhase == ZombiePhase::PHASE_LADDER_PLACING)
+	else if (!aWasPlacing)
+		return;
+
+	if (aKeepMoving || mApp->ReanimationTryToGet(mBodyReanimID)->mLoopCount > 0)
 	{
-		Reanimation* aBodyReanim = mApp->ReanimationTryToGet(mBodyReanimID);
-		if (aBodyReanim->mLoopCount > 0)
+		Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_LADDER);
+		if (aPlant)
 		{
-			Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_LADDER);
-			if (aPlant)
+			mBoard->AddALadder(aPlant->mPlantCol, aPlant->mRow);
+			mApp->PlaySample(SOUND_LADDER_ZOMBIE);
+			mZombieHeight = ZombieHeight::HEIGHT_UP_LADDER;
+			mUseLadderCol = aPlant->mPlantCol;
+			if (aKeepMoving)
 			{
-				mBoard->AddALadder(aPlant->mPlantCol, aPlant->mRow);
-				mApp->PlaySample(SOUND_LADDER_ZOMBIE);
-				mZombieHeight = ZombieHeight::HEIGHT_UP_LADDER;
-				mUseLadderCol = aPlant->mPlantCol;
-				DetachShield();
-				if (mFromWave >= 0 && Cataclysm::HasZombieAbilities(mBoard))
-				{
-					mShieldType = SHIELDTYPE_LADDER;
-					mShieldHealth = mShieldMaxHealth;
-					AttachShield();
-					mZombiePhase = PHASE_LADDER_CARRYING;
+				mShieldHealth = mShieldMaxHealth;
+				mZombiePhase = PHASE_LADDER_CARRYING;
+				if (aWasPlacing)
 					StartWalkAnim(0);
-				}
 			}
 			else
 			{
-				mZombiePhase = ZombiePhase::PHASE_LADDER_CARRYING;
-				StartWalkAnim(0);
+				DetachShield();
 			}
+		}
+		else
+		{
+			mZombiePhase = ZombiePhase::PHASE_LADDER_CARRYING;
+			StartWalkAnim(0);
 		}
 	}
 }
@@ -7022,6 +7032,10 @@ void Zombie::Draw(Graphics* g)
 bool Zombie::CanTargetPlant(Plant* thePlant, ZombieAttackType theAttackType)
 {
 	if (mApp->IsWallnutBowlingLevel() && theAttackType != ZombieAttackType::ATTACKTYPE_VAULT)
+		return false;
+
+	if (theAttackType == ATTACKTYPE_CHEW && mZombieType == ZOMBIE_LADDER &&
+		mFromWave >= 0 && !mMindControlled && Cataclysm::HasZombieAbilities(mBoard))
 		return false;
 
 	if (thePlant->NotOnGround() ||

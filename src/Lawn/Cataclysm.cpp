@@ -112,7 +112,7 @@ constexpr Variant VARIANTS[] = {
     {ZOMBIE_DIGGER, "Tunnel King", "An ochre Digger tunnels twice as fast. It has 50% more body health and bites twice as hard after climbing out.", 234, 175, 91, 150, 100, 200, 200},
     {ZOMBIE_POGO, "Ricochet", "A mint Pogo Zombie moves 80% faster and has 50% more body health. Tall-nut and Magnet-shroom still counter its pogo stick.", 104, 255, 174, 150, 100, 180},
     {ZOMBIE_BUNGEE, "Grave Bungee", "Crushes its landing tile, raises a grave on legal land or water, and delivers two random zombies excluding Zomboss and Jalapeno Zombies. Umbrella Leaf still blocks it.", 255, 100, 173},
-    {ZOMBIE_LADDER, "Constructor", "Has triple health, 3.5 times walking speed and unlimited ladders. Builds a gravestone on eligible empty land or water every two seconds.", 255, 232, 92},
+    {ZOMBIE_LADDER, "Constructor", "Has triple health, 3.5 times walking speed and unlimited ladders. Places ladders while moving and never eats plants. Builds a gravestone on eligible empty land or water every two seconds.", 255, 232, 92},
     {ZOMBIE_CATAPULT, "Barrage Engine", "An orange catapult has 75% more body health and reloads its basketballs faster. Umbrella Leaf still protects nearby plants.", 255, 129, 65, 175},
     {ZOMBIE_GARGANTUAR, "Garg-throwing Garg", "At half health, throws another full-health Garg-throwing Garg instead of jumping and throwing Imps. Each Garg throws once; its child can continue the chain.", 255, 85, 78},
     {ZOMBIE_IMP, "Garg-throwing Imp", "Has five times vanilla health and bite rate, and 6.5 times walking speed. Every damaging hit it survives throws a normal Gargantuar toward the house.", 255, 160, 60},
@@ -178,7 +178,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_DIGGER: return "Spawns a Buckethead every 2.5 tiles of underground travel.";
     case ZOMBIE_POGO: return "Moves at 4.5 times vanilla speed. Bounces take 30% of the usual time and crush plants it jumps over. Fixed-range jumps are unchanged.";
     case ZOMBIE_BUNGEE: return "Crushes its landing tile and delivers a random non-boss zombie with normal variant odds. Umbrella Leaf still blocks it.";
-    case ZOMBIE_LADDER: return "Has triple body and ladder health, 3.5 times walking speed, and unlimited ladders. Places ladders on all grounded plant types, including attackers, supports and spikes, not just walls.";
+    case ZOMBIE_LADDER: return "Has triple body and ladder health, 3.5 times walking speed, and unlimited ladders. Keeps moving toward the house, placing ladders on grounded plants without stopping or biting them.";
     case ZOMBIE_GARGANTUAR: return "At half health, jumps toward the house and throws four Imps instead of one.";
     case ZOMBIE_IMP: return "Has five times vanilla health and bite rate, and 6.5 times walking speed.";
     case ZOMBIE_PEA_HEAD: return "Shoots ten times as often.";

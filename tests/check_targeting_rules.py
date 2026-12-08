@@ -33,7 +33,7 @@ harness = r"""
 #include <iostream>
 #include <vector>
 #define PVZP_ASSERT(condition) assert(condition)
-constexpr int WIDE_BOARD_WIDTH = 800, SOUND_LADDER_ZOMBIE = 1;
+constexpr int WIDE_BOARD_WIDTH = 800, SOUND_LADDER_ZOMBIE = 1, NUM_BACKUP_DANCERS = 4;
 """ + block(zombie_header, "enum ZombieAttackType :") + ";\n"
 harness += block(plant_header, "enum PlantState :") + ";\n"
 harness += block(plant_header, "enum PlantWeapon :") + r""";
@@ -77,7 +77,7 @@ struct Board {
     std::vector<Plant*> mPlants;
     std::vector<Zombie*> mZombies;
     GridSquareType mGridSquareType[9][6]{};
-    bool ladder = false;
+    bool ladder = false, abilities = true;
     int laddersAdded = 0, mIceTrapCounter = 0;
     GridItem item;
     Plant* top = nullptr;
@@ -91,6 +91,7 @@ struct Board {
     GridItem* GetLadderAt(int, int) { return ladder ? &item : nullptr; }
     Plant* GetTopPlantAt(int, int, PlantPriority) { return top; }
     void AddALadder(int, int) { ++laddersAdded; ladder = true; }
+    Zombie* ZombieTryToGet(int) { return nullptr; }
 };
 struct Zombie {
     Board* mBoard;
@@ -100,10 +101,13 @@ struct Zombie {
     ZombieHeight mZombieHeight = HEIGHT_ZOMBIE_NORMAL;
     int mRow = 2, mX = 320, mY = 200, mBodyReanimID = 0, mIceTrapCounter = 0;
     int mUseLadderCol = -1, mFromWave = 1;
+    int mCataclysmFlightDuration = 0, mRelatedZombieID = 0, mFollowerZombieID[NUM_BACKUP_DANCERS]{};
+    int placementAnims = 0, walkAnims = 0;
     int mShieldHealth = 1500, mShieldMaxHealth = 1500, hits = 0, damage = 0, splashes = 0;
     ShieldType mShieldType = SHIELDTYPE_LADDER;
     bool mDead = false, mHasHead = true, mMindControlled = false, mInPool = false;
-    bool mIsEating = false, mOnHighGround = false, flying = false;
+    bool mIsEating = false, mOnHighGround = false, flying = false, immobilized = false;
+    bool IsImmobilizied() { return immobilized; }
     bool IsFlying() { return flying; }
     bool IsDeadOrDying() { return mDead; }
     int GetBobsledPosition() { return 0; }
@@ -115,10 +119,13 @@ struct Zombie {
     static bool ZombieTypeCanGoInPool(ZombieType);
     void CheckForPool();
     void UpdateLadder();
+    bool ZombieNotWalking();
     void StopEating() { mIsEating = false; }
-    void PlayZombieReanim(const char*, ReanimLoopType, int, float) {}
-    void StartWalkAnim(int) {}
-    void DetachShield() { mShieldType = SHIELDTYPE_NONE; }
+    void PlayZombieReanim(const char*, ReanimLoopType, int, float) {
+        ++placementAnims; mApp->body.mLoopCount = 0;
+    }
+    void StartWalkAnim(int) { ++walkAnims; }
+    void DetachShield() { mShieldType = SHIELDTYPE_NONE; mShieldHealth = 0; mZombiePhase = PHASE_ZOMBIE_NORMAL; }
     void AttachShield() {}
     void PoolSplash(bool) { ++splashes; }
     void ApplyChill(bool) {}
@@ -127,12 +134,12 @@ struct Zombie {
         ++hits; damage += amount;
     }
 };
-namespace Cataclysm { bool HasZombieAbilities(const Board*) { return true; } }
+namespace Cataclysm { bool HasZombieAbilities(const Board* board) { return board->abilities; } }
 """
 harness += "\n".join(block(zombie, marker) for marker in (
     "bool Zombie::CanTargetPlant(", "Plant* Zombie::FindPlantTarget(",
     "bool Zombie::ZombieTypeCanGoInPool(", "void Zombie::CheckForPool()",
-    "void Zombie::UpdateLadder()", "bool Zombie::EffectedByDamage(",
+    "void Zombie::UpdateLadder()", "bool Zombie::ZombieNotWalking()", "bool Zombie::EffectedByDamage(",
 ))
 harness += "\n".join(block(plant, marker) for marker in (
     "int Plant::GetDamageRangeFlags(", "bool Plant::IsOnHighGround()",
@@ -147,6 +154,7 @@ int main() {
     for (ZombieType type : {ZOMBIE_NEWSPAPER, ZOMBIE_DANCER, ZOMBIE_LADDER, ZOMBIE_IMP}) {
         Zombie delivered{&water, &water.app};
         delivered.mZombieType = type;
+        delivered.mFromWave = -1;
         assert(delivered.FindPlantTarget(ATTACKTYPE_CHEW) == &padPlant);
         delivered.mX = 700;
         water.mGridSquareType[8][2] = GRIDSQUARE_GRASS;
@@ -172,13 +180,23 @@ int main() {
         Zombie ladder{&lawn, &lawn.app};
         ladder.mZombieType = ZOMBIE_LADDER;
         ladder.mZombiePhase = PHASE_LADDER_CARRYING;
+        ladder.mShieldHealth = 100;
         assert(ladder.FindPlantTarget(ATTACKTYPE_LADDER) == &plant);
         ladder.UpdateLadder();
-        assert(ladder.mZombiePhase == PHASE_LADDER_PLACING);
-        ladder.UpdateLadder();
         assert(lawn.laddersAdded == 1 && ladder.mUseLadderCol == 4);
+        assert(ladder.mZombiePhase == PHASE_LADDER_CARRYING && !ladder.ZombieNotWalking());
+        assert(ladder.mShieldHealth == 1500 && ladder.mShieldType == SHIELDTYPE_LADDER);
+        assert(ladder.placementAnims == 0 && ladder.walkAnims == 0);
         assert(ladder.mZombieHeight == HEIGHT_UP_LADDER);
         assert(!ladder.CanTargetPlant(&plant, ATTACKTYPE_LADDER));
+        assert(!ladder.FindPlantTarget(ATTACKTYPE_CHEW));
+        ladder.UpdateLadder();
+        assert(lawn.laddersAdded == 1 && !ladder.ZombieNotWalking());
+        ladder.mZombieHeight = HEIGHT_ZOMBIE_NORMAL;
+        ladder.UpdateLadder();
+        assert(lawn.laddersAdded == 1 && !ladder.ZombieNotWalking());
+        ladder.immobilized = true;
+        assert(ladder.ZombieNotWalking());
         plant.airborne = true;
         lawn.ladder = false;
         assert(!ladder.CanTargetPlant(&plant, ATTACKTYPE_LADDER));
@@ -196,6 +214,57 @@ int main() {
     waterLadder.UpdateLadder();
     waterLadder.UpdateLadder();
     assert(stacked.laddersAdded == 1);
+
+    for (bool targetRemains : {false, true}) {
+        Board resumed;
+        Plant plant{&resumed, &resumed.app};
+        resumed.top = &plant;
+        if (targetRemains) resumed.mPlants = {&plant};
+        resumed.app.body.mLoopCount = 0;
+        Zombie ladder{&resumed, &resumed.app};
+        ladder.mZombieType = ZOMBIE_LADDER;
+        ladder.mZombiePhase = PHASE_LADDER_PLACING;
+        ladder.mIsEating = true;
+        ladder.UpdateLadder();
+        assert(!ladder.mIsEating && !ladder.ZombieNotWalking());
+        assert(ladder.mZombiePhase == PHASE_LADDER_CARRYING);
+        assert(ladder.walkAnims == 1 && ladder.placementAnims == 0);
+        assert(resumed.laddersAdded == (targetRemains ? 1 : 0));
+    }
+    for (bool abilitiesDisabled : {false, true}) {
+        Board legacy;
+        legacy.abilities = !abilitiesDisabled;
+        Plant plant{&legacy, &legacy.app};
+        legacy.top = &plant; legacy.mPlants = {&plant};
+        Zombie ladder{&legacy, &legacy.app};
+        ladder.mZombieType = ZOMBIE_LADDER;
+        ladder.mZombiePhase = PHASE_LADDER_CARRYING;
+        ladder.mFromWave = abilitiesDisabled ? 1 : -1;
+        ladder.UpdateLadder();
+        assert(ladder.mZombiePhase == PHASE_LADDER_PLACING && ladder.ZombieNotWalking());
+        assert(legacy.laddersAdded == 0 && ladder.placementAnims == 1);
+        legacy.app.body.mLoopCount = 1;
+        ladder.UpdateLadder();
+        assert(legacy.laddersAdded == 1 && ladder.mShieldType == SHIELDTYPE_NONE);
+        assert(ladder.mZombiePhase == PHASE_ZOMBIE_NORMAL);
+    }
+    {
+        Board lawn;
+        Plant plant{&lawn, &lawn.app};
+        lawn.top = &plant; lawn.mPlants = {&plant};
+        Zombie unarmed{&lawn, &lawn.app};
+        unarmed.mZombieType = ZOMBIE_LADDER;
+        unarmed.mShieldType = SHIELDTYPE_NONE;
+        unarmed.mIsEating = true;
+        unarmed.UpdateLadder();
+        assert(!unarmed.ZombieNotWalking() && !unarmed.FindPlantTarget(ATTACKTYPE_CHEW));
+        assert(lawn.laddersAdded == 0);
+        unarmed.mMindControlled = true;
+        assert(unarmed.FindPlantTarget(ATTACKTYPE_CHEW) == &plant);
+        unarmed.mZombiePhase = PHASE_LADDER_CARRYING;
+        unarmed.UpdateLadder();
+        assert(lawn.laddersAdded == 0);
+    }
 
     Board lawn;
     Plant fume{&lawn, &lawn.app};
@@ -226,7 +295,8 @@ int main() {
     assert(high.damage == 40 && normal.damage == 80);
     std::cout << "Passed: land zombies delivered to water target plants without "
                  "bank/flying bypasses; frozen-water swimmers enter correctly; "
-                 "Ladders cover all grounded plants without duplicates; "
+                 "Ladders cover all grounded plants instantly without eating, movement stops, animation resets or duplicates; "
+                 "saved placement/eating states recover, while immobilization and legacy behavior remain intact; "
                  "Fume-shroom respects flying, underground, submerged, elevation "
                  "and airdrop restrictions while hitting surfaced targets.\n";
 }
