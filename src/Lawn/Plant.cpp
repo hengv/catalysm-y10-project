@@ -1177,7 +1177,8 @@ void Plant::ApplyInstantPotatoMineArming()
 {
 	if (mSeedType == SEED_POTATOMINE && (mState == STATE_NOTREADY || mState == STATE_POTATO_RISING) &&
 		!mDead && !mSquished && mPlantHealth > 0 && mOnBungeeState == NOT_ON_BUNGEE &&
-		IsInPlay() && mApp->IsAdventureMode() && mApp->ReanimationTryToGet(mBodyReanimID))
+		IsInPlay() && (mApp->IsAdventureMode() || mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS) &&
+		mApp->ReanimationTryToGet(mBodyReanimID))
 		ArmPotatoMine();
 }
 

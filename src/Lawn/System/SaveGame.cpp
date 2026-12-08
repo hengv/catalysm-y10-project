@@ -737,6 +737,18 @@ static void SyncChallengeTailPortable(PortableSaveContext& theContext, Challenge
 	theContext.SyncInt32(theChallenge.mScaryPotterPots);
 	theContext.SyncInt32(theChallenge.mRainCounter);
 	theContext.SyncInt32(theChallenge.mTreeOfWisdomTalkIndex);
+	if (theContext.mReading && theContext.mReader->AtEnd())
+		return;
+	theContext.SyncInt32(theChallenge.mVersusPlayer);
+	theContext.SyncInt32(theChallenge.mVersusPhase);
+	SyncInt32Array(theContext, theChallenge.mVersusLives, 2);
+	theContext.SyncInt32(theChallenge.mVersusWinner);
+	if (theContext.mReading && (theChallenge.mVersusPlayer < 0 || theChallenge.mVersusPlayer > 1 ||
+		theChallenge.mVersusPhase < Challenge::VERSUS_PLANT || theChallenge.mVersusPhase > Challenge::VERSUS_FINISHED ||
+		theChallenge.mVersusLives[0] < 0 || theChallenge.mVersusLives[0] > 3 ||
+		theChallenge.mVersusLives[1] < 0 || theChallenge.mVersusLives[1] > 3 ||
+		theChallenge.mVersusWinner < -1 || theChallenge.mVersusWinner > 1))
+		theContext.mFailed = true;
 }
 
 static void SyncMusicTailPortable(PortableSaveContext& theContext, Music& theMusic)

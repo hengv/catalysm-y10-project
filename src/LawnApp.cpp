@@ -2127,6 +2127,8 @@ bool LawnApp::IsLittleTroubleLevel()
 
 bool LawnApp::IsScaryPotterLevel()
 {
+	if (mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return true;
 	if (mGameMode >= GameMode::GAMEMODE_SCARY_POTTER_1 && mGameMode <= GameMode::GAMEMODE_SCARY_POTTER_ENDLESS)
 		return true;
 
@@ -2176,6 +2178,8 @@ bool LawnApp::IsFinalBossLevel()
 
 bool LawnApp::IsChallengeWithoutSeedBank()
 {
+	if (mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return false;
 	return
 		mGameMode == GameMode::GAMEMODE_CHALLENGE_RAINING_SEEDS ||
 		mGameMode == GameMode::GAMEMODE_UPSELL ||

@@ -687,6 +687,9 @@ void SeedPacket::Draw(Graphics* g)
 
 bool SeedPacket::CanPickUp()
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS &&
+		mBoard->mChallenge->mVersusPhase != Challenge::VERSUS_PLANT)
+		return false;
 	if (mBoard->mPaused || mApp->mGameScene != GameScenes::SCENE_PLAYING || mPacketType == SeedType::SEED_NONE)
 	{
 		return false;
@@ -727,6 +730,11 @@ bool SeedPacket::CanPickUp()
 
 void SeedPacket::MouseDown([[maybe_unused]] int x, [[maybe_unused]] int y, [[maybe_unused]] int theClickCount)
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS && !CanPickUp())
+	{
+		mApp->PlaySample(SOUND_BUZZER);
+		return;
+	}
 	if (mBoard->mPaused || mApp->mGameScene != GameScenes::SCENE_PLAYING || mPacketType == SeedType::SEED_NONE)
 	{
 		return;
@@ -977,7 +985,8 @@ void SeedBank::Draw(Graphics* g)
 
 	if (!mBoard->HasConveyorBeltSeedBank())
 	{
-		std::string aMoneyLabel = std::to_string(std::max(mBoard->mSunMoney, 0));
+		std::string aMoneyLabel = mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS ?
+			"INF" : std::to_string(std::max(mBoard->mSunMoney, 0));
 		Color aMoneyColor(0, 0, 0);
 		if (mBoard->mOutOfMoneyCounter > 0 && mBoard->mOutOfMoneyCounter % 20 < 10)
 		{

@@ -118,6 +118,11 @@ void Challenge::LoadBeghouledBoardState(BeghouledBoardState* theBoardState)
 
 void Challenge::InitLevel()
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+	{
+		VersusInit();
+		return;
+	}
 	if (mApp->mGameMode == GAMEMODE_CHALLENGE_RAINING_SEEDS)
 	{
 		mChallengeStateCounter = 100;
@@ -1893,6 +1898,8 @@ void Challenge::Update()
 	{
 		ScaryPotterUpdate();
 	}
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		VersusUpdate();
 	if ((mApp->IsScaryPotterLevel() || mApp->IsWhackAZombieLevel()) && mBoard->mSeedBank->mY < 0)
 	{
 		if (mBoard->mSunMoney + mBoard->CountSunBeingCollected() > 0 || mBoard->mSeedBank->mY > Sexy::IMAGE_SEEDBANK->mWidth)
@@ -2154,6 +2161,13 @@ void Challenge::DrawBackdrop(Graphics* g)
 
 void Challenge::PlantAdded(Plant* thePlant)
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+	{
+		thePlant->SetSleeping(false);
+		mVersusPhase = VERSUS_SMASH;
+		for (int i = 0; i < mBoard->mSeedBank->mNumPackets; ++i)
+			mBoard->mSeedBank->mSeedPackets[i].mActive = false;
+	}
 	if (mApp->IsArtChallenge())
 	{
 		SeedType anArtSeed = GetArtChallengeSeed(thePlant->mPlantCol, thePlant->mRow);
@@ -3499,6 +3513,8 @@ void Challenge::ScaryPotterChangePotType(GridItemState thePotType, int theCount)
 
 void Challenge::ScaryPotterPopulate()
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return;
 	int aGridArrayCount = 0;
 	PvzpWeightedGridArray aGridArray[MAX_SCARY_POTS];
 	for (int aGridX = 0; aGridX < MAX_GRID_SIZE_X; aGridX++)
@@ -3730,6 +3746,8 @@ void Challenge::ScaryPotterStart()
 
 int Challenge::ScaryPotterIsCompleted()
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return false;
 	for (GridItem* aGridItem : mBoard->mGridItems)
 	{
 		if (aGridItem->mDead)
@@ -3767,6 +3785,11 @@ void Challenge::ScaryPotterUpdate()
 
 void Challenge::ScaryPotterMalletPot(GridItem* theScaryPot)
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS && !VersusCanSmash(theScaryPot))
+	{
+		mApp->PlaySample(Sexy::SOUND_BUZZER);
+		return;
+	}
 	mChallengeGridX = theScaryPot->mGridX;
 	mChallengeGridY = theScaryPot->mGridY;
 	int aXPos = mBoard->GridToPixelX(theScaryPot->mGridX, theScaryPot->mGridY);
@@ -3838,6 +3861,11 @@ int Challenge::ScaryPotterCountSunInPot(GridItem* theScaryPot)
 
 void Challenge::ScaryPotterOpenPot(GridItem* theScaryPot)
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+	{
+		VersusOpenPot(theScaryPot);
+		return;
+	}
 	int aXPos = mBoard->GridToPixelX(theScaryPot->mGridX, theScaryPot->mGridY);
 	int aYPos = mBoard->GridToPixelY(theScaryPot->mGridX, theScaryPot->mGridY);
 	switch (theScaryPot->mScaryPotType)
@@ -3891,6 +3919,8 @@ void Challenge::ScaryPotterOpenPot(GridItem* theScaryPot)
 
 void Challenge::ScaryPotterJackExplode(int thePosX, int thePosY)
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return;
 	int aGridX = mBoard->PixelToGridX(thePosX, thePosY);
 	int aGridY = mBoard->PixelToGridY(thePosX, thePosY);
 

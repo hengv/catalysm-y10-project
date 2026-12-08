@@ -1051,6 +1051,7 @@ void Board::PickBackground()
 	case GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS_2:
 	case GameMode::GAMEMODE_UPSELL:
 	case GameMode::GAMEMODE_INTRO:
+	case GameMode::GAMEMODE_VASEBREAKER_VERSUS:
 		mBackground = BackgroundType::BACKGROUND_3_POOL;
 		break;
 
@@ -1610,6 +1611,10 @@ void Board::InitLevel()
 		mSeedBank->mSeedPackets[7].SetPacketType(SeedType::SEED_ZOMBIE_FOOTBALL);
 		mSeedBank->mSeedPackets[8].SetPacketType(SeedType::SEED_ZOMBIE_DANCER);
 	}
+	else if (aGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+	{
+		mSeedBank->mNumPackets = 10;
+	}
 	else if (mApp->IsScaryPotterLevel())
 	{
 		PVZP_ASSERT(mSeedBank->mNumPackets == 1);
@@ -1658,6 +1663,8 @@ Reanimation* Board::CreateRakeReanim(float theRakeX, float theRakeY, int theRend
 
 void Board::PlaceRake()
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return;
 	if (!mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_RAKE])
 		return;
 
@@ -1733,6 +1740,8 @@ void Board::InitLawnMowers()
 
 bool Board::ChooseSeedsOnCurrentLevel()
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return false;
 	if (mApp->IsChallengeWithoutSeedBank() || HasConveyorBeltSeedBank())
 		return false;
 
@@ -2765,7 +2774,8 @@ bool Board::HasRoomForZombies(unsigned int theCount) const
 Zombie* Board::AddZombieInRow(ZombieType theZombieType, int theRow, int theFromWave,
 	std::optional<bool> theVariant, int theGraveCol)
 {
-	if (theZombieType == ZOMBIE_DUCKY_TUBE && theFromWave >= 0 && Cataclysm::HasZombieAbilities(this))
+	if (theZombieType == ZOMBIE_DUCKY_TUBE && theFromWave >= 0 && Cataclysm::HasZombieAbilities(this) &&
+		mApp->mGameMode != GAMEMODE_VASEBREAKER_VERSUS)
 		theZombieType = ZOMBIE_NORMAL;
 	const unsigned int aSlotsNeeded = theZombieType == ZOMBIE_BOBSLED ? 4 : 1;
 	if (!HasRoomForZombies(aSlotsNeeded))
@@ -2854,6 +2864,10 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
 	{
 		return PlantingReason::PLANTING_NOT_HERE;
 	}
+
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return mChallenge->VersusCanPlant(theGridX, theGridY, theSeedType) ?
+			PLANTING_OK : PLANTING_NOT_HERE;
 
 	PlantingReason aReason = mChallenge->CanPlantAt(theGridX, theGridY, theSeedType);
 	if (aReason != PlantingReason::PLANTING_OK || Challenge::IsZombieSeedType(theSeedType))
@@ -5419,6 +5433,11 @@ void Board::PuzzleSaveStreak()
 
 void Board::ZombiesWon(Zombie* theZombie)
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+	{
+		mChallenge->VersusBreach(theZombie);
+		return;
+	}
 	if (mApp->mGameScene == GameScenes::SCENE_ZOMBIES_WON)
 		return;
 
@@ -7818,6 +7837,8 @@ void Board::DrawUITop(Graphics* g)
 		DrawProgressMeter(g);
 		DrawLevel(g);
 	}
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		mChallenge->VersusDraw(g);
 	if (mStoreButton && mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND)
 	{
 		mStoreButton->Draw(g);
@@ -8908,6 +8929,8 @@ int Board::CountCoinsBeingCollected()
 
 bool Board::TakeSunMoney(int theAmount)
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return true;
 	if (theAmount < 0)
 	{
 		AddSunMoney(-theAmount);
@@ -8927,6 +8950,8 @@ bool Board::TakeSunMoney(int theAmount)
 
 bool Board::CanTakeSunMoney(int theAmount)
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return true;
 	return theAmount < 0 || theAmount <= mSunMoney + CountSunBeingCollected();
 }
 
@@ -9005,6 +9030,8 @@ bool Board::HasConveyorBeltSeedBank()
 
 int Board::GetNumSeedsInBank()
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return 10;
 	if (mApp->IsScaryPotterLevel())
 	{
 		return 1;
@@ -9099,6 +9126,8 @@ bool Board::StageHasRoof()
 
 bool Board::StageHasPool()
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return false;
 	return (mBackground == BackgroundType::BACKGROUND_3_POOL || mBackground == BackgroundType::BACKGROUND_4_FOG);
 }
 
@@ -9713,6 +9742,8 @@ void Board::UpdateGridItems()
 
 bool Board::PlantingRequirementsMet(SeedType theSeedType)
 {
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return true;
 	switch (theSeedType)
 	{
 	case SeedType::SEED_GATLINGPEA:			return CountPlantByType(SeedType::SEED_REPEATER);

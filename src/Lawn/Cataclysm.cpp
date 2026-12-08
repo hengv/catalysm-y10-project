@@ -123,6 +123,8 @@ constexpr Variant VARIANTS[] = {
 
 const World& ForBoard(const Board* theBoard)
 {
+    if (theBoard && theBoard->mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+        return WORLDS[0];
     if (!theBoard || !theBoard->mApp->IsAdventureMode() || theBoard->mLevel <= 0 ||
         theBoard->mApp->IsWhackAZombieLevel() || theBoard->mApp->IsScaryPotterLevel())
         return VANILLA;
@@ -138,7 +140,8 @@ bool IsDay(const Board* theBoard)
 
 bool HasZombieAbilities(const Board* theBoard)
 {
-    return theBoard && theBoard->mApp->IsAdventureMode() && theBoard->mLevel > 0;
+    return theBoard && (theBoard->mApp->IsAdventureMode() ||
+        theBoard->mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS) && theBoard->mLevel > 0;
 }
 
 bool IsDayFinale(const Board* theBoard)
@@ -289,6 +292,8 @@ bool VariantAllowed(const Board* theBoard, ZombieType theType)
 {
     if (!theBoard || !FindVariant(theType))
         return false;
+    if (theBoard->mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+        return true;
     if (theBoard->mApp->IsAdventureMode() && theBoard->mLevel == 24 && theType == ZOMBIE_PAIL)
         return false;
     // Keep the standalone minigame's existing roster; new redesigns are Adventure-only.

@@ -1319,7 +1319,8 @@ void CutScene::AnimateBoard()
 
 void CutScene::ShowShovel()
 {
-	if (mApp->IsWhackAZombieLevel() ||
+	if (mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS ||
+		mApp->IsWhackAZombieLevel() ||
 		mApp->IsWallnutBowlingLevel() ||
 		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED ||
 		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED_TWIST ||

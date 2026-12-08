@@ -85,9 +85,26 @@ public:
 	int32_t                 mScaryPotterPots;
 	int32_t                 mRainCounter;
 	int32_t                 mTreeOfWisdomTalkIndex;
+	static constexpr int VERSUS_PLANT = 0, VERSUS_SMASH = 1, VERSUS_FIGHT = 2, VERSUS_FINISHED = 3;
+	int32_t                 mVersusPlayer = 0;
+	int32_t                 mVersusPhase = VERSUS_PLANT;
+	int32_t                 mVersusLives[2]{3, 3};
+	int32_t                 mVersusWinner = -1;
 
 public:
 	Challenge();
+	void                    VersusInit();
+	void                    VersusRollPlants();
+	void                    VersusUpdate();
+	void                    VersusEndTurn();
+	void                    VersusClearEnemies();
+	void                    VersusBreach(Zombie* theZombie);
+	void                    VersusFinish(int theWinner);
+	bool                    VersusCanPlant(int theCol, int theRow, SeedType theSeed);
+	bool                    VersusCanSmash(const GridItem* thePot) const;
+	bool                    VersusOpenPot(GridItem* thePot);
+	int                     VersusPotsRemaining(int thePlayer) const;
+	void                    VersusDraw(Graphics* g);
 
 	void                    StartLevel();
 	void                    BeghouledPopulateBoard();

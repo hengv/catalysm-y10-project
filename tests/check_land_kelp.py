@@ -109,6 +109,7 @@ struct Challenge {
     int CanTargetZombieWithPortals(Plant*, Zombie*) { return true; }
     static bool IsZombieSeedType(SeedType) { return false; }
     PlantingReason CanPlantAt(int, int, SeedType) { return reason; }
+    bool VersusCanPlant(int, int, SeedType) { return reason == PLANTING_OK; }
 };
 struct Board {
     App* mApp; Challenge challenge; Challenge* mChallenge = &challenge;

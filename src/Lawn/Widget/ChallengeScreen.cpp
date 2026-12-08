@@ -109,7 +109,8 @@ constinit const ChallengeDefinition gChallengeDefs[NUM_CHALLENGE_MODES] = {
 	{ .mChallengeMode = GameMode::GAMEMODE_PUZZLE_I_ZOMBIE_9, .mChallengeIconIndex = 11, .mPage = ChallengePage::CHALLENGE_PAGE_PUZZLE, .mRow = 3, .mCol = 3, .mChallengeName = "[I_ZOMBIE_9]" },
 	{ .mChallengeMode = GameMode::GAMEMODE_PUZZLE_I_ZOMBIE_ENDLESS, .mChallengeIconIndex = 11, .mPage = ChallengePage::CHALLENGE_PAGE_PUZZLE, .mRow = 3, .mCol = 4, .mChallengeName = "[I_ZOMBIE_ENDLESS]" },
 	{ .mChallengeMode = GameMode::GAMEMODE_UPSELL, .mChallengeIconIndex = 10, .mPage = ChallengePage::CHALLENGE_PAGE_LIMBO, .mRow = 3, .mCol = 4, .mChallengeName = "Upsell" },
-	{ .mChallengeMode = GameMode::GAMEMODE_INTRO, .mChallengeIconIndex = 10, .mPage = ChallengePage::CHALLENGE_PAGE_LIMBO, .mRow = 2, .mCol = 3, .mChallengeName = "Intro" }
+	{ .mChallengeMode = GameMode::GAMEMODE_INTRO, .mChallengeIconIndex = 10, .mPage = ChallengePage::CHALLENGE_PAGE_LIMBO, .mRow = 2, .mCol = 3, .mChallengeName = "Intro" },
+	{ .mChallengeMode = GAMEMODE_VASEBREAKER_VERSUS, .mChallengeIconIndex = 10, .mPage = CHALLENGE_PAGE_CHALLENGE, .mRow = 4, .mCol = 0, .mChallengeName = "2-Player Vasebreaker" }
 };
 
 ChallengeScreen::ChallengeScreen(LawnApp* theApp, ChallengePage thePage)
@@ -168,6 +169,8 @@ ChallengeScreen::ChallengeScreen(LawnApp* theApp, ChallengePage thePage)
 			aChallengeButton->Resize(38 + aChlDef.mCol * 155, 93 + aChlDef.mRow * 119, 104, 115);
 		else
 			aChallengeButton->Resize(38 + aChlDef.mCol * 155, 125 + aChlDef.mRow * 145, 104, 115);
+		if (aChlDef.mChallengeMode == GAMEMODE_VASEBREAKER_VERSUS)
+			aChallengeButton->Resize(605, 545, 180, 40);
 		if (MoreTrophiesNeeded(aChallengeMode))
 		{
 			aChallengeButton->mDoFinger = false;
@@ -255,6 +258,8 @@ void ChallengeScreen::SetUnlockChallengeIndex(ChallengePage thePage, bool theIsI
 int ChallengeScreen::MoreTrophiesNeeded(int theChallengeIndex)
 {
 	const ChallengeDefinition& aDef = GetChallengeDefinition(theChallengeIndex);
+	if (aDef.mChallengeMode == GAMEMODE_VASEBREAKER_VERSUS)
+		return 0;
 	if (mApp->mGameMode == GAMEMODE_UPSELL && mApp->mGameScene == SCENE_LEVEL_INTRO)
 	{
 		return aDef.mChallengeMode == GAMEMODE_CHALLENGE_FINAL_BOSS ? 1 : 0;
@@ -403,6 +408,16 @@ void ChallengeScreen::DrawButton(Graphics* g, int theChallengeIndex)
 		{
 			aPosX++;
 			aPosY++;
+		}
+		if (aDef.mChallengeMode == GAMEMODE_VASEBREAKER_VERSUS)
+		{
+			g->SetColor(aChallengeButton->mIsOver ? Color(70, 105, 45) : Color(40, 65, 30));
+			g->FillRect(aPosX, aPosY, 180, 40);
+			g->SetColor(Color(255, 220, 100));
+			g->DrawRect(aPosX, aPosY, 179, 39);
+			PvzpDrawString(g, "2-Player Vasebreaker", aPosX + 90, aPosY + 25,
+				Sexy::FONT_BRIANNETOD12, Color::White, DS_ALIGN_CENTER);
+			return;
 		}
 
 		if (AccomplishmentsNeeded(theChallengeIndex) <= 1)
