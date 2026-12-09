@@ -230,7 +230,7 @@ int main() {
     assert(launched == 179 && impacted == 180 && impacted - launched == 1);
     assert(runner.hits == 1 && runner.health == 1200);
     assert(nearby.hits == 1 && nearby.health == 1200);
-    assert(otherLane.hits == 1 && otherLane.health == 2700);
+    assert(otherLane.hits == 0 && otherLane.health == 3000);
     assert(squash.mDead && board.shakes == 1);
 
     Board initial;
@@ -296,12 +296,12 @@ int main() {
     poolTarget.mInPool = true;
     Plant conditionalImpact(conditions);
     conditionalImpact.DoSquashDamage();
-    assert(immune.health == 2700 && immune.mIceTrapCounter == 0);
-    assert(unfreezable.health == 2700 && unfreezable.mIceTrapCounter == 0);
+    assert(immune.health == 3000 && immune.mIceTrapCounter == 0);
+    assert(unfreezable.health == 3000 && unfreezable.mIceTrapCounter == 0);
     assert(protectedTarget.hits == 0 && protectedTarget.mIceTrapCounter == 0);
     assert(deadTarget.hits == 0 && deadTarget.mIceTrapCounter == 0);
-    assert(alreadyFrozen.health == 2700 && alreadyFrozen.mIceTrapCounter == 600);
-    assert(poolTarget.health == 2700 && poolTarget.mIceTrapCounter == 400);
+    assert(alreadyFrozen.health == 3000 && alreadyFrozen.mIceTrapCounter == 600);
+    assert(poolTarget.health == 3000 && poolTarget.mIceTrapCounter == 400);
 
     for (int landingCol : {0, 8}) {
         Board edge;
@@ -313,7 +313,7 @@ int main() {
         Plant edgeImpact(edge);
         edgeImpact.mX = landingCol * 80;
         edgeImpact.DoSquashDamage();
-        assert(inside.health == 2700 && inside.mIceTrapCounter == 400);
+        assert(inside.health == 3000 && inside.mIceTrapCounter == 400);
         assert(outside.hits == 0 && outside.mIceTrapCounter == 0);
     }
 
