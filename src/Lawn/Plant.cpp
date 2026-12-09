@@ -1382,14 +1382,57 @@ void Plant::UpdateSpikeweed()
 
 void Plant::UpdateScaredyShroom()
 {
-	// Resume older saves without finishing the removed buff-pulse animation.
-	if (mState != PlantState::STATE_READY)
+	if (mShootingCounter > 0)
+		return;
+
+	bool aHasZombieNearby = false;
+	for (Zombie* aZombie : mBoard->mZombies)
+	{
+		if (aZombie->mDead)
+			continue;
+		const Rect aZombieRect = aZombie->GetZombieRect();
+		const int aDiffY = aZombie->mZombieType == ZOMBIE_BOSS ? 0 : aZombie->mRow - mRow;
+		if (!aZombie->mMindControlled && !aZombie->IsDeadOrDying() && aDiffY >= -1 && aDiffY <= 1 &&
+			GetCircleRectOverlap(mX, mY + 20, 120, aZombieRect))
+		{
+			aHasZombieNearby = true;
+			break;
+		}
+	}
+
+	Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
+	if (mState == PlantState::STATE_READY)
+	{
+		if (aHasZombieNearby)
+		{
+			mState = PlantState::STATE_SCAREDYSHROOM_LOWERING;
+			PlayBodyReanim("anim_scared", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 10, 10.0f);
+		}
+	}
+	else if (mState == PlantState::STATE_SCAREDYSHROOM_LOWERING)
+	{
+		if (aBodyReanim->mLoopCount > 0)
+		{
+			mState = PlantState::STATE_SCAREDYSHROOM_SCARED;
+			PlayBodyReanim("anim_scaredidle", ReanimLoopType::REANIM_LOOP, 10, 0.0f);
+		}
+	}
+	else if (mState == PlantState::STATE_SCAREDYSHROOM_SCARED)
+	{
+		if (!aHasZombieNearby)
+		{
+			mState = PlantState::STATE_SCAREDYSHROOM_RAISING;
+			PlayBodyReanim("anim_grow", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 10, RandRangeFloat(7.0f, 12.0f));
+		}
+	}
+	else if (mState == PlantState::STATE_SCAREDYSHROOM_RAISING && aBodyReanim->mLoopCount > 0)
 	{
 		mState = PlantState::STATE_READY;
-		mStateCountdown = 0;
-		mShootingCounter = 0;
-		PlayIdleAnim(12.0f);
+		PlayIdleAnim(RandRangeFloat(10.0f, 15.0f));
 	}
+
+	if (mState != PlantState::STATE_READY)
+		mLaunchCounter = mLaunchRate;
 }
 
 void Plant::UpdateTorchwood()
@@ -2791,7 +2834,8 @@ void Plant::UpdateAbilities()
 	else if (mSeedType == SeedType::SEED_TANGLEKELP)                                            UpdateTanglekelp();
 	else if (mSeedType == SeedType::SEED_SCAREDYSHROOM)                                         UpdateScaredyShroom();
 
-	if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER)
+	if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER &&
+		(mSeedType != SEED_SCAREDYSHROOM || mState == STATE_READY))
 	{
 		for (int i = 0; i < anAttackTicks; ++i)
 			UpdateShooter();

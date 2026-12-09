@@ -23,7 +23,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_FUMESHROOM: return "Damages eligible zombies to the far end of its lane and bypasses screen doors. Cannot hit flying Balloons, tunneling Diggers or submerged Snorkels.";
     case SEED_GRAVEBUSTER: return "Single-use grave removal. Plant directly on a gravestone to clear that tile.";
     case SEED_HYPNOSHROOM: return "When awake, instantly kills the zombie that bites it and is consumed. Does not convert that zombie.";
-    case SEED_SCAREDYSHROOM: return "Fires purple peas for 10 damage, freezing the target for 0.7 seconds, then slowing it for 1 more. Normal cold immunities apply. Torchwood does not change these peas. Does not buff other plants. Cannot share a tile with another main plant.";
+    case SEED_SCAREDYSHROOM: return "Fires purple peas for 10 damage, freezing the target for 0.7 seconds, then slowing it for 1 more. Cowers when a hostile zombie is within 120 pixels in its own or an adjacent lane, and cannot shoot until it stands back up. Normal cold immunities apply. Torchwood does not change these peas. Does not buff other plants. Cannot share a tile with another main plant.";
     case SEED_ICESHROOM: return "Single-use board-wide chill and freeze. Deals 20 damage to freeze-eligible zombies; freeze duration depends on prior chill and water. Normal immunities apply.";
     case SEED_DOOMSHROOM: return "Single-use blast across the lawn using Jalapeno-style burn behavior. Leaves no crater, but destroys plants sharing its tile. Normal target restrictions apply.";
     case SEED_LILYPAD: return "Water-only platform for a land plant. Required to upgrade to Cattail.";
@@ -148,6 +148,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
         else if (theSeed == SEED_STARFRUIT) aDPS += " per star direction";
         else if (theSeed == SEED_FUMESHROOM || theSeed == SEED_GLOOMSHROOM) aDPS += " per eligible target";
         else if (theSeed == SEED_KERNELPULT) aDPS += " average (25% butter)";
+        else if (theSeed == SEED_SCAREDYSHROOM) aDPS += " direct while not cowering";
         else aDPS += " direct, one target";
     }
     std::string aResult = std::format("CATACLYSM ADVENTURE\n\nBASE STATS\nCost: {}\nRecharge: {:g} s\nHealth: {} HP\nDamage: {}\nDPS: {}\n{}",

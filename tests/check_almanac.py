@@ -183,6 +183,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_SCAREDYSHROOM), "Cost: 125 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SCAREDYSHROOM), "freezing the target for 0.7 seconds, then slowing it for 1 more");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SCAREDYSHROOM), "Does not buff other plants");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_SCAREDYSHROOM), "Cowers when a hostile zombie is within 120 pixels");
     assert(std::abs(DPS(SEED_SCAREDYSHROOM) - 10 / 1.43) < 0.06);
     assert(std::abs(DPS(SEED_KERNELPULT) - 25 / 2.93) < 0.06);
     assert(std::abs(DPS(SEED_GLOOMSHROOM) - 80 / 1.93) < 0.06);

@@ -15,6 +15,7 @@ save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
 projectile = (root / "src/Lawn/Projectile.cpp").read_text()
 projectile_header = (root / "src/Lawn/Projectile.h").read_text()
 zombie = (root / "src/Lawn/Zombie.cpp").read_text()
+board_source = (root / "src/Lawn/Board.cpp").read_text()
 
 
 def block(text, marker):
@@ -37,7 +38,7 @@ marking = fire[fire.index("\tif (mSeedType == SEED_SCAREDYSHROOM)"):
                fire.index("\tif (mSeedType == SEED_PEASHOOTER &&")]
 abilities = block(plant, "void Plant::UpdateAbilities()")
 restore_shooter = block(abilities, "if (mSeedType == SEED_SCAREDYSHROOM &&")
-shooting_gate = block(abilities, "if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER)")
+shooting_gate = block(abilities, "if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER &&")
 definition = next(line.strip().rstrip(",") for line in plant.splitlines()
                   if ".mSeedType = SeedType::SEED_SCAREDYSHROOM," in line)
 torchwood_guard = block(projectile, "void Projectile::ConvertToFireball(").split(
@@ -50,8 +51,12 @@ harness = r"""
 #include <deque>
 #include <iostream>
 #include <limits>
+#include <string>
 #include <vector>
 #define PVZP_ASSERT(condition) assert(condition)
+struct Rect { int mX, mY, mWidth, mHeight; };
+""" + block(board_source, "bool GetCircleRectOverlap(") + "\n"
+harness += r"""
 """ + block(header, "enum PlantState :") + ";\n"
 harness += block(header, "enum PlantSubClass :") + ";\n"
 harness += block(header, "enum PlantOnBungeeState :") + r""";
@@ -75,12 +80,14 @@ float RandRangeFloat(float low, float) { return low; }
 int RandRangeInt(int low, int) { return low; }
 struct Plant;
 struct Projectile;
+struct Zombie;
 struct Plants : std::vector<Plant*> {
     Plant* DataArrayTryToGet(uint32_t);
     uint32_t DataArrayGetID(Plant*);
 };
 struct Board {
     Plants mPlants;
+    std::vector<Zombie*> mZombies;
     void RemoveParticleByType(ParticleEffect) {}
 };
 struct Plant {
@@ -90,6 +97,7 @@ struct Plant {
     LawnApp* mApp;
     uint32_t id;
     int mPlantCol = 3, mRow = 2, mPlantHealth = 300, mBodyReanimID = 0;
+    int mX = 400, mY = 200;
     int mStateCountdown = 0, mEatenFlashCountdown = 0;
     int mShootingCounter = 0, mLaunchCounter = 0, mLaunchRate = 0, shooterTicks = 0;
     PlantSubClass mSubclass = SUBCLASS_NORMAL;
@@ -101,8 +109,11 @@ struct Plant {
     uint32_t mGatlingFireTicks = 0;
     struct ScaredyPulseSource { uint32_t mPlantID, mStacks; };
     std::vector<ScaredyPulseSource> mScaredyPulseSources;
-    void PlayBodyReanim(const char*, ReanimLoopType, int, float) {}
-    void PlayIdleAnim(float) {}
+    std::string animation;
+    void PlayBodyReanim(const char* name, ReanimLoopType, int, float) {
+        animation = name; mApp->body.mLoopCount = 0;
+    }
+    void PlayIdleAnim(float) { animation = "anim_idle"; mApp->body.mLoopCount = 0; }
     bool MakesSun() const { return sun; }
     uint32_t AttackSpeedUnits() const;
     int DamageWithScaredyPulse(int) const;
@@ -121,10 +132,6 @@ struct Plant {
         return aProjectileType;
     }
     void MarkShot(Projectile*);
-    void Pulse() {
-        mState = STATE_SCAREDYSHROOM_RAISING;
-        UpdateScaredyShroom();
-    }
 };
 Plant* Plants::DataArrayTryToGet(uint32_t id) {
     for (Plant* plant : *this) if (plant->id == id) return plant;
@@ -140,7 +147,6 @@ const World& ForBoard(const Board*) {
 harness += "\n".join(
     block(plant, marker)
     for marker in (
-        "void Plant::UpdateScaredyShroom()",
         "int Plant::DamageWithScaredyPulse(",
         "uint32_t Plant::AttackSpeedUnits() const",
     )
@@ -152,7 +158,9 @@ struct Zombie {
     ZombieType mZombieType = ZOMBIE_NORMAL;
     ZombiePhase mZombiePhase = PHASE_ZOMBIE_NORMAL;
     int mIceTrapCounter = 0, mChilledCounter = 0, health = 1000, hits = 0;
-    bool mInPool = false, mMindControlled = false, eligible = true;
+    int mRow = 2, mX = 500, mY = 220;
+    bool mInPool = false, mMindControlled = false, eligible = true, mDead = false;
+    Rect GetZombieRect() { return {mX, mY, 40, 100}; }
     bool IsDeadOrDying() { return health <= 0; }
     bool IsBobsledTeamWithSled() { return false; }
     bool IsFlying() { return false; }
@@ -183,6 +191,7 @@ harness += block(block(zombie, "void Zombie::UpdatePlaying()"), "if (mChilledCou
     "bool Zombie::CanBeChilled()", "bool Zombie::CanBeFrozen()",
     "void Zombie::ApplyChill(", "void Zombie::HitIceTrap(", "void Zombie::RemoveIceTrap()",
 )) + "\n"
+harness += block(plant, "void Plant::UpdateScaredyShroom()") + "\n"
 harness += block(projectile_header, "class ProjectileDefinition") + ";\n"
 harness += block(projectile, "constinit const ProjectileDefinition gProjectileDefinition[]") + r""";
 void SetBit(unsigned& flags, int bit, bool set) {
@@ -244,17 +253,70 @@ int main() {
     scaredy.RestoreShooter();
     assert(scaredy.mSubclass == SUBCLASS_SHOOTER && scaredy.mLaunchRate == 150);
     assert(scaredy.mState == STATE_SCAREDYSHROOM_LOWERING);
-    for (PlantState oldState : {STATE_SCAREDYSHROOM_LOWERING, STATE_SCAREDYSHROOM_RAISING,
-                               STATE_SCAREDYSHROOM_SCARED}) {
-        scaredy.mState = oldState; scaredy.mStateCountdown = 100; scaredy.mShootingCounter = 10;
-        scaredy.UpdateScaredyShroom();
-        assert(scaredy.mState == STATE_READY && scaredy.mStateCountdown == 0 && scaredy.mShootingCounter == 0);
-    }
-    scaredy.mShootingCounter = 10;
+    Zombie threat{&app, &board};
+    board.mZombies = {&threat};
+    scaredy.mState = STATE_READY; scaredy.mShootingCounter = 10;
     scaredy.UpdateScaredyShroom();
     assert(scaredy.mState == STATE_READY && scaredy.mShootingCounter == 10);
+    scaredy.mShootingCounter = 0; scaredy.mLaunchCounter = 1;
+    scaredy.UpdateScaredyShroom();
+    assert(scaredy.mState == STATE_SCAREDYSHROOM_LOWERING);
+    assert(scaredy.animation == "anim_scared" && scaredy.mLaunchCounter == 150);
+    scaredy.TickShooter();
+    assert(scaredy.shooterTicks == 0);
+    scaredy.UpdateScaredyShroom();
+    assert(scaredy.mState == STATE_SCAREDYSHROOM_LOWERING);
+    app.body.mLoopCount = 1;
+    scaredy.UpdateScaredyShroom();
+    assert(scaredy.mState == STATE_SCAREDYSHROOM_SCARED && scaredy.animation == "anim_scaredidle");
+    scaredy.TickShooter();
+    assert(scaredy.shooterTicks == 0);
+    scaredy.UpdateScaredyShroom();
+    assert(scaredy.mState == STATE_SCAREDYSHROOM_SCARED);
+    threat.health = 0;
+    scaredy.UpdateScaredyShroom();
+    assert(scaredy.mState == STATE_SCAREDYSHROOM_RAISING && scaredy.animation == "anim_grow");
+    scaredy.TickShooter();
+    assert(scaredy.shooterTicks == 0);
+    scaredy.UpdateScaredyShroom();
+    assert(scaredy.mState == STATE_SCAREDYSHROOM_RAISING);
+    app.body.mLoopCount = 1;
+    scaredy.UpdateScaredyShroom();
+    assert(scaredy.mState == STATE_READY && scaredy.animation == "anim_idle");
     scaredy.TickShooter();
     assert(scaredy.shooterTicks == 1);
+    for (int x : {scaredy.mX - 161, scaredy.mX - 160, scaredy.mX + 120, scaredy.mX + 121}) {
+        threat = Zombie{&app, &board}; threat.mX = x;
+        scaredy.mState = STATE_READY; scaredy.mShootingCounter = 0;
+        scaredy.UpdateScaredyShroom();
+        const bool inside = x == scaredy.mX - 160 || x == scaredy.mX + 120;
+        assert((scaredy.mState == STATE_SCAREDYSHROOM_LOWERING) == inside);
+    }
+    for (int rowOffset : {-2, -1, 0, 1, 2}) {
+        threat = Zombie{&app, &board}; threat.mRow = scaredy.mRow + rowOffset;
+        scaredy.mState = STATE_READY;
+        scaredy.UpdateScaredyShroom();
+        assert((scaredy.mState == STATE_SCAREDYSHROOM_LOWERING) == (std::abs(rowOffset) <= 1));
+    }
+    for (int xOffset : {60, 100}) {
+        threat = Zombie{&app, &board};
+        threat.mRow = scaredy.mRow + 1; threat.mX = scaredy.mX + xOffset; threat.mY = scaredy.mY + 120;
+        scaredy.mState = STATE_READY;
+        scaredy.UpdateScaredyShroom();
+        assert((scaredy.mState == STATE_SCAREDYSHROOM_LOWERING) == (xOffset == 60));
+    }
+    for (int excluded : {0, 1, 2}) {
+        threat = Zombie{&app, &board};
+        threat.mDead = excluded == 0; threat.mMindControlled = excluded == 1;
+        if (excluded == 2) threat.health = 0;
+        scaredy.mState = STATE_READY;
+        scaredy.UpdateScaredyShroom();
+        assert(scaredy.mState == STATE_READY);
+    }
+    board.mZombies.clear();
+    scaredy.mState = STATE_READY; scaredy.mShootingCounter = 10;
+    scaredy.UpdateScaredyShroom();
+    assert(scaredy.mState == STATE_READY && scaredy.mShootingCounter == 10);
     Projectile pea{&app};
     pea.mProjectileType = scaredy.ShotType();
     scaredy.MarkShot(&pea);
@@ -295,7 +357,6 @@ int main() {
     recipient.sun = true;
     board.mPlants.push_back(&recipient);
     board.mPlants.push_back(&scaredy);
-    scaredy.Pulse();
     for (int tick = 0; tick < 2000; ++tick) scaredy.UpdateScaredyShroom();
     assert(scaredy.mState == STATE_READY);
     assert(recipient.mScaredyPulseStacks == 0 && recipient.mScaredyPulseSources.empty());
@@ -350,7 +411,8 @@ int main() {
     SyncSources(invalid, roundTrip);
     assert(invalid.mFailed);
     std::cout << "Passed: purple peas deal 10 damage, freeze for 0.7 seconds then slow for 1, "
-                 "respect immunities and Torchwood behavior; old pulse states recover, "
+                 "respect immunities and Torchwood behavior; nearby threats trigger cowering, "
+                 "shooting stays blocked through lowering/hiding/raising and resumes when safe; "
                  "no new damage/sun buffs are granted, and legacy bonuses have no effect; old saves migrate "
                  "without rejection, and invalid source data still fails.\n";
 }
