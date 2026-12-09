@@ -17,7 +17,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_POTATOMINE: return "Armed immediately in Adventure. Detonates twice before disappearing; survivors can trigger the second blast on the next tick.";
     case SEED_SNOWPEA: return "Each pea hits one zombie without piercing and chills eligible zombies centered on its hit tile. Normal chill immunities apply.";
     case SEED_CHOMPER: return "Repeatedly bites targets on its tile or anywhere ahead in its lane. Can hit vaulting Pole Vaulters; other airborne immunities remain.";
-    case SEED_REPEATER: return "Fires two 40-damage peas without piercing, with its original paired-shot timing (about 0.25 seconds apart). Can be upgraded to Gatling Pea.";
+    case SEED_REPEATER: return "Fires two 30-damage peas without piercing, with its original paired-shot timing (about 0.25 seconds apart). Can be upgraded to Gatling Pea.";
     case SEED_PUFFSHROOM: return "Short-range spore shooter. Planting a regular seed packet adds 25 sun to your bank.";
     case SEED_SUNSHROOM: return "Produces 25 sun while small and 50 when grown. Grows after 120 seconds awake.";
     case SEED_FUMESHROOM: return "Damages eligible zombies to the far end of its lane and bypasses screen doors. Cannot hit flying Balloons, tunneling Diggers or submerged Snorkels.";
@@ -32,7 +32,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_TANGLEKELP: return "Captures one zombie on land or in water, including submerged Snorkels. Sacrifices itself; roofs need a Flower Pot.";
     case SEED_JALAPENO: return "Single-use fire across its lane. Clears the lane's ice and ladders; normal targeting and fire-resistance rules apply.";
     case SEED_SPIKEWEED: return "Damages grounded enemies walking over it and punctures vehicles. Cannot be eaten; is sacrificed when destroying a vehicle.";
-    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater and Gatling fire peas deal 80 damage to one target without splash or piercing. Other fire peas splash but lose piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
+    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater fire peas deal 60 damage and Gatling fire peas deal 80 damage to one target without splash or piercing. Other fire peas splash but lose piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
     case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Protect it from crushing and attacks that bypass barriers.";
     case SEED_SEASHROOM: return "Water-only short-range spore shooter. Sleeps during the day.";
     case SEED_PLANTERN: return "Clears nearby fog, protecting plants in the cleared area from its 100 damage per second. Fog covers the entire screen, including the seed bank and menu. Support plant with no attack.";
@@ -50,7 +50,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_UMBRELLA: return "Protects its tile and the eight surrounding tiles against Bungees and basketballs.";
     case SEED_MARIGOLD: return "Produces a coin each cycle: 90% silver, 10% gold. Generates money, not sun.";
     case SEED_MELONPULT: return "Lobs melons with full direct damage and reduced splash to nearby eligible zombies in up to three lanes.";
-    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 40-damage peas per burst at a constant 1.5x attack speed, with no ramp or idle reset. Each pea hits one zombie without piercing. Side meter shows current speed.";
+    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 40-damage peas per burst at vanilla attack speed, with no ramp or idle reset. Each pea hits one zombie without piercing. Side meter shows current speed.";
     case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a 10-second purple sun. Does not grant an attack-speed aura.";
     case SEED_GLOOMSHROOM: return "Upgrade for Fume-shroom. Fires four close-range fumes per cycle around itself, hitting multiple eligible zombies and bypassing screen doors.";
     case SEED_CATTAIL: return "Upgrade for Lily Pad. Fires two homing spikes per cycle at eligible zombies across the lawn, including flying Balloons.";
@@ -90,7 +90,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     {
     case SEED_PEASHOOTER: case SEED_SNOWPEA: case SEED_PUFFSHROOM: case SEED_SEASHROOM: case SEED_CACTUS:
         aDamage = "20 per projectile"; aVolleyDamage = 20; break;
-    case SEED_REPEATER: aDamage = "40 per pea; 2 peas / burst"; aVolleyDamage = 80; break;
+    case SEED_REPEATER: aDamage = "30 per pea; 2 peas / burst"; aVolleyDamage = 60; break;
     case SEED_FUMESHROOM: aDamage = "30 per zombie / fume"; aVolleyDamage = 30; break;
     case SEED_SCAREDYSHROOM: aDamage = "10 per purple pea"; aVolleyDamage = 10; break;
     case SEED_THREEPEATER: aDamage = "40 direct + 20 splash"; aVolleyDamage = 60; break;
@@ -137,12 +137,11 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     if (aVolleyDamage > 0)
     {
         const int aRate = aTuning && aTuning->launchRate ? aTuning->launchRate : aDefinition.mLaunchRate;
-        const double aSpeed = theSeed == SEED_GATLINGPEA ? 1.5 : 1.0;
-        const double aBaseDPS = aVolleyDamage * 100 * aSpeed / (aRate - 7.0);
+        const double aBaseDPS = aVolleyDamage * 100 / (aRate - 7.0);
         aDPS = std::format("~{:.1f}", aBaseDPS);
-        aCadence = std::format("Cycle: {:.2f}-{:.2f} s\n", (aRate - 14) / (100.0 * aSpeed), aRate / (100.0 * aSpeed));
+        aCadence = std::format("Cycle: {:.2f}-{:.2f} s\n", (aRate - 14) / 100.0, aRate / 100.0);
         if (theSeed == SEED_GATLINGPEA)
-            aDPS += " direct (constant 1.5x speed)";
+            aDPS += " direct (vanilla speed)";
         else if (theSeed == SEED_THREEPEATER) aDPS += " per lane's main target";
         else if (theSeed == SEED_SPLITPEA) aDPS += std::format(" front / {:.1f} rear", aBaseDPS * 2);
         else if (theSeed == SEED_STARFRUIT) aDPS += " per star direction";

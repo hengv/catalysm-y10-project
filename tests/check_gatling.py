@@ -253,7 +253,7 @@ int main() {
     for (int withAura : {0,1}) {
         board.mPlants = withAura ? std::vector<Plant*>{&twin} : std::vector<Plant*>{};
         Plant sustained{&board,&app};
-        const uint32_t expectedRate = 300;
+        const uint32_t expectedRate = 200;
         assert(sustained.AttackSpeedUnits() == expectedRate);
         for (int tick=1; tick<=2000; ++tick) {
             sustained.Tick();
@@ -276,7 +276,7 @@ int main() {
     for (uint32_t oldRamp : {0, 700, 1500}) for (uint32_t oldIdle : {0, 100, 500}) {
         Plant legacyRate{&board,&app};
         legacyRate.mGatlingFireTicks = oldRamp; legacyRate.mGatlingIdleTicks = oldIdle;
-        assert(legacyRate.AttackSpeedUnits() == 300);
+        assert(legacyRate.AttackSpeedUnits() == 200);
     }
 
     Zombie first, second, third, fourth, immune;
@@ -332,7 +332,7 @@ int main() {
         first.health = second.health = third.health = 1000;
         Projectile pea = repeater.shots.front();
         pea.mScaredyPulseStacks = stacks;
-        assert(pea.GetProjectileDef().mDamage == 40);
+        assert(pea.GetProjectileDef().mDamage == 30);
         assert(pea.FindCollisionTarget() == &first);
         Projectile resumedPea = pea;
         PortableSaveContext writeRepeater; writeRepeater.mReading = false;
@@ -341,7 +341,7 @@ int main() {
         SyncProjectileExtras(readRepeater, resumedPea);
         assert(!resumedPea.mDead && resumedPea.FindCollisionTarget() == &first);
         resumedPea.Hit(&first);
-        const int expected = 40;
+        const int expected = 30;
         assert(resumedPea.mDead && first.health == 1000-expected && second.health == 1000);
         assert(third.health == 1000 && fourth.health == 1000);
     }
@@ -350,9 +350,9 @@ int main() {
     board.mZombies = {&first,&second,&third,&fourth};
     Projectile firePea = repeater.shots.front();
     firePea.mProjectileType = PROJECTILE_FIREBALL;
-    assert(firePea.GetProjectileDef().mDamage == 80 && !firePea.IsSplashDamage(&first));
+    assert(firePea.GetProjectileDef().mDamage == 60 && !firePea.IsSplashDamage(&first));
     firePea.Hit(&first);
-    assert(firePea.mDead && first.health == 920 && second.health == 1000 && third.health == 1000 && fourth.health == 1000 && !first.cold);
+    assert(firePea.mDead && first.health == 940 && second.health == 1000 && third.health == 1000 && fourth.health == 1000 && !first.cold);
     snowPea = snow.shots.front(); snowPea.mProjectileType = PROJECTILE_SNOWPEA;
     for (const Projectile& templatePea : {repeater.shots.front(),gun.shots.front(),snowPea}) for (int previousHits : {0, 1, 2}) {
         Projectile olderRepeater = templatePea;
@@ -380,7 +380,7 @@ int main() {
     assert(!reading.mFailed && loaded.mGatlingFireTicks == 999 && loaded.mGatlingIdleTicks == 123);
     PortableSaveContext old; Plant legacy{&board,&app}; SyncGatling(old,legacy);
     assert(!old.mFailed && legacy.mGatlingFireTicks == 0 && legacy.mGatlingIdleTicks == 500);
-    assert(loaded.AttackSpeedUnits() == 300 && legacy.AttackSpeedUnits() == 300);
+    assert(loaded.AttackSpeedUnits() == 200 && legacy.AttackSpeedUnits() == 200);
     Projectile oldProjectile{&board,&app}; PortableSaveContext oldProjectileSave;
     oldProjectileSave.reader.values = {0};
     SyncProjectileExtras(oldProjectileSave, oldProjectile);
@@ -397,14 +397,14 @@ int main() {
         assert(draws.size() == 2 && draws[0].mX == 70 && draws[0].mHeight == 40);
         assert(draws[1].mHeight == 36);
         assert(draws[1].mY + draws[1].mHeight == 52);
-        assert(meterText == "1.50x");
+        assert(meterText == "1.00x");
     }
     draws.clear(); gun.onBoard = false; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.onBoard = true; gun.mSquished = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
-    std::cout << "Passed: six-shot Gatling and two-shot Repeater deal 40 damage without piercing; "
-                 "80 Torchwood damage without splash; single-hit Snow Peas; Peashooter piercing preserved; "
-                 "constant 1.5x Gatling speed without a Twin aura; "
+    std::cout << "Passed: six-shot Gatling deals 40 and two-shot Repeater deals 30 damage per pea without piercing; "
+                 "80/60 Gatling/Repeater Torchwood damage without splash; single-hit Snow Peas; Peashooter piercing preserved; "
+                 "vanilla Gatling speed without a Twin aura; "
                  "pause, gaps, Scaredy buffs, legacy projectile migration and speed meter.\n";
 }
 """

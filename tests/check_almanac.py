@@ -167,7 +167,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUFFSHROOM), "gain 25 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TANGLEKELP), "Recharge: 20 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "Recharge: 50 s");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "251.7 direct (constant 1.5x speed)");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "167.8 direct (vanilla speed)");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "40 per pea; 6 peas / burst");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "20 per target / active purple sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 250 sun");
@@ -176,7 +176,8 @@ int main() {
     auto dolphin = Cataclysm::ZombieAlmanacDescription(ZOMBIE_DOLPHIN_RIDER);
     Has(dolphin, "Health: 2500 HP total"); Has(dolphin, "Immune until");
     Has(dolphin, "6x vanilla after landing"); Has(dolphin, "600 plant HP/s after landing");
-    assert(std::abs(DPS(SEED_REPEATER) - 80 / 1.43) < 0.06);
+    Has(Cataclysm::PlantAlmanacDescription(SEED_REPEATER), "30 per pea; 2 peas / burst");
+    assert(std::abs(DPS(SEED_REPEATER) - 60 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_FUMESHROOM), "30 per zombie / fume");
     assert(std::abs(DPS(SEED_FUMESHROOM) - 30 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_SCAREDYSHROOM), "10 per purple pea");

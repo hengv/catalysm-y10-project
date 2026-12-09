@@ -2685,11 +2685,7 @@ int Plant::DamageWithScaredyPulse(int theDamage) const
 
 uint32_t Plant::AttackSpeedUnits() const
 {
-	// Each unit contributes 0.5% of the base cadence.
-	uint32_t aRate = ATTACK_RATE_SCALE;
-	if (mSeedType == SEED_GATLINGPEA)
-		aRate = static_cast<uint32_t>(static_cast<uint64_t>(aRate) * 3 / 2);
-	return aRate;
+	return ATTACK_RATE_SCALE;
 }
 
 float Plant::AttackAnimationSpeedMultiplier() const
