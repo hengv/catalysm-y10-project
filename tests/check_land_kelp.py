@@ -208,6 +208,37 @@ int main() {
     board.mPlants = {&kelp};
     for (auto& col : board.mGridSquareType)
         std::fill(std::begin(col), std::end(col), GRIDSQUARE_GRASS);
+    Plant scaredy{&board, &app}; scaredy.mSeedType = SEED_SCAREDYSHROOM;
+    assert(board.CanPlantAt(4, 2, SEED_SCAREDYSHROOM) == PLANTING_OK);
+    board.plants.mNormalPlant = &kelp;
+    assert(board.CanPlantAt(4, 2, SEED_SCAREDYSHROOM) == PLANTING_NOT_HERE);
+    board.plants.mNormalPlant = nullptr;
+    board.plants.mScaredySupport = &scaredy;
+    for (SeedType seed : {SEED_PEASHOOTER, SEED_FUMESHROOM, SEED_TANGLEKELP,
+                          SEED_SCAREDYSHROOM, SEED_CATTAIL, SEED_GATLINGPEA})
+        assert(board.CanPlantAt(4, 2, seed) == PLANTING_NOT_HERE);
+    app.mEasyPlantingCheat = true;
+    assert(board.CanPlantAt(4, 2, SEED_PEASHOOTER) == PLANTING_NOT_HERE);
+    app.mEasyPlantingCheat = false;
+    assert(board.CanPlantAt(4, 2, SEED_PUMPKINSHELL) == PLANTING_OK);
+    board.plants = {};
+    for (bool water : {false, true}) {
+        board.roof = !water;
+        board.mGridSquareType[4][2] = water ? GRIDSQUARE_POOL : GRIDSQUARE_GRASS;
+        assert(board.CanPlantAt(4, 2, SEED_SCAREDYSHROOM) ==
+               (water ? PLANTING_NOT_ON_WATER : PLANTING_NEEDS_POT));
+        Plant support{&board, &app}; support.mSeedType = water ? SEED_LILYPAD : SEED_FLOWERPOT;
+        board.plants.mUnderPlant = &support;
+        assert(board.CanPlantAt(4, 2, SEED_SCAREDYSHROOM) == PLANTING_OK);
+        board.plants.mNormalPlant = &kelp;
+        assert(board.CanPlantAt(4, 2, SEED_SCAREDYSHROOM) == PLANTING_NOT_HERE);
+        board.plants.mNormalPlant = nullptr;
+        board.plants.mScaredySupport = &scaredy;
+        assert(board.CanPlantAt(4, 2, SEED_PEASHOOTER) == PLANTING_NOT_HERE);
+        board.plants = {};
+    }
+    board.roof = false;
+    board.mGridSquareType[4][2] = GRIDSQUARE_GRASS;
     assert(board.CanPlantAt(4, 2, SEED_TANGLEKELP) == PLANTING_OK);
     assert(board.CanPlantAt(4, 2, SEED_LILYPAD) == PLANTING_ONLY_IN_POOL);
     assert(board.CanPlantAt(4, 2, SEED_SEASHROOM) == PLANTING_ONLY_IN_POOL);
@@ -356,7 +387,7 @@ int main() {
     kelp.mTargetZombieID = board.ZombieGetID(&edge[10]);
     kelp.KillTangleKelpTargets();
     assert(edge[10].kills == 0 && kelp.mTargetZombieID == ZOMBIEID_NULL);
-    std::cout << "Passed: land/water/roof planting, occupied tiles and hazards, "
+    std::cout << "Passed: Scaredy-shroom non-stacking, land/water/roof planting, occupied tiles and hazards, "
                  "land and submerged targets, normal immunities/range, and "
                  "one-target land and water grabs and saved grab/kill lifecycle.\n";
 }

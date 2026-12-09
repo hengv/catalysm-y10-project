@@ -3004,8 +3004,7 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
 		return PlantingReason::PLANTING_ONLY_ON_GROUND;
 	}
 
-	if (aPlantOnLawn.mScaredySupport &&
-		(theSeedType == SeedType::SEED_SCAREDYSHROOM || theSeedType == SeedType::SEED_CATTAIL))
+	if (aPlantOnLawn.mScaredySupport)
 	{
 		return PlantingReason::PLANTING_NOT_HERE;
 	}
@@ -3034,11 +3033,6 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
 				return PlantingReason::PLANTING_NOT_HERE;
 			}
 		}
-	}
-
-	if (theSeedType == SeedType::SEED_SCAREDYSHROOM)
-	{
-		return PlantingReason::PLANTING_OK;
 	}
 
 	if (aNormalPlant)

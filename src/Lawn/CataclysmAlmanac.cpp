@@ -23,7 +23,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_FUMESHROOM: return "Damages eligible zombies to the far end of its lane and bypasses screen doors. Cannot hit flying Balloons, tunneling Diggers or submerged Snorkels.";
     case SEED_GRAVEBUSTER: return "Single-use grave removal. Plant directly on a gravestone to clear that tile.";
     case SEED_HYPNOSHROOM: return "When awake, instantly kills the zombie that bites it and is consumed. Does not convert that zombie.";
-    case SEED_SCAREDYSHROOM: return "Shares a tile with one other plant. Every 10 seconds grants nearby plants +5% damage and sun-production speed: +100% per source, +600% total. Earned bonuses persist.";
+    case SEED_SCAREDYSHROOM: return "Cannot share a tile with another main plant. Every 10 seconds grants nearby plants +5% damage and sun-production speed: +100% per source, +600% total. Earned bonuses persist.";
     case SEED_ICESHROOM: return "Single-use board-wide chill and freeze. Deals 20 damage to freeze-eligible zombies; freeze duration depends on prior chill and water. Normal immunities apply.";
     case SEED_DOOMSHROOM: return "Single-use blast across the lawn using Jalapeno-style burn behavior. Leaves no crater, but destroys plants sharing its tile. Normal target restrictions apply.";
     case SEED_LILYPAD: return "Water-only platform for a land plant. Required to upgrade to Cattail.";
