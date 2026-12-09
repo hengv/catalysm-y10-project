@@ -47,7 +47,6 @@
 #include <algorithm>
 #include <format>
 
-static constexpr int SCAREDY_PULSE_INTERVAL = 1000;
 
 constinit const PlantDefinition gPlantDefs[SeedType::NUM_SEED_TYPES] = {
 	{ .mSeedType = SeedType::SEED_PEASHOOTER,        .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_PEASHOOTER,    .mPacketIndex = 0,  .mSeedCost = 100, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "PEASHOOTER" },
@@ -456,7 +455,7 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 		break;
 	case SeedType::SEED_SCAREDYSHROOM:
 		mState = PlantState::STATE_READY;
-		mStateCountdown = SCAREDY_PULSE_INTERVAL;
+		mStateCountdown = 0;
 		break;
 	case SeedType::SEED_COBCANNON:
 		if (IsInPlay())
@@ -1383,61 +1382,13 @@ void Plant::UpdateSpikeweed()
 
 void Plant::UpdateScaredyShroom()
 {
-	Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
-	if (mState == PlantState::STATE_READY)
-	{
-		if (mStateCountdown == 0 && mShootingCounter == 0)
-		{
-			mStateCountdown = SCAREDY_PULSE_INTERVAL;
-			mState = PlantState::STATE_SCAREDYSHROOM_LOWERING;
-			PlayBodyReanim("anim_scared", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 10, 18.0f);
-		}
-	}
-	else if (mState == PlantState::STATE_SCAREDYSHROOM_LOWERING)
-	{
-		if (aBodyReanim->mLoopCount > 0)
-		{
-			mState = PlantState::STATE_SCAREDYSHROOM_RAISING;
-			PlayBodyReanim("anim_grow", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 10, 18.0f);
-		}
-	}
-	else if (mState == PlantState::STATE_SCAREDYSHROOM_RAISING && aBodyReanim->mLoopCount > 0)
+	// Resume older saves without finishing the removed buff-pulse animation.
+	if (mState != PlantState::STATE_READY)
 	{
 		mState = PlantState::STATE_READY;
-		PlayIdleAnim(RandRangeFloat(10.0f, 15.0f));
-		mApp->PlayFoley(FoleyType::FOLEY_PLANTGROW);
-		for (Plant* aPlant : mBoard->mPlants)
-		{
-			const int aLastColumn = aPlant->mPlantCol + (aPlant->mSeedType == SEED_COBCANNON);
-			const int aNearestColumn = std::clamp(mPlantCol, aPlant->mPlantCol, aLastColumn);
-			const int aColumnDistance = std::abs(aNearestColumn - mPlantCol);
-			const int aRowDistance = std::abs(aPlant->mRow - mRow);
-			if (aPlant == this || aPlant->mDead || aPlant->mSquished || aPlant->mPlantHealth <= 0 || !aPlant->mIsOnBoard ||
-				aPlant->mOnBungeeState != NOT_ON_BUNGEE || aColumnDistance > 1 || aRowDistance > 1)
-				continue;
-
-			// Retired sources keep their earned bonus but no longer need a cap record.
-			std::erase_if(aPlant->mScaredyPulseSources, [&](const ScaredyPulseSource& theSource)
-			{
-				const Plant* aSource = mBoard->mPlants.DataArrayTryToGet(theSource.mPlantID);
-				return !aSource || aSource->mDead;
-			});
-			const uint32_t aSourceID = mBoard->mPlants.DataArrayGetID(this);
-			auto aSource = std::find_if(aPlant->mScaredyPulseSources.begin(), aPlant->mScaredyPulseSources.end(),
-				[&](const ScaredyPulseSource& theSource) { return theSource.mPlantID == aSourceID; });
-			if (aSource == aPlant->mScaredyPulseSources.end())
-			{
-				aPlant->mScaredyPulseSources.push_back({aSourceID, 0});
-				aSource = std::prev(aPlant->mScaredyPulseSources.end());
-			}
-			if (aSource->mStacks >= Cataclysm::SCAREDY_PULSE_MAX_STACKS ||
-				aPlant->mScaredyPulseStacks >= Cataclysm::SCAREDY_PULSE_TOTAL_MAX_STACKS)
-				continue;
-
-			++aSource->mStacks;
-			++aPlant->mScaredyPulseStacks;
-			aPlant->mEatenFlashCountdown = std::max(aPlant->mEatenFlashCountdown, 15);
-		}
+		mStateCountdown = 0;
+		mShootingCounter = 0;
+		PlayIdleAnim(12.0f);
 	}
 }
 
@@ -2692,13 +2643,6 @@ int Plant::DamageWithScaredyPulse(int theDamage) const
 uint32_t Plant::AttackSpeedUnits() const
 {
 	// Each unit contributes 0.5% of the base cadence.
-	if (MakesSun())
-	{
-		const uint64_t aRate = ATTACK_RATE_SCALE *
-			(100ULL + Cataclysm::ScaredyPulseBonusPercent(mScaredyPulseStacks)) / 100;
-		return static_cast<uint32_t>(std::min(aRate, static_cast<uint64_t>(UINT32_MAX - UINT16_MAX)));
-	}
-
 	uint32_t aRate = ATTACK_RATE_SCALE;
 	if (mSeedType == SEED_GATLINGPEA)
 		aRate = static_cast<uint32_t>(static_cast<uint64_t>(aRate) * 3 / 2);
@@ -2847,8 +2791,7 @@ void Plant::UpdateAbilities()
 	else if (mSeedType == SeedType::SEED_TANGLEKELP)                                            UpdateTanglekelp();
 	else if (mSeedType == SeedType::SEED_SCAREDYSHROOM)                                         UpdateScaredyShroom();
 
-	if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER &&
-		(mSeedType != SEED_SCAREDYSHROOM || (mState == STATE_READY && mStateCountdown > 0)))
+	if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER)
 	{
 		for (int i = 0; i < anAttackTicks; ++i)
 			UpdateShooter();

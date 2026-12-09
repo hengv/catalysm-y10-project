@@ -29,15 +29,15 @@ def block(text, marker):
 
 
 save_tail = block(save, "static void SyncPlantTailPortable(")
-source_tail = save_tail[save_tail.index("\t// Older saves retain their total bonus;"):
+source_tail = save_tail[save_tail.index("\t// Read legacy buff records"):
                         save_tail.index("\n\tif (!theContext.mReading",
-                                        save_tail.index("thePlant.mScaredyPulseStacks = std::min"))]
+                                        save_tail.index("thePlant.mScaredyPulseSources.clear()"))]
 fire = block(plant, "void Plant::Fire(")
 marking = fire[fire.index("\tif (mSeedType == SEED_SCAREDYSHROOM)"):
                fire.index("\tif (mSeedType == SEED_PEASHOOTER &&")]
 abilities = block(plant, "void Plant::UpdateAbilities()")
 restore_shooter = block(abilities, "if (mSeedType == SEED_SCAREDYSHROOM &&")
-shooting_gate = block(abilities, "if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER &&")
+shooting_gate = block(abilities, "if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER)")
 definition = next(line.strip().rstrip(",") for line in plant.splitlines()
                   if ".mSeedType = SeedType::SEED_SCAREDYSHROOM," in line)
 torchwood_guard = block(projectile, "void Projectile::ConvertToFireball(").split(
@@ -62,7 +62,6 @@ const PlantDefinition& GetPlantDefinition(SeedType seed) {
     static const PlantDefinition definition = """ + definition + r""";
     return definition;
 }
-constexpr int SCAREDY_PULSE_INTERVAL = 1000;
 constexpr uint32_t DATA_ARRAY_MAX_SIZE = 65536;
 enum class FoleyType { FOLEY_PLANTGROW, FOLEY_FROZEN };
 struct Reanimation { int mLoopCount = 1; };
@@ -245,17 +244,15 @@ int main() {
     scaredy.RestoreShooter();
     assert(scaredy.mSubclass == SUBCLASS_SHOOTER && scaredy.mLaunchRate == 150);
     assert(scaredy.mState == STATE_SCAREDYSHROOM_LOWERING);
-    scaredy.TickShooter();
-    assert(scaredy.shooterTicks == 0);
-    scaredy.mState = STATE_READY; scaredy.mStateCountdown = 0; scaredy.mShootingCounter = 10;
+    for (PlantState oldState : {STATE_SCAREDYSHROOM_LOWERING, STATE_SCAREDYSHROOM_RAISING,
+                               STATE_SCAREDYSHROOM_SCARED}) {
+        scaredy.mState = oldState; scaredy.mStateCountdown = 100; scaredy.mShootingCounter = 10;
+        scaredy.UpdateScaredyShroom();
+        assert(scaredy.mState == STATE_READY && scaredy.mStateCountdown == 0 && scaredy.mShootingCounter == 0);
+    }
+    scaredy.mShootingCounter = 10;
     scaredy.UpdateScaredyShroom();
-    assert(scaredy.mState == STATE_READY);
-    scaredy.TickShooter();
-    assert(scaredy.shooterTicks == 0);
-    scaredy.mShootingCounter = 0;
-    scaredy.UpdateScaredyShroom();
-    assert(scaredy.mState == STATE_SCAREDYSHROOM_LOWERING);
-    scaredy.mState = STATE_READY; scaredy.mStateCountdown = 500;
+    assert(scaredy.mState == STATE_READY && scaredy.mShootingCounter == 10);
     scaredy.TickShooter();
     assert(scaredy.shooterTicks == 1);
     Projectile pea{&app};
@@ -267,18 +264,18 @@ int main() {
     Zombie target{&app, &board};
     pea.Hit(&target);
     assert(pea.mDead && target.health == 990 && target.hits == 1);
-    assert(target.mIceTrapCounter == 50 && target.mChilledCounter == 200);
-    for (int tick = 0; tick < 49; ++tick) target.TickCold();
-    assert(target.mIceTrapCounter == 1 && target.mChilledCounter == 151);
+    assert(target.mIceTrapCounter == 70 && target.mChilledCounter == 170);
+    for (int tick = 0; tick < 69; ++tick) target.TickCold();
+    assert(target.mIceTrapCounter == 1 && target.mChilledCounter == 101);
     target.TickCold();
-    assert(target.mIceTrapCounter == 0 && target.mChilledCounter == 150);
-    for (int tick = 0; tick < 149; ++tick) target.TickCold();
+    assert(target.mIceTrapCounter == 0 && target.mChilledCounter == 100);
+    for (int tick = 0; tick < 99; ++tick) target.TickCold();
     assert(target.mChilledCounter == 1);
     target.TickCold();
     assert(target.mChilledCounter == 0);
-    target.mIceTrapCounter = 25; target.mChilledCounter = 175;
+    target.mIceTrapCounter = 35; target.mChilledCounter = 135;
     pea.Hit(&target);
-    assert(target.mIceTrapCounter == 50 && target.mChilledCounter == 200);
+    assert(target.mIceTrapCounter == 70 && target.mChilledCounter == 170);
     target.mIceTrapCounter = 600; target.mChilledCounter = 1300;
     pea.Hit(&target);
     assert(target.mIceTrapCounter == 600 && target.mChilledCounter == 1300);
@@ -287,62 +284,26 @@ int main() {
     assert(immune.health == 990 && immune.mIceTrapCounter == 0 && immune.mChilledCounter == 0);
     Zombie jumping{&app, &board}; jumping.mZombiePhase = PHASE_POLEVAULTER_IN_VAULT;
     pea.Hit(&jumping);
-    assert(jumping.mIceTrapCounter == 0 && jumping.mChilledCounter == 150);
+    assert(jumping.mIceTrapCounter == 0 && jumping.mChilledCounter == 100);
     Zombie protectedZombie{&app, &board}; protectedZombie.eligible = false;
     pea.Hit(&protectedZombie);
     assert(protectedZombie.health == 1000 && protectedZombie.mIceTrapCounter == 0 && protectedZombie.mChilledCounter == 0);
     Zombie buffedTarget{&app, &board}; pea.mScaredyPulseStacks = 20;
     pea.Hit(&buffedTarget);
-    assert(buffedTarget.health == 980 && buffedTarget.mIceTrapCounter == 50 && buffedTarget.mChilledCounter == 200);
+    assert(buffedTarget.health == 990 && buffedTarget.mIceTrapCounter == 70 && buffedTarget.mChilledCounter == 170);
     Plant recipient{&board, &app, 1};
     recipient.sun = true;
-    std::vector<Plant> donors;
-    donors.reserve(8);
-    for (int i = 0; i < 8; ++i) {
-        donors.push_back(Plant{&board, &app, static_cast<uint32_t>(i + 2)});
-        donors.back().mSeedType = SEED_SCAREDYSHROOM;
-        donors.back().mPlantCol = 2 + i % 3;
-        donors.back().mRow = 1 + i / 3;
-    }
     board.mPlants.push_back(&recipient);
-    for (Plant& donor : donors) board.mPlants.push_back(&donor);
-
-    for (int pulse = 0; pulse < 9; ++pulse) donors[0].Pulse();
-    assert(recipient.mScaredyPulseStacks == 9);
-    assert(recipient.DamageWithScaredyPulse(20) == 29);
-    assert(recipient.AttackSpeedUnits() == 290);
-    donors[0].Pulse();
-    for (int pulse = 0; pulse < 30; ++pulse) donors[0].Pulse();
-    assert(recipient.mScaredyPulseStacks == 10);
-    assert(recipient.mScaredyPulseSources.front().mStacks == 10);
-    assert(recipient.DamageWithScaredyPulse(20) == 30);
-    assert(recipient.AttackSpeedUnits() == 300);
-
-    for (int source = 1; source < 8; ++source)
-        for (int pulse = 0; pulse < 30; ++pulse) donors[source].Pulse();
-    assert(recipient.mScaredyPulseStacks == 40);
-    assert(recipient.DamageWithScaredyPulse(20) == 60);
-    assert(recipient.AttackSpeedUnits() == 600);
-    for (const auto& source : recipient.mScaredyPulseSources)
-        assert(source.mStacks <= 10);
-    assert(recipient.mScaredyPulseSources[3].mStacks == 10);
-    assert(recipient.mScaredyPulseSources[4].mStacks == 0);
-    assert(recipient.mScaredyPulseSources[6].mStacks == 0);
-    assert(recipient.mScaredyPulseSources[7].mStacks == 0);
-
-    donors[0].mDead = true;
-    Plant replacement{&board, &app, 100};
-    replacement.mSeedType = SEED_SCAREDYSHROOM;
-    board.mPlants.push_back(&replacement);
-    for (int pulse = 0; pulse < 30; ++pulse) replacement.Pulse();
-    assert(recipient.mScaredyPulseStacks == 40);
-    assert(recipient.DamageWithScaredyPulse(20) == 60);
-    assert(recipient.AttackSpeedUnits() == 600);
-
-    // Old in-flight projectiles and unattributed stacks use the same total limit.
-    assert(Cataclysm::ScaredyPulseDamage(20, UINT32_MAX) == 60);
+    board.mPlants.push_back(&scaredy);
+    scaredy.Pulse();
+    for (int tick = 0; tick < 2000; ++tick) scaredy.UpdateScaredyShroom();
+    assert(scaredy.mState == STATE_READY);
+    assert(recipient.mScaredyPulseStacks == 0 && recipient.mScaredyPulseSources.empty());
+    assert(recipient.mEatenFlashCountdown == 0);
     recipient.mScaredyPulseStacks = UINT32_MAX;
-    assert(recipient.AttackSpeedUnits() == 600);
+    assert(recipient.DamageWithScaredyPulse(20) == 20);
+    assert(recipient.AttackSpeedUnits() == 200);
+    assert(Cataclysm::ScaredyPulseDamage(20, UINT32_MAX) == 20);
     assert(Cataclysm::ScaredyPulseDamage(20, 0) == 20);
 
     for (uint32_t oldStacks : {20U, 50U}) {
@@ -352,8 +313,7 @@ int main() {
         oldSave.reader.values = {1, 2, oldStacks};
         SyncSources(oldSave, oldSource);
         assert(!oldSave.mFailed);
-        assert(oldSource.mScaredyPulseStacks == 10);
-        assert(oldSource.mScaredyPulseSources[0].mStacks == 10);
+        assert(oldSource.mScaredyPulseStacks == 0 && oldSource.mScaredyPulseSources.empty());
     }
 
     Plant oldCombined{&board, &app, 201};
@@ -365,15 +325,14 @@ int main() {
         combinedSave.reader.values.push_back(50);
     }
     SyncSources(combinedSave, oldCombined);
-    assert(!combinedSave.mFailed && oldCombined.mScaredyPulseStacks == 40);
-    for (const auto& source : oldCombined.mScaredyPulseSources)
-        assert(source.mStacks == 10);
+    assert(!combinedSave.mFailed && oldCombined.mScaredyPulseStacks == 0);
+    assert(oldCombined.mScaredyPulseSources.empty());
 
     Plant unattributed{&board, &app, 202};
     unattributed.mScaredyPulseStacks = 300;
     PortableSaveContext legacySave;
     SyncSources(legacySave, unattributed);
-    assert(!legacySave.mFailed && unattributed.mScaredyPulseStacks == 40);
+    assert(!legacySave.mFailed && unattributed.mScaredyPulseStacks == 0);
 
     PortableSaveContext writer;
     writer.mReading = false;
@@ -383,17 +342,16 @@ int main() {
     Plant roundTrip{&board, &app, 203};
     roundTrip.mScaredyPulseStacks = oldCombined.mScaredyPulseStacks;
     SyncSources(reloaded, roundTrip);
-    assert(!reloaded.mFailed && roundTrip.mScaredyPulseStacks == 40);
-    assert(roundTrip.mScaredyPulseSources.size() == 7);
+    assert(!reloaded.mFailed && roundTrip.mScaredyPulseStacks == 0);
+    assert(roundTrip.mScaredyPulseSources.empty());
 
     PortableSaveContext invalid;
     invalid.reader.values = {1, 2, 51};
     SyncSources(invalid, roundTrip);
     assert(invalid.mFailed);
-    std::cout << "Passed: purple peas deal 10 base damage, freeze for 0.5 seconds then slow for 1.5, "
-                 "respect immunities, preserve Torchwood behavior and shooting/pulse states; "
-                 "+50% per source, +200% total for damage and sun speed; "
-                 "replacement sources cannot exceed the total; old saves migrate "
+    std::cout << "Passed: purple peas deal 10 damage, freeze for 0.7 seconds then slow for 1, "
+                 "respect immunities and Torchwood behavior; old pulse states recover, "
+                 "no new damage/sun buffs are granted, and legacy bonuses have no effect; old saves migrate "
                  "without rejection, and invalid source data still fails.\n";
 }
 """

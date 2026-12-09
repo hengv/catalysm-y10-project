@@ -298,7 +298,7 @@ int main() {
         assert(!loadedPea.mDead && loadedPea.FindCollisionTarget() == &first);
         loadedPea.Hit(&first);
         assert(loadedPea.mDead);
-        const int expected = ((fireball ? 80 : 40) * (100 + 5 * std::min(stacks, 40U)) + 50) / 100;
+        const int expected = fireball ? 80 : 40;
         assert(first.health == 1000 - expected && second.health == 1000 && third.health == 1000);
         assert(first.hits == 1 && second.hits == 0 && third.hits == 0 && fourth.hits == 0 && immune.hits == 0);
         if (fireball) assert(!first.cold && second.cold && third.cold);
@@ -341,7 +341,7 @@ int main() {
         SyncProjectileExtras(readRepeater, resumedPea);
         assert(!resumedPea.mDead && resumedPea.FindCollisionTarget() == &first);
         resumedPea.Hit(&first);
-        const int expected = stacks == 0 ? 40 : 80;
+        const int expected = 40;
         assert(resumedPea.mDead && first.health == 1000-expected && second.health == 1000);
         assert(third.health == 1000 && fourth.health == 1000);
     }

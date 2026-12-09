@@ -981,7 +981,7 @@ static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePla
 	}
 	thePlant.mAttackAnimationRate = std::max(Plant::ATTACK_RATE_SCALE, aRate);
 	thePlant.mAttackTickRemainder = static_cast<uint16_t>(aTickRemainder % Plant::ATTACK_RATE_SCALE);
-	// Older saves retain their total bonus; source attribution starts with new pulses.
+	// Read legacy buff records to preserve the portable save layout.
 	if (!theContext.mReading || !theContext.mReader->AtEnd())
 	{
 		uint32_t aCount = static_cast<uint32_t>(thePlant.mScaredyPulseSources.size());
@@ -1004,16 +1004,13 @@ static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePla
 				theContext.mFailed = true;
 				return;
 			}
-			if (theContext.mReading && aSource.mStacks > Cataclysm::SCAREDY_PULSE_MAX_STACKS)
-			{
-				const uint32_t anExcess = aSource.mStacks - Cataclysm::SCAREDY_PULSE_MAX_STACKS;
-				thePlant.mScaredyPulseStacks -= std::min(thePlant.mScaredyPulseStacks, anExcess);
-				aSource.mStacks = Cataclysm::SCAREDY_PULSE_MAX_STACKS;
-			}
 		}
 	}
 	if (theContext.mReading)
-		thePlant.mScaredyPulseStacks = std::min(thePlant.mScaredyPulseStacks, Cataclysm::SCAREDY_PULSE_TOTAL_MAX_STACKS);
+	{
+		thePlant.mScaredyPulseStacks = 0;
+		thePlant.mScaredyPulseSources.clear();
+	}
 	if (!theContext.mReading || !theContext.mReader->AtEnd())
 	{
 		for (ZombieID& aTarget : thePlant.mKelpExtraTargetIDs)
@@ -1066,6 +1063,8 @@ static void SyncProjectileTailPortable(PortableSaveContext& theContext, Projecti
 	theContext.SyncInt32(theProjectile.mLastPortalX);
 	if (!theContext.mReading || !theContext.mReader->AtEnd())
 		theContext.SyncUInt32(theProjectile.mScaredyPulseStacks);
+	if (theContext.mReading)
+		theProjectile.mScaredyPulseStacks = 0;
 	if (!theContext.mReading || !theContext.mReader->AtEnd())
 		SyncEnumU32(theContext, theProjectile.mFirstPiercedZombieID);
 	if (theContext.mReading &&

@@ -201,10 +201,9 @@ int main() {
         pea.mDamageRangeFlags = 1 | Projectile::CATACLYSM_THREEPEATER;
         pea.mScaredyPulseStacks = stacks;
         pea.Impact(&target);
-        const int multiplier = 1 + std::min(stacks, 40U) / 20;
-        assert((target.damages == std::vector<int>{40 * multiplier, 20 * multiplier}));
-        assert((left.damages == std::vector<int>{20 * multiplier}));
-        assert((right.damages == std::vector<int>{20 * multiplier}));
+        assert((target.damages == std::vector<int>{40, 20}));
+        assert((left.damages == std::vector<int>{20}));
+        assert((right.damages == std::vector<int>{20}));
         for (Zombie* untouched : {&outside, &otherRow, &dead, &excluded}) assert(untouched->damages.empty());
     }
     Board crowd;
@@ -227,7 +226,7 @@ int main() {
     std::cout << "Passed: five lanes from every planting row, Pool/Fog split, "
                  "far-lane acquisition and fan trajectories; 40+20 direct hits, "
                  "same-lane two-tile splash bounds, uncapped crowd damage, "
-                 "Scaredy bonuses and Torchwood behavior; other peas unchanged.\n";
+                 "legacy Scaredy bonuses ignored and Torchwood behavior; other peas unchanged.\n";
 }
 """
 

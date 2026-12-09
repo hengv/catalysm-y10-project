@@ -919,9 +919,9 @@ void Projectile::DoImpact(Zombie* theZombie)
 		theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(GetProjectileDef().mDamage, mScaredyPulseStacks), GetDamageFlags(theZombie));
 		if (!theZombie->IsDeadOrDying() && theZombie->EffectedByDamage(mDamageRangeFlags))
 		{
-			theZombie->HitIceTrap(50);
-			// Both timers count down together, leaving 1.5 seconds of slow after thawing.
-			theZombie->ApplyChill(false, theZombie->mIceTrapCounter + 150);
+			theZombie->HitIceTrap(70);
+			// Both timers count down together, leaving one second of slow after thawing.
+			theZombie->ApplyChill(false, theZombie->mIceTrapCounter + 100);
 		}
 		mApp->AddPvzpParticle(mPosX - 3.0f, mPosY + 12.0f, mRenderOrder + 1, PARTICLE_SNOWPEA_SPLAT);
 		Die();

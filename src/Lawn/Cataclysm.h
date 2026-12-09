@@ -40,18 +40,7 @@ struct PlantTuning
     const char* ability = nullptr;
 };
 
-inline constexpr int SCAREDY_PULSE_BONUS_PERCENT = 5;
-inline constexpr int SCAREDY_PULSE_MAX_BONUS_PERCENT = 50;
-inline constexpr uint32_t SCAREDY_PULSE_MAX_STACKS =
-    (SCAREDY_PULSE_MAX_BONUS_PERCENT + SCAREDY_PULSE_BONUS_PERCENT - 1) / SCAREDY_PULSE_BONUS_PERCENT;
-inline constexpr int SCAREDY_PULSE_TOTAL_MAX_BONUS_PERCENT = 200;
-inline constexpr uint32_t SCAREDY_PULSE_TOTAL_MAX_STACKS =
-    SCAREDY_PULSE_TOTAL_MAX_BONUS_PERCENT / SCAREDY_PULSE_BONUS_PERCENT;
-inline constexpr uint64_t ScaredyPulseBonusPercent(uint32_t theStacks)
-{
-    const uint32_t aStacks = theStacks > SCAREDY_PULSE_TOTAL_MAX_STACKS ? SCAREDY_PULSE_TOTAL_MAX_STACKS : theStacks;
-    return static_cast<uint64_t>(aStacks) * SCAREDY_PULSE_BONUS_PERCENT;
-}
+// Legacy stack fields remain readable but no longer modify damage.
 int ScaredyPulseDamage(int theDamage, uint32_t theStacks);
 
 const PlantTuning* FindPlantTuning(SeedType theSeed);

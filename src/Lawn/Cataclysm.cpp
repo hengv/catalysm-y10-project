@@ -11,14 +11,9 @@
 
 namespace Cataclysm
 {
-int ScaredyPulseDamage(int theDamage, uint32_t theStacks)
+int ScaredyPulseDamage(int theDamage, uint32_t)
 {
-    if (theStacks == 0 || theDamage <= 0)
-        return theDamage;
-
-    const double aMultiplier = 1.0 + (ScaredyPulseBonusPercent(theStacks) / 100.0);
-    const double aDamage = std::round(theDamage * aMultiplier);
-    return static_cast<int>(std::min(aDamage, static_cast<double>(std::numeric_limits<int>::max())));
+    return theDamage;
 }
 
 namespace
