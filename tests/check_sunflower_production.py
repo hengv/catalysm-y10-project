@@ -77,7 +77,6 @@ struct Plant {
     bool inPlay = true;
     bool IsInPlay() { return inPlay; }
    bool MakesSun() const;
-   bool ProvidesAttackSpeedBoost() const;
    uint32_t AttackSpeedUnits() const;
     void UpdateProductionPlant(int theProductionTicks);
 };
@@ -85,7 +84,7 @@ struct Plant {
 harness = harness.replace("struct Plant;\n", block(header, "enum PlantOnBungeeState :") + ";\nstruct Plant;\n", 1)
 harness += "\n".join(block(source, marker) for marker in (
    "void Plant::UpdateProductionPlant(", "bool Plant::MakesSun() const",
-   "bool Plant::ProvidesAttackSpeedBoost() const", "uint32_t Plant::AttackSpeedUnits() const",
+   "uint32_t Plant::AttackSpeedUnits() const",
 ))
 save_tail = block(save, "static void SyncPlantTailPortable(")
 twin_end = save_tail.index("\n\tif (!theContext.mReading", save_tail.index("mTwinSunProductionCount"))
@@ -152,19 +151,18 @@ int main() {
     SyncTwin(invalid, fresh); assert(invalid.mFailed);
     Plant attacker{&app, &board}; attacker.mSeedType = SEED_PEASHOOTER;
     board.mPlants = {&twin, &resumed};
-    assert(attacker.AttackSpeedUnits() == 244);
+    assert(attacker.AttackSpeedUnits() == 200);
     resumed.mDead = true;
-    assert(attacker.AttackSpeedUnits() == 222);
+    assert(attacker.AttackSpeedUnits() == 200);
     resumed.mDead = false; resumed.mSquished = true;
-    assert(attacker.AttackSpeedUnits() == 222);
+    assert(attacker.AttackSpeedUnits() == 200);
     twin.mPlantHealth = 0;
     assert(attacker.AttackSpeedUnits() == 200);
     twin.mPlantHealth = 300;
     assert(twin.AttackSpeedUnits() == 200);
     std::cout << "Passed: normal/Imitater Sunflower production and stop guards; "
                  "Twins keep two normal suns, add purple every third cycle per plant, "
-                 "persist cycle progress, and grant 11% attack speed each without "
-                 "boosting sun production.\n";
+                 "persist cycle progress, and no longer boost attack speed.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="sunflower-production-test-") as directory:

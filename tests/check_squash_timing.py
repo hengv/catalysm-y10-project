@@ -267,8 +267,9 @@ int main() {
         for (int col = 0; col < 5; ++col) {
             Zombie& zombie = targets[row * 5 + col];
             const bool inside = row >= 1 && row <= 3 && col >= 1 && col <= 3;
-            assert(zombie.hits == (inside ? 1 : 0));
-            assert(zombie.health == (!inside ? 3000 : (row == 2 && col == 2 ? 1200 : 2700)));
+            const bool direct = row == 2 && col == 2;
+            assert(zombie.hits == (direct ? 1 : 0));
+            assert(zombie.health == (direct ? 1200 : 3000));
             assert(zombie.mIceTrapCounter == (inside ? 400 : 0));
             assert(zombie.mChilledCounter == 0);
             affected += inside;
@@ -366,8 +367,8 @@ int main() {
         assert(target.hits == 1);
     }
     std::cout << "Passed: 179-tick wind-up + 1-tick strike; fast passed targets "
-                 "are hit once; 3x3 aftershock deals 300 damage without stacking "
-                 "on the 1,800 slam and freezes for 400 ticks; freeze immunity, "
+                 "are hit once; only the main slam deals 1,800 damage, "
+                 "while the 3x3 area freezes for 400 ticks; freeze immunity, "
                  "Ice-shroom behavior and old in-flight saves remain safe.\n";
 }
 """

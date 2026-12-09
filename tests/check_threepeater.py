@@ -31,10 +31,10 @@ fire = block(plant, "void Plant::Fire(")
 motion = block(fire[fire.index("aProjectile->mMotionType = ProjectileMotion::MOTION_LOBBED"):],
                "else if (mSeedType == SeedType::SEED_THREEPEATER)")
 marking = fire[fire.index("\taProjectile->mDamageRangeFlags = GetDamageRangeFlags"):
-               fire.index("\tif (((mSeedType == SEED_REPEATER")]
+               fire.index("\tif (mSeedType == SEED_REPEATER &&")]
 impact = block(projectile, "void Projectile::DoImpact(")
 damage_dispatch = impact[impact.index("\tif ((mDamageRangeFlags & CATACLYSM_THREEPEATER)"):
-                         impact.index("\n\tif (theZombie && (mProjectileType == PROJECTILE_PEA")]
+                         impact.index("\n\tif (theZombie && mProjectileType == PROJECTILE_PEA")]
 fan_step = block(block(projectile, "void Projectile::UpdateNormalMotion()"),
                  "else if (mMotionType == ProjectileMotion::MOTION_THREEPEATER)")
 

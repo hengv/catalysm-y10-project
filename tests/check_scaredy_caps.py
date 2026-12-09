@@ -75,7 +75,6 @@ struct Plant {
     void PlayBodyReanim(const char*, ReanimLoopType, int, float) {}
     void PlayIdleAnim(float) {}
     bool MakesSun() const { return sun; }
-    bool ProvidesAttackSpeedBoost() const;
     uint32_t AttackSpeedUnits() const;
     int DamageWithScaredyPulse(int) const;
     void UpdateScaredyShroom();
@@ -99,7 +98,6 @@ harness += "\n".join(
     block(plant, marker)
     for marker in (
         "void Plant::UpdateScaredyShroom()",
-        "bool Plant::ProvidesAttackSpeedBoost() const",
         "int Plant::DamageWithScaredyPulse(",
         "uint32_t Plant::AttackSpeedUnits() const",
     )

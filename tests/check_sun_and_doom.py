@@ -1,8 +1,12 @@
+import argparse
 from pathlib import Path
 import subprocess
 import tempfile
 
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--compile-only", action="store_true")
+args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 coin_source = (root / "src/Lawn/Coin.cpp").read_text()
 plant_source = (root / "src/Lawn/Plant.cpp").read_text()
@@ -19,6 +23,10 @@ kill_plants = plant_source[
     plant_source.index("\nvoid Plant::DoSpecial()")
 ]
 special = plant_source[plant_source.index("void Plant::DoSpecial()") :]
+cherry_case = special[
+    special.index("\tcase SeedType::SEED_CHERRYBOMB:") :
+    special.index("\tcase SeedType::SEED_DOOMSHROOM:")
+]
 doom_case = special[
     special.index("\tcase SeedType::SEED_DOOMSHROOM:") :
     special.index("\tcase SeedType::SEED_JALAPENO:")
@@ -34,9 +42,10 @@ enum CoinType { COIN_SUN, COIN_SMALLSUN, COIN_LARGESUN, COIN_RAINBOW_SUN,
                 COIN_SILVER, COIN_GOLD, COIN_DIAMOND, COIN_USABLE_SEED_PACKET, COIN_PURPLE_SUN };
 enum class GameScenes { SCENE_PLAYING, SCENE_AWARD, SCENE_MENU };
 enum class AttachmentID { ATTACHMENTID_NULL };
-enum class SeedType { SEED_DOOMSHROOM };
+enum class SeedType { SEED_DOOMSHROOM, SEED_CHERRYBOMB };
 enum class RenderLayer { RENDER_LAYER_TOP };
-enum class ParticleEffect { PARTICLE_DOOM };
+enum class ParticleEffect { PARTICLE_DOOM, PARTICLE_POWIE };
+enum class FoleyType { FOLEY_CHERRYBOMB, FOLEY_JUICY };
 constexpr int SOUND_DOOMSHROOM = 1;
 constexpr int DAMAGE_SUPPRESSES_BUCKET_SPLIT = 6;
 
@@ -53,19 +62,25 @@ struct Board {
     GridItem crater;
     GridItem* AddACrater(int, int) { ++craters; return &crater; }
     void ShakeBoard(int, int) { ++shakes; }
-    void KillAllZombiesInRadius(int, int, int, std::optional<int> radius,
+    int KillAllZombiesInRadius(int, int, int, std::optional<int> radius,
         int rows, bool burn, int, unsigned flags, int damage) {
-        assert(!radius && rows == 3 && !burn && damage == 1800);
+        assert(burn && damage == 1800);
+        assert(radius ? (*radius == 115 && rows == 1) : rows == 3);
         assert(flags == (1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT));
         ++blasts;
+        return 1;
     }
 };
 struct LawnApp {
     GameScenes mGameScene = GameScenes::SCENE_PLAYING;
     int sounds = 0, particles = 0;
     void PlaySample(int) { ++sounds; }
+    void PlayFoley(FoleyType) { ++sounds; }
     void AddPvzpParticle(int, int, int, ParticleEffect) { ++particles; }
 };
+constexpr int Explodonator = 0;
+struct ReportAchievement { static void GiveAchievement(LawnApp*, int, bool) {} };
+namespace Cataclysm { const void* PlantTuningFor(Board*, SeedType) { return nullptr; } }
 void AttachmentUpdateAndMove(AttachmentID, float, float) {}
 void AttachmentOverrideColor(AttachmentID, int) {}
 void AttachmentOverrideScale(AttachmentID, float) {}
@@ -93,6 +108,7 @@ struct Coin {
 struct Plant {
     LawnApp* mApp;
     Board* mBoard;
+    SeedType mSeedType = SeedType::SEED_DOOMSHROOM;
     int mRow = 0, mPlantCol = 0;
     bool mDead = false;
     void Die() { mDead = true; }
@@ -103,8 +119,8 @@ struct Plant {
 """ + is_sun + coin_update + kill_plants + r"""
 void Plant::Detonate() {
     int aPosX = 300, aPosY = 200, aDamageRangeFlags = 0;
-    switch (SeedType::SEED_DOOMSHROOM) {
-""" + doom_case + r"""
+    switch (mSeedType) {
+""" + cherry_case + doom_case + r"""
     }
 }
 
@@ -160,8 +176,13 @@ int main() {
     assert(board.craters == 1 && board.blasts == 1 && board.shakes == 1);
     assert(app.sounds == 1 && app.particles == 1);
     assert(doom.mDead && shared.mDead && !neighbor.mDead);
+    Plant cherry{&app, &board};
+    cherry.mSeedType = SeedType::SEED_CHERRYBOMB;
+    cherry.Detonate();
+    assert(cherry.mDead && board.blasts == 2 && board.shakes == 2);
+    assert(app.sounds == 3 && app.particles == 2);
     std::cout << "Passed: sun auto-collection, duplicate/pause/pickup guards, "
-                 "and crater-free Doom with its existing blast behavior.\n";
+                 "and Jalapeno-style burn dispatch for Cherry Bomb and crater-free Doom.\n";
 }
 """
 
@@ -173,4 +194,5 @@ with tempfile.TemporaryDirectory(prefix="sun-doom-test-") as directory:
         text=True,
         check=True,
     )
-    subprocess.run([executable], check=True)
+    if not args.compile_only:
+        subprocess.run([executable], check=True)

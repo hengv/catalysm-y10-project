@@ -268,7 +268,6 @@ public:
 	bool                    IsArmedPotatoMine() const;
 	bool                    IsInPotatoMineRange(Zombie* theZombie);
 	bool                    IsScaredySupport() const;
-	bool                    ProvidesAttackSpeedBoost() const;
 	int                     DamageWithScaredyPulse(int theDamage) const;
 	uint32_t                AttackSpeedUnits() const;
 	float                   AttackAnimationSpeedMultiplier() const;

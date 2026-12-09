@@ -275,7 +275,7 @@ int main() {
                 board.mZombies.push_back(&swarm[i]);
             }
             kelp.UpdateTanglekelp();
-            const int captureLimit = water ? 3 : 1;
+            const int captureLimit = 1;
             for (int i = 0; i < count; ++i) {
                 if (swarm[i].vines != (i < captureLimit))
                     std::cerr << "Kelp grab mismatch: water=" << water << " count=" << count
@@ -307,7 +307,7 @@ int main() {
             for (int i = 0; i < count; ++i) assert(swarm[i].kills == (i < captureLimit));
         }
     }
-    // Both inclusive radius edges, no chaining beyond the main target, and exclusions.
+    // Nearby water targets are not captured alongside the main target.
     kelp = Plant{&board, &app}; board.mPlants = {&kelp};
     board.mGridSquareType[4][2] = GRIDSQUARE_POOL;
     std::vector<Zombie> edge(11, Zombie{&board, &app});
@@ -326,9 +326,9 @@ int main() {
     edge[10].x = 260;
     kelp.UpdateTanglekelp();
     assert(kelp.mTargetZombieID == board.ZombieGetID(&edge[10]));
-    assert(edge[8].vines == 1 && edge[9].vines == 1 && edge[0].vines == 0 && edge[1].vines == 0);
+    assert(edge[8].vines == 0 && edge[9].vines == 0 && edge[0].vines == 0 && edge[1].vines == 0);
     kelp.Die();
-    assert(edge[8].kills == 1 && edge[9].kills == 1 && edge[10].kills == 1);
+    assert(edge[8].kills == 0 && edge[9].kills == 0 && edge[10].kills == 1);
     for (int i : {0, 1, 2, 3, 4, 5, 6, 7}) assert(edge[i].kills == 0);
 
     kelp = Plant{&board, &app}; board.mPlants = {&kelp};
@@ -337,7 +337,7 @@ int main() {
     edge[0].mRow = 2; edge[0].x = 420;
     edge[1].mRow = 2; edge[1].x = 500;
     kelp.UpdateTanglekelp();
-    assert(edge[0].vines == 1 && edge[1].vines == 0); // No chain grab.
+    assert(edge[0].vines == 0 && edge[1].vines == 0);
     edge[0].mDead = true; // Another attack kills a captured zombie.
     kelp.Die();
     assert(edge[0].kills == 0 && edge[10].kills == 1);
@@ -358,7 +358,7 @@ int main() {
     assert(edge[10].kills == 0 && kelp.mTargetZombieID == ZOMBIEID_NULL);
     std::cout << "Passed: land/water/roof planting, occupied tiles and hazards, "
                  "land and submerged targets, normal immunities/range, and "
-                 "one-target land grabs, three-target water grabs and saved grab/kill lifecycle.\n";
+                 "one-target land and water grabs and saved grab/kill lifecycle.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="land-kelp-test-") as directory:

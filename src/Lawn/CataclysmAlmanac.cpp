@@ -12,12 +12,12 @@ const char* PlantAbilityDescription(SeedType theSeed)
     {
     case SEED_PEASHOOTER: return "Fires down its lane. In Day Adventure, each pea has a 50% chance to pierce one extra zombie at full damage.";
     case SEED_SUNFLOWER: return "Produces one 50-sun pickup per cycle. No random board-wipe ability.";
-    case SEED_CHERRYBOMB: return "Single-use blast hitting its lane and adjacent lanes within 115 pixels. Armor absorbs damage normally; suppresses Bucket Boi splitting.";
+    case SEED_CHERRYBOMB: return "Single-use blast hitting its lane and adjacent lanes within 115 pixels. Uses Jalapeno-style burn behavior instead of ordinary blast damage.";
     case SEED_WALLNUT: return "Blocks grounded zombies with 6,000 health. Can be repaired by planting another Wall-nut over a damaged one after buying First Aid.";
     case SEED_POTATOMINE: return "Armed immediately in Adventure. Detonates twice before disappearing; survivors can trigger the second blast on the next tick.";
-    case SEED_SNOWPEA: return "Each pea hits up to two zombies at full damage and chills eligible zombies centered on each hit tile. Normal chill immunities apply.";
+    case SEED_SNOWPEA: return "Each pea hits one zombie without piercing and chills eligible zombies centered on its hit tile. Normal chill immunities apply.";
     case SEED_CHOMPER: return "Repeatedly bites targets on its tile or anywhere ahead in its lane. Can hit vaulting Pole Vaulters; other airborne immunities remain.";
-    case SEED_REPEATER: return "Fires two 30-damage peas with its original paired-shot timing (about 0.25 seconds apart). Each pierces one zombie and can hit a second at full damage. Can be upgraded to Gatling Pea.";
+    case SEED_REPEATER: return "Fires two 40-damage peas without piercing, with its original paired-shot timing (about 0.25 seconds apart). Can be upgraded to Gatling Pea.";
     case SEED_PUFFSHROOM: return "Short-range spore shooter. Planting a regular seed packet adds 25 sun to your bank.";
     case SEED_SUNSHROOM: return "Produces 25 sun while small and 50 when grown. Grows after 120 seconds awake.";
     case SEED_FUMESHROOM: return "Damages eligible zombies to the far end of its lane and bypasses screen doors. Cannot hit flying Balloons, tunneling Diggers or submerged Snorkels.";
@@ -25,14 +25,14 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_HYPNOSHROOM: return "When awake, instantly kills the zombie that bites it and is consumed. Does not convert that zombie.";
     case SEED_SCAREDYSHROOM: return "Shares a tile with one other plant. Every 10 seconds grants nearby plants +5% damage and sun-production speed: +100% per source, +600% total. Earned bonuses persist.";
     case SEED_ICESHROOM: return "Single-use board-wide chill and freeze. Deals 20 damage to freeze-eligible zombies; freeze duration depends on prior chill and water. Normal immunities apply.";
-    case SEED_DOOMSHROOM: return "Single-use 1,800-damage blast across the lawn. Leaves no crater, but destroys plants sharing its tile. Normal target restrictions and armor apply.";
+    case SEED_DOOMSHROOM: return "Single-use blast across the lawn using Jalapeno-style burn behavior. Leaves no crater, but destroys plants sharing its tile. Normal target restrictions apply.";
     case SEED_LILYPAD: return "Water-only platform for a land plant. Required to upgrade to Cattail.";
-    case SEED_SQUASH: return "Tracks its chosen target through a 1.79-second wind-up, then strikes in one tick. Adds a 300-damage 3x3 aftershock and 4-second freeze outside the main hit.";
+    case SEED_SQUASH: return "Tracks its chosen target through a 1.79-second wind-up, then strikes in one tick. Deals damage only in its main slam; its 3x3 area still freezes eligible zombies for 4 seconds.";
     case SEED_THREEPEATER: return "Fires in five lanes: 40 direct + 20 same-lane splash within 80 pixels, including the target. Splash also hits submerged Snorkels and underground Diggers. Pool/Fog coverage shifts toward the planting half.";
-    case SEED_TANGLEKELP: return "Captures one zombie on land, or up to three in water within 80 pixels of its main target. Includes submerged Snorkels. Sacrifices itself; roofs need a Flower Pot.";
+    case SEED_TANGLEKELP: return "Captures one zombie on land or in water, including submerged Snorkels. Sacrifices itself; roofs need a Flower Pot.";
     case SEED_JALAPENO: return "Single-use fire across its lane. Clears the lane's ice and ladders; normal targeting and fire-resistance rules apply.";
     case SEED_SPIKEWEED: return "Damages grounded enemies walking over it and punctures vehicles. Cannot be eaten; is sacrificed when destroying a vehicle.";
-    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater and Gatling fire peas hit up to two targets without splash. Other fire peas splash but lose piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
+    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater and Gatling fire peas deal 80 damage to one target without splash or piercing. Other fire peas splash but lose piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
     case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Protect it from crushing and attacks that bypass barriers.";
     case SEED_SEASHROOM: return "Water-only short-range spore shooter. Sleeps during the day.";
     case SEED_PLANTERN: return "Clears nearby fog, protecting plants in the cleared area from its 100 damage per second. Fog covers the entire screen, including the seed bank and menu. Support plant with no attack.";
@@ -50,8 +50,8 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_UMBRELLA: return "Protects its tile and the eight surrounding tiles against Bungees and basketballs.";
     case SEED_MARIGOLD: return "Produces a coin each cycle: 90% silver, 10% gold. Generates money, not sun.";
     case SEED_MELONPULT: return "Lobs melons with full direct damage and reduced splash to nearby eligible zombies in up to three lanes.";
-    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 35-damage peas per burst at a constant 1.4x attack speed, with no ramp or idle reset. Each pea hits up to two zombies. Side meter shows current speed.";
-    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a 10-second purple sun. Each living Twin also grants +11% attack speed across the lawn.";
+    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 40-damage peas per burst at a constant 1.5x attack speed, with no ramp or idle reset. Each pea hits one zombie without piercing. Side meter shows current speed.";
+    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a 10-second purple sun. Does not grant an attack-speed aura.";
     case SEED_GLOOMSHROOM: return "Upgrade for Fume-shroom. Fires four close-range fumes per cycle around itself, hitting multiple eligible zombies and bypassing screen doors.";
     case SEED_CATTAIL: return "Upgrade for Lily Pad. Fires two homing spikes per cycle at eligible zombies across the lawn, including flying Balloons.";
     case SEED_WINTERMELON: return "Upgrade for Melon-pult. Adds chill to direct hits and splash; normal chill immunities remain.";
@@ -90,7 +90,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     {
     case SEED_PEASHOOTER: case SEED_SNOWPEA: case SEED_PUFFSHROOM: case SEED_SEASHROOM: case SEED_CACTUS:
         aDamage = "20 per projectile"; aVolleyDamage = 20; break;
-    case SEED_REPEATER: aDamage = "30 per pea; 2 peas / burst"; aVolleyDamage = 60; break;
+    case SEED_REPEATER: aDamage = "40 per pea; 2 peas / burst"; aVolleyDamage = 80; break;
     case SEED_FUMESHROOM: aDamage = "40 per zombie / fume"; aVolleyDamage = 40; break;
     case SEED_THREEPEATER: aDamage = "40 direct + 20 splash"; aVolleyDamage = 60; break;
     case SEED_SPLITPEA: aDamage = "20 per pea"; aVolleyDamage = 20; break;
@@ -99,7 +99,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     case SEED_KERNELPULT: aDamage = "20 kernel / 40 butter"; aVolleyDamage = 25; break;
     case SEED_MELONPULT: case SEED_WINTERMELON:
         aDamage = "80 direct; 26 base splash"; aVolleyDamage = 80; break;
-    case SEED_GATLINGPEA: aDamage = "35 per pea; 6 peas / burst"; aVolleyDamage = 210; break;
+    case SEED_GATLINGPEA: aDamage = "40 per pea; 6 peas / burst"; aVolleyDamage = 240; break;
     case SEED_GLOOMSHROOM: aDamage = "20 per fume; 4 / cycle"; aVolleyDamage = 80; break;
     case SEED_CATTAIL: aDamage = "20 per spike; 2 / cycle"; aVolleyDamage = 40; break;
     case SEED_CHOMPER:
@@ -122,7 +122,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     case SEED_POTATOMINE:
         aDamage = "1,800 per blast; 2 blasts"; aDPS = "N/A (triggered mine)"; break;
     case SEED_SQUASH:
-        aDamage = "1,800 slam / 300 aftershock"; aDPS = "N/A (single-use attack)"; break;
+        aDamage = "1,800 main slam; no aftershock damage"; aDPS = "N/A (single-use attack)"; break;
     case SEED_ICESHROOM:
         aDamage = "20 per freeze-eligible target"; aDPS = "N/A (single-use control)"; break;
     case SEED_HYPNOSHROOM: case SEED_TANGLEKELP:
@@ -136,12 +136,12 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     if (aVolleyDamage > 0)
     {
         const int aRate = aTuning && aTuning->launchRate ? aTuning->launchRate : aDefinition.mLaunchRate;
-        const double aSpeed = theSeed == SEED_GATLINGPEA ? 1.4 : 1.0;
+        const double aSpeed = theSeed == SEED_GATLINGPEA ? 1.5 : 1.0;
         const double aBaseDPS = aVolleyDamage * 100 * aSpeed / (aRate - 7.0);
         aDPS = std::format("~{:.1f}", aBaseDPS);
         aCadence = std::format("Cycle: {:.2f}-{:.2f} s\n", (aRate - 14) / (100.0 * aSpeed), aRate / (100.0 * aSpeed));
         if (theSeed == SEED_GATLINGPEA)
-            aDPS += " direct (constant 1.4x speed)";
+            aDPS += " direct (constant 1.5x speed)";
         else if (theSeed == SEED_THREEPEATER) aDPS += " per lane's main target";
         else if (theSeed == SEED_SPLITPEA) aDPS += std::format(" front / {:.1f} rear", aBaseDPS * 2);
         else if (theSeed == SEED_STARFRUIT) aDPS += " per star direction";
@@ -156,7 +156,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
         aResult += "Production cycle: 23.5-25 s\n";
     aResult += std::format("\nABILITY\n{}\n", anAbility);
     if (theSeed == SEED_TWINSUNFLOWER)
-        aResult += "\nPURPLE SUN\nUncollectable; no sun value. Pulses once per second for 10 seconds (200 damage per target). Hits hostile on-board flying, submerged and underground enemies. Armor applies; multiple suns stack. Its attack-speed aura does not speed up sun production.\n";
+        aResult += "\nPURPLE SUN\nUncollectable; no sun value. Pulses once per second for 10 seconds (200 damage per target). Hits hostile on-board flying, submerged and underground enemies. Armor applies; multiple suns stack. No attack-speed aura.\n";
     if (Plant::IsNocturnal(theSeed))
         aResult += "\nDAYTIME\nSleeps until awakened with Coffee Bean.\n";
     aResult += "\nDPS GUIDE\nUnbuffed sustained damage before armor, with targets continuously available. Excludes Torchwood, Scaredy bonuses, Twin attack-speed auras, extra piercing targets, and splash beyond the stated main target. Actual burst timing and target state matter.";

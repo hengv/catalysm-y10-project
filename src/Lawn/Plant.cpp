@@ -1300,35 +1300,6 @@ void Plant::UpdateTanglekelp()
 			mStateCountdown = 100;
 			mTargetZombieID = mBoard->ZombieGetID(aZombie);
 			StartTangleKelpGrab(aZombie);
-			const Rect aMainRect = aZombie->GetZombieRect();
-			const int aCenterX = aMainRect.mX + aMainRect.mWidth / 2;
-			const int aDamageRangeFlags = GetDamageRangeFlags(PlantWeapon::WEAPON_PRIMARY);
-			const int anExtraTargetCount = mBoard->IsPoolSquare(mPlantCol, mRow) ? 2 : 0;
-			for (int i = 0; i < anExtraTargetCount; ++i)
-			{
-				ZombieID& aTarget = mKelpExtraTargetIDs[i];
-				Zombie* aClosest = nullptr;
-				int aClosestDistance = 81;
-				for (Zombie* aCandidate : mBoard->mZombies)
-				{
-					if (aCandidate->mDead || !aCandidate->mHasHead || aCandidate->mRow != mRow ||
-						aCandidate->mOnHighGround != IsOnHighGround() ||
-						aCandidate->IsTangleKelpTarget() || !aCandidate->EffectedByDamage(aDamageRangeFlags))
-						continue;
-					const Rect aRect = aCandidate->GetZombieRect();
-					const int aDistance = std::abs(aRect.mX + aRect.mWidth / 2 - aCenterX);
-					if (aDistance < aClosestDistance)
-					{
-						aClosest = aCandidate;
-						aClosestDistance = aDistance;
-					}
-				}
-				if (aClosest)
-				{
-					aTarget = mBoard->ZombieGetID(aClosest);
-					StartTangleKelpGrab(aClosest);
-				}
-			}
 		}
 	}
 	else
@@ -1521,7 +1492,8 @@ void Plant::DoSquashDamage()
 
 		if (aAftershockHit)
 			aZombie->HitIceTrap(400);
-		aZombie->TakeDamage(DamageWithScaredyPulse(aDirectHit ? 1800 : 300), 18U);
+		if (aDirectHit)
+			aZombie->TakeDamage(DamageWithScaredyPulse(1800), 18U);
 	}
 }
 
@@ -2712,12 +2684,6 @@ bool Plant::IsScaredySupport() const
 		(mSeedType == SEED_SCAREDYSHROOM || (mSeedType == SEED_IMITATER && mImitaterType == SEED_SCAREDYSHROOM));
 }
 
-bool Plant::ProvidesAttackSpeedBoost() const
-{
-	return mSeedType == SEED_TWINSUNFLOWER && mIsOnBoard && mPlantHealth > 0 &&
-		!mDead && !mSquished && mOnBungeeState == NOT_ON_BUNGEE;
-}
-
 int Plant::DamageWithScaredyPulse(int theDamage) const
 {
 	return Cataclysm::ScaredyPulseDamage(theDamage, mScaredyPulseStacks);
@@ -2734,16 +2700,8 @@ uint32_t Plant::AttackSpeedUnits() const
 	}
 
 	uint32_t aRate = ATTACK_RATE_SCALE;
-	if (Cataclysm::ForBoard(mBoard).number != 0)
-	{
-		for (const Plant* aPlant : mBoard->mPlants)
-		{
-			if (aPlant->ProvidesAttackSpeedBoost())
-				aRate += ATTACK_RATE_SCALE * 11 / 100;
-		}
-	}
 	if (mSeedType == SEED_GATLINGPEA)
-		aRate = static_cast<uint32_t>(static_cast<uint64_t>(aRate) * 7 / 5);
+		aRate = static_cast<uint32_t>(static_cast<uint64_t>(aRate) * 3 / 2);
 	return aRate;
 }
 
@@ -4438,8 +4396,6 @@ void Plant::Draw(Graphics* g)
 		}
 	}
 
-	if (ProvidesAttackSpeedBoost() && Cataclysm::ForBoard(mBoard).number != 0 && IMAGE_PROJECTILE_STAR)
-		PvzpDrawImageScaledF(g, IMAGE_PROJECTILE_STAR, 55.0f, aOffsetY + 8.0f, 1.25f, 1.25f);
 	DrawGatlingSpeedMeter(g, aOffsetY);
 }
 
@@ -4664,7 +4620,7 @@ void Plant::DoSpecial()
 		mApp->PlayFoley(FoleyType::FOLEY_JUICY);
 
 		const bool aWiderBlast = Cataclysm::PlantTuningFor(mBoard, mSeedType) != nullptr;
-		if (mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, aWiderBlast ? 140 : 115, 1, false, aDamageRangeFlags, 1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT, DamageWithScaredyPulse(1800)) >= 10)
+		if (mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, aWiderBlast ? 140 : 115, 1, true, aDamageRangeFlags, 1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT, DamageWithScaredyPulse(1800)) >= 10)
 			ReportAchievement::GiveAchievement(mApp, Explodonator, true);
 
 		mApp->AddPvzpParticle(aPosX, aPosY, static_cast<int>(RenderLayer::RENDER_LAYER_TOP), ParticleEffect::PARTICLE_POWIE);
@@ -4677,7 +4633,7 @@ void Plant::DoSpecial()
 	{
 		mApp->PlaySample(SOUND_DOOMSHROOM);
 
-		mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, std::nullopt, 3, false, aDamageRangeFlags, 1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT, DamageWithScaredyPulse(1800));
+		mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, std::nullopt, 3, true, aDamageRangeFlags, 1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT, DamageWithScaredyPulse(1800));
 		KillAllPlantsNearDoom();
 
 		mApp->AddPvzpParticle(aPosX, aPosY, static_cast<int>(RenderLayer::RENDER_LAYER_TOP), ParticleEffect::PARTICLE_DOOM);
@@ -5049,15 +5005,12 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_THREEPEATER;
 	if (mSeedType == SEED_GATLINGPEA)
 	{
-		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_GATLING | Projectile::CATACLYSM_PIERCE;
+		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_GATLING;
 	}
-	if (((mSeedType == SEED_REPEATER || mSeedType == SEED_SNOWPEA) && Cataclysm::PlantTuningFor(mBoard, mSeedType)) ||
-		(mSeedType == SEED_PEASHOOTER && Cataclysm::IsDay(mBoard) && Rand(2) == 0))
-	{
+	if (mSeedType == SEED_REPEATER && Cataclysm::PlantTuningFor(mBoard, mSeedType))
+		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_REPEATER;
+	if (mSeedType == SEED_PEASHOOTER && Cataclysm::IsDay(mBoard) && Rand(2) == 0)
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_PIERCE;
-		if (mSeedType == SEED_REPEATER)
-			aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_REPEATER;
-	}
 
 	if (mSeedType == SeedType::SEED_CABBAGEPULT || mSeedType == SeedType::SEED_KERNELPULT ||
 		mSeedType == SeedType::SEED_MELONPULT || mSeedType == SeedType::SEED_WINTERMELON)

@@ -956,10 +956,10 @@ void Projectile::DoImpact(Zombie* theZombie)
 		theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(GetProjectileDef().mDamage, mScaredyPulseStacks), aDamageFlags);
 	}
 
-	if (theZombie && (mProjectileType == PROJECTILE_PEA || mProjectileType == PROJECTILE_SNOWPEA ||
-		(mProjectileType == PROJECTILE_FIREBALL && (mDamageRangeFlags & (CATACLYSM_GATLING | CATACLYSM_REPEATER)) != 0)) &&
+	if (theZombie && mProjectileType == PROJECTILE_PEA &&
+		(mDamageRangeFlags & (CATACLYSM_GATLING | CATACLYSM_REPEATER)) == 0 &&
 		(mDamageRangeFlags & CATACLYSM_PIERCE) != 0 &&
-		(Cataclysm::ForBoard(mBoard).number != 0 || (mDamageRangeFlags & CATACLYSM_GATLING) != 0))
+		Cataclysm::ForBoard(mBoard).number != 0)
 	{
 		mDamageRangeFlags &= ~CATACLYSM_PIERCE;
 		mDamageRangeFlags |= CATACLYSM_PIERCED;
@@ -1390,8 +1390,8 @@ const ProjectileDefinition& Projectile::GetProjectileDef()
 
 	if ((mDamageRangeFlags & CATACLYSM_GATLING) != 0)
 	{
-		static constexpr ProjectileDefinition aGatlingPea{PROJECTILE_PEA, 0, 35};
-		static constexpr ProjectileDefinition aGatlingFireball{PROJECTILE_FIREBALL, 0, 70};
+		static constexpr ProjectileDefinition aGatlingPea{PROJECTILE_PEA, 0, 40};
+		static constexpr ProjectileDefinition aGatlingFireball{PROJECTILE_FIREBALL, 0, 80};
 		if (mProjectileType == PROJECTILE_PEA)
 			return aGatlingPea;
 		if (mProjectileType == PROJECTILE_FIREBALL)
@@ -1399,12 +1399,12 @@ const ProjectileDefinition& Projectile::GetProjectileDef()
 	}
 	else if ((mDamageRangeFlags & CATACLYSM_REPEATER) != 0)
 	{
-		static constexpr ProjectileDefinition aPiercingPea{PROJECTILE_PEA, 0, 30};
-		static constexpr ProjectileDefinition aPiercingFireball{PROJECTILE_FIREBALL, 0, 60};
+		static constexpr ProjectileDefinition aRepeaterPea{PROJECTILE_PEA, 0, 40};
+		static constexpr ProjectileDefinition aRepeaterFireball{PROJECTILE_FIREBALL, 0, 80};
 		if (mProjectileType == PROJECTILE_PEA)
-			return aPiercingPea;
+			return aRepeaterPea;
 		if (mProjectileType == PROJECTILE_FIREBALL)
-			return aPiercingFireball;
+			return aRepeaterFireball;
 	}
 
 	return aProjectileDef;
