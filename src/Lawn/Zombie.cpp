@@ -209,7 +209,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	mCataclysmFlightTime = 0.0f;
 	mCataclysmFlightDuration = 0;
 	mCataclysmFlightStartX = mCataclysmFlightEndX = 0.0f;
-	mCataclysmBalanceRevision = 5;
+	mCataclysmBalanceRevision = 6;
 	mTargetCol = -1;
 	mZombiePhase = ZombiePhase::PHASE_ZOMBIE_NORMAL;
 	mZombieHeight = ZombieHeight::HEIGHT_ZOMBIE_NORMAL;

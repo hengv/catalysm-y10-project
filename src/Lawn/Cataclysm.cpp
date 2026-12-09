@@ -106,7 +106,7 @@ constexpr Variant VARIANTS[] = {
     {ZOMBIE_DUCKY_TUBE, "Undertow", "A teal Ducky Tube Zombie moves 85% faster and has 25% more body health.", 78, 235, 208, 125, 100, 185},
     {ZOMBIE_SNORKEL, "Riptide", "A blue Snorkel Zombie moves twice as fast and has 50% more body health. It bites twice as hard when it surfaces.", 85, 143, 255, 150, 100, 200, 200},
     {ZOMBIE_DOLPHIN_RIDER, "Golden Dolphin", "Its four-tile jump crushes all plants it passes over, including plants on its landing tile.", 255, 225, 124},
-    {ZOMBIE_ZAMBONI, "Black Ice", "A dark-blue Zomboni with a Threepeater for its driver's head and     4,300 health. Moves at 8 times vanilla speed and randomly switches to a legal adjacent lane every second. Still lays ice and crushes plants; the Threepeater head is cosmetic.", 64, 105, 190, 200},
+    {ZOMBIE_ZAMBONI, "Black Ice", "A dark-blue Zomboni with a Threepeater for its driver's head and 2,000 health. Moves at 8 times vanilla speed and randomly switches to a legal adjacent lane every second. Still lays ice and crushes plants; the Threepeater head is cosmetic.", 64, 105, 190, 200},
     {ZOMBIE_JACK_IN_THE_BOX, "Doom Box", "An amber Jack-in-the-Box starts with half the usual fuse. Its blast reaches plants within 155 pixels instead of 90.", 255, 177, 58, 130},
     {ZOMBIE_BALLOON, "Enraged Balloon", "Moves at 8.5 times vanilla speed and crushes plants on every tile it flies over. Losing its balloon ends the crushing.", 255, 75, 90},
     {ZOMBIE_DIGGER, "Tunnel King", "An ochre Digger tunnels twice as fast. It has 50% more body health and bites twice as hard after climbing out.", 234, 175, 91, 150, 100, 200, 200},
@@ -174,7 +174,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_DANCER: return "Summons Gatling Pea Zombies with 810 body HP and 1,100-HP screen doors. When ready to replace missing followers, it starts its summon after 0.23 seconds.";
     case ZOMBIE_DUCKY_TUBE: return "Waterborne basics, Coneheads and Bucketheads keep their land stats, abilities and variant chances.";
     case ZOMBIE_SNORKEL: return "Destroys plants as soon as it starts biting them.";
-    case ZOMBIE_ZAMBONI: return "    Has 2,500 health and moves at 8 times vanilla speed. Its driver escapes a wreck and runs right to get another Zomboni.";
+    case ZOMBIE_ZAMBONI: return "Has vanilla 1,350 health and moves at 8 times vanilla speed. Its driver escapes a wreck and runs right to get another Zomboni.";
     case ZOMBIE_DOLPHIN_RIDER: return "Has 2,500 health and is immune until it starts its four-tile jump. After landing, walks and eats at 6x its normal rate. Golden Dolphins share these stats and crush plants in their leap's path.";
     case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 7.5 times vanilla speed. Explodes instantly on first plant contact instead of using a random fuse.";
     case ZOMBIE_BALLOON: return "Moves at 6.5 times vanilla speed.";
