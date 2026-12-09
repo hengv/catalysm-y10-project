@@ -180,6 +180,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_FUMESHROOM), "30 per zombie / fume");
     assert(std::abs(DPS(SEED_FUMESHROOM) - 30 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_SCAREDYSHROOM), "10 per purple pea");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_SCAREDYSHROOM), "Cost: 125 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SCAREDYSHROOM), "freezing the target for 1 second");
     assert(std::abs(DPS(SEED_SCAREDYSHROOM) - 10 / 1.43) < 0.06);
     assert(std::abs(DPS(SEED_KERNELPULT) - 25 / 2.93) < 0.06);
