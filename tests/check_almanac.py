@@ -173,7 +173,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "40 per pea; no splash");
     assert(std::abs(DPS(SEED_THREEPEATER) - 40 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "20 per target / active purple sun");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 250 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 125 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Does not grant an attack-speed aura");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_LADDER), "without stopping to place ladders or eat plants");
     auto dolphin = Cataclysm::ZombieAlmanacDescription(ZOMBIE_DOLPHIN_RIDER);
