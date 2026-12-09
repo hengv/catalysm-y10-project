@@ -43,7 +43,10 @@ struct SeedPacket {
     bool mActive = false, mRefreshing = true;
     int mRefreshTime = 3000, mRefreshCounter = 500, mTimesUsed = 1;
     SeedType mPacketType = SEED_TANGLEKELP, mImitaterType = SEED_NONE;
-    int GetBaseInitialRefreshTime() const { return 2000; }
+    int GetBaseInitialRefreshTime() const {
+        const auto seed = mPacketType == SEED_IMITATER ? mImitaterType : mPacketType;
+        return seed == SEED_GATLINGPEA ? 3500 : 2000;
+    }
     void UpdateRechargeAfterLoad();
 };
 """.replace("BASE_REFRESH", str(base_refresh)).replace("GATLING_REFRESH", str(gatling_refresh))
@@ -82,22 +85,35 @@ int main() {
         SeedPacket gatling;
         gatling.mPacketType = imitater ? SEED_IMITATER : SEED_GATLINGPEA;
         gatling.mImitaterType = imitater ? SEED_GATLINGPEA : SEED_NONE;
-        assert(Plant::GetRefreshTime(gatling.mPacketType, gatling.mImitaterType) == 1000);
-        for (int oldDuration : {5000, 3000}) {
+        assert(Plant::GetRefreshTime(gatling.mPacketType, gatling.mImitaterType) == 5000);
+        for (int oldDuration : {5000, 3000, 1000}) {
             gatling.mRefreshTime = oldDuration;
             gatling.mRefreshCounter = 500;
             gatling.UpdateRechargeAfterLoad();
-            assert(gatling.mRefreshTime == 1000 && gatling.mRefreshCounter == 500);
+            assert(gatling.mRefreshTime == 5000 && gatling.mRefreshCounter == 500);
             assert(gatling.mRefreshing && !gatling.mActive);
         }
-        gatling.mRefreshTime = 5000;
+        gatling.mRefreshTime = 1000;
         gatling.mRefreshCounter = 1500;
         gatling.UpdateRechargeAfterLoad();
-        assert(gatling.mRefreshTime == 1000 && gatling.mRefreshCounter == 1500);
+        assert(gatling.mRefreshTime == 5000 && gatling.mRefreshCounter == 1500);
+        gatling.mTimesUsed = 0;
+        for (int initialDuration : {3500, 2100}) {
+            gatling.mRefreshTime = initialDuration;
+            gatling.UpdateRechargeAfterLoad();
+            assert(gatling.mRefreshTime == 3500 && gatling.mRefreshCounter == 1500);
+        }
+        gatling.mRefreshTime = 1000;
+        gatling.UpdateRechargeAfterLoad();
+        assert(gatling.mRefreshTime == 1000);
+        gatling.mTimesUsed = 1;
+        gatling.mActive = true;
+        gatling.UpdateRechargeAfterLoad();
+        assert(gatling.mRefreshTime == 1000);
     }
     assert(Plant::GetRefreshTime(SEED_SNOWPEA, SEED_NONE) == 600);
     assert(Plant::GetRefreshTime(SEED_POTATOMINE, SEED_NONE) == 1500);
-    std::cout << "Passed: Kelp recharges in 20 seconds and Gatling in 10 seconds, including Imitater; old saved "
+    std::cout << "Passed: Kelp recharges in 20 seconds and Gatling in vanilla 50 seconds, including Imitater; old saved "
                  "cooldowns migrate without losing elapsed time or altering "
                  "initial waits, custom deadlines, or active packets.\n";
 }

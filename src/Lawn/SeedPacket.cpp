@@ -1157,7 +1157,8 @@ void SeedPacket::UpdateRechargeAfterLoad()
 	if (!aPlantedWallnut && (mRefreshTime == aBaseInitialTime || mRefreshTime == Cataclysm::ScaleSeedRecharge(aBaseInitialTime)))
 		mRefreshTime = Cataclysm::SeedRechargeTime(mPacketType, mImitaterType, aBaseInitialTime);
 	else if (aPlantedWallnut || mRefreshTime == aBaseRefreshTime || mRefreshTime == Cataclysm::ScaleSeedRecharge(aBaseRefreshTime) ||
-		(aSeed == SEED_POTATOMINE && mRefreshTime == 4000) || (aSeed == SEED_TANGLEKELP && mRefreshTime == 1250))
+		(aSeed == SEED_POTATOMINE && mRefreshTime == 4000) || (aSeed == SEED_TANGLEKELP && mRefreshTime == 1250) ||
+		(aSeed == SEED_GATLINGPEA && mTimesUsed > 0 && mRefreshTime == 1000))
 		mRefreshTime = Plant::GetRefreshTime(mPacketType, mImitaterType);
 }
 

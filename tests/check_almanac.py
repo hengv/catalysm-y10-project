@@ -166,7 +166,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_SPIKEWEED), "Cost: 6969 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUFFSHROOM), "gain 25 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TANGLEKELP), "Recharge: 20 s");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "Recharge: 10 s");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "Recharge: 50 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "251.7 direct (constant 1.5x speed)");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "40 per pea; 6 peas / burst");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "20 per target / active purple sun");
