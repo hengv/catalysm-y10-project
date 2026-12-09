@@ -298,7 +298,7 @@ int main() {
         assert(!loadedPea.mDead && loadedPea.FindCollisionTarget() == &first);
         loadedPea.Hit(&first);
         assert(loadedPea.mDead);
-        const int expected = fireball ? 80 : 40;
+        const int expected = fireball ? 60 : 30;
         assert(first.health == 1000 - expected && second.health == 1000 && third.health == 1000);
         assert(first.hits == 1 && second.hits == 0 && third.hits == 0 && fourth.hits == 0 && immune.hits == 0);
         if (fireball) assert(!first.cold && second.cold && third.cold);
@@ -402,8 +402,8 @@ int main() {
     draws.clear(); gun.onBoard = false; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.onBoard = true; gun.mSquished = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
-    std::cout << "Passed: six-shot Gatling deals 40 and two-shot Repeater deals 30 damage per pea without piercing; "
-                 "80/60 Gatling/Repeater Torchwood damage without splash; single-hit Snow Peas; Peashooter piercing preserved; "
+    std::cout << "Passed: six-shot Gatling and two-shot Repeater deal 30 damage per pea without piercing; "
+                 "60 Torchwood damage without splash; single-hit Snow Peas; Peashooter piercing preserved; "
                  "vanilla Gatling speed without a Twin aura; "
                  "pause, gaps, Scaredy buffs, legacy projectile migration and speed meter.\n";
 }

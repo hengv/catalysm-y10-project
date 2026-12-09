@@ -1403,8 +1403,8 @@ const ProjectileDefinition& Projectile::GetProjectileDef()
 
 	if ((mDamageRangeFlags & CATACLYSM_GATLING) != 0)
 	{
-		static constexpr ProjectileDefinition aGatlingPea{PROJECTILE_PEA, 0, 40};
-		static constexpr ProjectileDefinition aGatlingFireball{PROJECTILE_FIREBALL, 0, 80};
+		static constexpr ProjectileDefinition aGatlingPea{PROJECTILE_PEA, 0, 30};
+		static constexpr ProjectileDefinition aGatlingFireball{PROJECTILE_FIREBALL, 0, 60};
 		if (mProjectileType == PROJECTILE_PEA)
 			return aGatlingPea;
 		if (mProjectileType == PROJECTILE_FIREBALL)
