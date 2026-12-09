@@ -53,6 +53,7 @@ public:
 	static constexpr int CATACLYSM_THREEPEATER = 1 << 19;
 	static constexpr int CATACLYSM_GATLING = 1 << 20;
 	static constexpr int CATACLYSM_REPEATER = 1 << 21;
+	static constexpr int CATACLYSM_SCAREDY = 1 << 22;
 
 	int32_t                 mFrame;
 	int32_t                 mNumFrames;

@@ -914,6 +914,20 @@ void Projectile::DoImpact(Zombie* theZombie)
 {
 	PlayImpactSound(theZombie);
 
+	if (theZombie && (mDamageRangeFlags & CATACLYSM_SCAREDY) != 0)
+	{
+		theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(GetProjectileDef().mDamage, mScaredyPulseStacks), GetDamageFlags(theZombie));
+		if (!theZombie->IsDeadOrDying() && theZombie->EffectedByDamage(mDamageRangeFlags))
+		{
+			theZombie->HitIceTrap(200);
+			// Both timers count down together, leaving three seconds of slow after thawing.
+			theZombie->ApplyChill(false, theZombie->mIceTrapCounter + 300);
+		}
+		mApp->AddPvzpParticle(mPosX - 3.0f, mPosY + 12.0f, mRenderOrder + 1, PARTICLE_SNOWPEA_SPLAT);
+		Die();
+		return;
+	}
+
 	if (theZombie && mProjectileType == PROJECTILE_SNOWPEA && Cataclysm::PlantTuningFor(mBoard, SEED_SNOWPEA))
 	{
 		const Rect aHitRect = theZombie->GetZombieRect();
@@ -1129,7 +1143,7 @@ void Projectile::Draw(Graphics* g)
 		break;
 	case ProjectileType::PROJECTILE_PEA:
 	case ProjectileType::PROJECTILE_ZOMBIE_PEA:
-		aImage = IMAGE_PROJECTILEPEA;
+		aImage = (mDamageRangeFlags & CATACLYSM_SCAREDY) != 0 ? IMAGE_PROJECTILESNOWPEA : IMAGE_PROJECTILEPEA;
 		break;
 	case ProjectileType::PROJECTILE_SNOWPEA:
 		aImage = IMAGE_PROJECTILESNOWPEA;
@@ -1198,10 +1212,18 @@ void Projectile::Draw(Graphics* g)
 		int aCelWidth = aImage->GetCelWidth();
 		int aCelHeight = aImage->GetCelHeight();
 		Rect aSrcRect(aCelWidth * mFrame, aCelHeight * aProjectileDef.mImageRow, aCelWidth, aCelHeight);
+		const Color aTint = (mDamageRangeFlags & CATACLYSM_SCAREDY) != 0 ? Color(210, 80, 255) :
+			(mProjectileType == PROJECTILE_ZOMBIE_CONE ? Color(255, 204, 130) : Color::White);
 		if (FloatApproxEqual(mRotation, 0.0f) && FloatApproxEqual(aScale, 1.0f))
 		{
 			Rect aDestRect(0, 0, aCelWidth, aCelHeight);
-			g->DrawImageMirror(aImage, aDestRect, aSrcRect, aMirror);
+			Graphics aImageGraphics(*g);
+			if ((mDamageRangeFlags & CATACLYSM_SCAREDY) != 0)
+			{
+				aImageGraphics.SetColor(aTint);
+				aImageGraphics.SetColorizeImages(true);
+			}
+			aImageGraphics.DrawImageMirror(aImage, aDestRect, aSrcRect, aMirror);
 		}
 		else
 		{
@@ -1209,7 +1231,6 @@ void Projectile::Draw(Graphics* g)
 			float aOffsetY = mPosZ + mPosY + aCelHeight * 0.5f;
 			SexyTransform2D aTransform;
 			PvzpScaleRotateTransformMatrix(aTransform, aOffsetX + mBoard->mX, aOffsetY + mBoard->mY, mRotation, aScale, aScale);
-			const Color aTint = mProjectileType == PROJECTILE_ZOMBIE_CONE ? Color(255, 204, 130) : Color::White;
 			PvzpBltMatrix(g, aImage, aTransform, g->mClipRect, aTint, g->mDrawMode, aSrcRect);
 		}
 	}
@@ -1350,7 +1371,7 @@ Rect Projectile::GetProjectileRect()
 
 void Projectile::ConvertToFireball(int theGridX)
 {
-	if (mHitTorchwoodGridX == theGridX)
+	if (mHitTorchwoodGridX == theGridX || (mDamageRangeFlags & CATACLYSM_SCAREDY) != 0)
 		return;
 
 	mProjectileType = ProjectileType::PROJECTILE_FIREBALL;
@@ -1387,6 +1408,12 @@ const ProjectileDefinition& Projectile::GetProjectileDef()
 {
 	const ProjectileDefinition& aProjectileDef = gProjectileDefinition[mProjectileType];
 	PVZP_ASSERT(aProjectileDef.mProjectileType == mProjectileType);
+
+	if ((mDamageRangeFlags & CATACLYSM_SCAREDY) != 0)
+	{
+		static constexpr ProjectileDefinition aScaredyPea{PROJECTILE_PEA, 0, 10};
+		return aScaredyPea;
+	}
 
 	if ((mDamageRangeFlags & CATACLYSM_GATLING) != 0)
 	{

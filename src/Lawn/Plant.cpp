@@ -63,7 +63,7 @@ constinit const PlantDefinition gPlantDefs[SeedType::NUM_SEED_TYPES] = {
 	{ .mSeedType = SeedType::SEED_FUMESHROOM,        .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_FUMESHROOM,    .mPacketIndex = 9,  .mSeedCost = 150, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "FUME_SHROOM" },
 	{ .mSeedType = SeedType::SEED_GRAVEBUSTER,       .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_GRAVE_BUSTER,  .mPacketIndex = 40, .mSeedCost = 75,  .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "GRAVE_BUSTER" },
 	{ .mSeedType = SeedType::SEED_HYPNOSHROOM,       .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_HYPNOSHROOM,   .mPacketIndex = 10, .mSeedCost = 75,  .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "HYPNO_SHROOM" },
-	{ .mSeedType = SeedType::SEED_SCAREDYSHROOM,     .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_SCRAREYSHROOM, .mPacketIndex = 33, .mSeedCost = 100, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "SCAREDY_SHROOM" },
+	{ .mSeedType = SeedType::SEED_SCAREDYSHROOM,     .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_SCRAREYSHROOM, .mPacketIndex = 33, .mSeedCost = 100, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "SCAREDY_SHROOM" },
 	{ .mSeedType = SeedType::SEED_ICESHROOM,         .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_ICESHROOM,     .mPacketIndex = 36, .mSeedCost = 75,  .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "ICE_SHROOM" },
 	{ .mSeedType = SeedType::SEED_DOOMSHROOM,        .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_DOOMSHROOM,    .mPacketIndex = 20, .mSeedCost = 125, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "DOOM_SHROOM" },
 	{ .mSeedType = SeedType::SEED_LILYPAD,           .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_LILYPAD,       .mPacketIndex = 19, .mSeedCost = 25,  .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "LILY_PAD" },
@@ -1386,7 +1386,7 @@ void Plant::UpdateScaredyShroom()
 	Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
 	if (mState == PlantState::STATE_READY)
 	{
-		if (mStateCountdown == 0)
+		if (mStateCountdown == 0 && mShootingCounter == 0)
 		{
 			mStateCountdown = SCAREDY_PULSE_INTERVAL;
 			mState = PlantState::STATE_SCAREDYSHROOM_LOWERING;
@@ -2769,14 +2769,13 @@ void Plant::UpdateAbilities()
 	if (mIsAsleep || mSquished || mOnBungeeState != PlantOnBungeeState::NOT_ON_BUNGEE)
 		return;
 
-	// A resumed board may still have a Scaredy-shroom saved as a shooter.
-	if (mSeedType == SEED_SCAREDYSHROOM && mSubclass == PlantSubClass::SUBCLASS_SHOOTER)
+	// Restore shooting for Scaredy-shrooms saved before purple peas were added.
+	if (mSeedType == SEED_SCAREDYSHROOM &&
+		(mSubclass != PlantSubClass::SUBCLASS_SHOOTER || mLaunchRate <= 0))
 	{
-		mSubclass = PlantSubClass::SUBCLASS_NORMAL;
-		mShootingCounter = 0;
-		mState = STATE_READY;
-		mStateCountdown = SCAREDY_PULSE_INTERVAL;
-		PlayIdleAnim(12.0f);
+		mSubclass = PlantSubClass::SUBCLASS_SHOOTER;
+		mLaunchRate = GetPlantDefinition(SEED_SCAREDYSHROOM).mLaunchRate;
+		mLaunchCounter = mLaunchRate;
 	}
 
 	const uint32_t anAttackRate = AttackSpeedUnits();
@@ -2848,7 +2847,8 @@ void Plant::UpdateAbilities()
 	else if (mSeedType == SeedType::SEED_TANGLEKELP)                                            UpdateTanglekelp();
 	else if (mSeedType == SeedType::SEED_SCAREDYSHROOM)                                         UpdateScaredyShroom();
 
-	if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER)
+	if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER &&
+		(mSeedType != SEED_SCAREDYSHROOM || (mState == STATE_READY && mStateCountdown > 0)))
 	{
 		for (int i = 0; i < anAttackTicks; ++i)
 			UpdateShooter();
@@ -4835,6 +4835,7 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 	case SeedType::SEED_SPLITPEA:
 	case SeedType::SEED_GATLINGPEA:
 	case SeedType::SEED_LEFTPEATER:
+	case SeedType::SEED_SCAREDYSHROOM:
 		aProjectileType = ProjectileType::PROJECTILE_PEA;
 		break;
 	case SeedType::SEED_SNOWPEA:
@@ -4892,6 +4893,11 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 	{
 		aOriginX = mX + 45;
 		aOriginY = mY + 63;
+	}
+	else if (mSeedType == SeedType::SEED_SCAREDYSHROOM)
+	{
+		aOriginX = mX + 40;
+		aOriginY = mY - 20;
 	}
 	else if (mSeedType == SeedType::SEED_CABBAGEPULT)
 	{
@@ -5009,6 +5015,8 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 	}
 	if (mSeedType == SEED_REPEATER && Cataclysm::PlantTuningFor(mBoard, mSeedType))
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_REPEATER;
+	if (mSeedType == SEED_SCAREDYSHROOM)
+		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_SCAREDY;
 	if (mSeedType == SEED_PEASHOOTER && Cataclysm::IsDay(mBoard) && Rand(2) == 0)
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_PIERCE;
 

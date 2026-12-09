@@ -12,6 +12,9 @@ plant = (root / "src/Lawn/Plant.cpp").read_text()
 header = (root / "src/Lawn/Plant.h").read_text()
 tuning = (root / "src/Lawn/Cataclysm.cpp").read_text()
 save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
+projectile = (root / "src/Lawn/Projectile.cpp").read_text()
+projectile_header = (root / "src/Lawn/Projectile.h").read_text()
+zombie = (root / "src/Lawn/Zombie.cpp").read_text()
 
 
 def block(text, marker):
@@ -29,6 +32,16 @@ save_tail = block(save, "static void SyncPlantTailPortable(")
 source_tail = save_tail[save_tail.index("\t// Older saves retain their total bonus;"):
                         save_tail.index("\n\tif (!theContext.mReading",
                                         save_tail.index("thePlant.mScaredyPulseStacks = std::min"))]
+fire = block(plant, "void Plant::Fire(")
+marking = fire[fire.index("\tif (mSeedType == SEED_SCAREDYSHROOM)"):
+               fire.index("\tif (mSeedType == SEED_PEASHOOTER &&")]
+abilities = block(plant, "void Plant::UpdateAbilities()")
+restore_shooter = block(abilities, "if (mSeedType == SEED_SCAREDYSHROOM &&")
+shooting_gate = block(abilities, "if (mSubclass == PlantSubClass::SUBCLASS_SHOOTER &&")
+definition = next(line.strip().rstrip(",") for line in plant.splitlines()
+                  if ".mSeedType = SeedType::SEED_SCAREDYSHROOM," in line)
+torchwood_guard = block(projectile, "void Projectile::ConvertToFireball(").split(
+    "\n\tmProjectileType =")[0]
 harness = r"""
 #include "Lawn/Cataclysm.h"
 #include <algorithm>
@@ -38,24 +51,39 @@ harness = r"""
 #include <iostream>
 #include <limits>
 #include <vector>
+#define PVZP_ASSERT(condition) assert(condition)
 """ + block(header, "enum PlantState :") + ";\n"
+harness += block(header, "enum PlantSubClass :") + ";\n"
 harness += block(header, "enum PlantOnBungeeState :") + r""";
+class Image;
+""" + block(header, "class PlantDefinition") + r""";
+const PlantDefinition& GetPlantDefinition(SeedType seed) {
+    assert(seed == SEED_SCAREDYSHROOM);
+    static const PlantDefinition definition = """ + definition + r""";
+    return definition;
+}
 constexpr int SCAREDY_PULSE_INTERVAL = 1000;
 constexpr uint32_t DATA_ARRAY_MAX_SIZE = 65536;
-enum class FoleyType { FOLEY_PLANTGROW };
+enum class FoleyType { FOLEY_PLANTGROW, FOLEY_FROZEN };
 struct Reanimation { int mLoopCount = 1; };
 struct LawnApp {
     Reanimation body;
     Reanimation* ReanimationGet(int) { return &body; }
     void PlayFoley(FoleyType) {}
+    void AddPvzpParticle(float, float, int, ParticleEffect) {}
 };
 float RandRangeFloat(float low, float) { return low; }
+int RandRangeInt(int low, int) { return low; }
 struct Plant;
+struct Projectile;
 struct Plants : std::vector<Plant*> {
     Plant* DataArrayTryToGet(uint32_t);
     uint32_t DataArrayGetID(Plant*);
 };
-struct Board { Plants mPlants; };
+struct Board {
+    Plants mPlants;
+    void RemoveParticleByType(ParticleEffect) {}
+};
 struct Plant {
     static constexpr uint32_t ATTACK_RATE_SCALE = 200;
     static constexpr uint32_t GATLING_ACCELERATION_TICKS = 1500;
@@ -64,6 +92,8 @@ struct Plant {
     uint32_t id;
     int mPlantCol = 3, mRow = 2, mPlantHealth = 300, mBodyReanimID = 0;
     int mStateCountdown = 0, mEatenFlashCountdown = 0;
+    int mShootingCounter = 0, mLaunchCounter = 0, mLaunchRate = 0, shooterTicks = 0;
+    PlantSubClass mSubclass = SUBCLASS_NORMAL;
     bool mDead = false, mSquished = false, mIsOnBoard = true, sun = false;
     PlantState mState = STATE_READY;
     PlantOnBungeeState mOnBungeeState = NOT_ON_BUNGEE;
@@ -78,6 +108,20 @@ struct Plant {
     uint32_t AttackSpeedUnits() const;
     int DamageWithScaredyPulse(int) const;
     void UpdateScaredyShroom();
+    void UpdateShooter() { ++shooterTicks; }
+    void RestoreShooter() {
+""" + restore_shooter + r"""
+    }
+    void TickShooter() {
+        int anAttackTicks = 1;
+""" + shooting_gate + r"""
+    }
+    ProjectileType ShotType() {
+        ProjectileType aProjectileType;
+""" + block(fire, "switch (mSeedType)") + r"""
+        return aProjectileType;
+    }
+    void MarkShot(Projectile*);
     void Pulse() {
         mState = STATE_SCAREDYSHROOM_RAISING;
         UpdateScaredyShroom();
@@ -103,6 +147,75 @@ harness += "\n".join(
     )
 )
 harness += r"""
+struct Zombie {
+    LawnApp* mApp;
+    Board* mBoard;
+    ZombieType mZombieType = ZOMBIE_NORMAL;
+    ZombiePhase mZombiePhase = PHASE_ZOMBIE_NORMAL;
+    int mIceTrapCounter = 0, mChilledCounter = 0, health = 1000, hits = 0;
+    bool mInPool = false, mMindControlled = false, eligible = true;
+    bool IsDeadOrDying() { return health <= 0; }
+    bool IsBobsledTeamWithSled() { return false; }
+    bool IsFlying() { return false; }
+    bool IsBouncingPogo() { return false; }
+    bool IsChilled() { return mChilledCounter > 0; }
+    bool IsFireResistant() { return false; }
+    bool EffectedByDamage(unsigned) { return eligible; }
+    void TakeDamage(int damage, unsigned flags) {
+        assert(flags == 0);
+        if (eligible) { health -= damage; ++hits; }
+    }
+    void UpdateAnimSpeed() {}
+    void StopZombieSound() {}
+    void StartZombieSound() {}
+    void BalloonPropellerHatSpin(bool) {}
+    void AddAttachedParticle(int, int, ParticleEffect) {}
+    bool CanBeChilled();
+    bool CanBeFrozen();
+    void ApplyChill(bool, int duration = 0);
+    void HitIceTrap(int duration = 0);
+    void RemoveIceTrap();
+    void TickCold() {
+""" + block(block(zombie, "void Zombie::UpdatePlaying()"), "if (mIceTrapCounter > 0)") + "\n"
+harness += block(block(zombie, "void Zombie::UpdatePlaying()"), "if (mChilledCounter > 0)") + r"""
+    }
+};
+""" + "\n".join(block(zombie, marker) for marker in (
+    "bool Zombie::CanBeChilled()", "bool Zombie::CanBeFrozen()",
+    "void Zombie::ApplyChill(", "void Zombie::HitIceTrap(", "void Zombie::RemoveIceTrap()",
+)) + "\n"
+harness += block(projectile_header, "class ProjectileDefinition") + ";\n"
+harness += block(projectile, "constinit const ProjectileDefinition gProjectileDefinition[]") + r""";
+void SetBit(unsigned& flags, int bit, bool set) {
+    if (set) flags |= 1U << bit; else flags &= ~(1U << bit);
+}
+struct Projectile {
+""" + "\n".join(line for line in projectile_header.splitlines() if "static constexpr int CATACLYSM_" in line) + r"""
+    LawnApp* mApp;
+    int mDamageRangeFlags = 1, mRenderOrder = 0, mHitTorchwoodGridX = -1;
+    uint32_t mScaredyPulseStacks = 0;
+    float mPosX = 0, mPosY = 0, mVelX = 3.33f;
+    ProjectileType mProjectileType = PROJECTILE_PEA;
+    ProjectileMotion mMotionType = MOTION_STRAIGHT;
+    bool mDead = false;
+    void Die() { mDead = true; }
+    bool IsSplashDamage(Zombie*) { return false; }
+    const ProjectileDefinition& GetProjectileDef();
+    unsigned GetDamageFlags(Zombie*);
+    void ConvertForTest(int);
+    void Hit(Zombie* theZombie) {
+""" + block(block(projectile, "void Projectile::DoImpact("),
+            "if (theZombie && (mDamageRangeFlags & CATACLYSM_SCAREDY)") + r"""
+    }
+};
+""" + block(projectile, "const ProjectileDefinition& Projectile::GetProjectileDef()") + "\n"
+harness += block(projectile, "unsigned int Projectile::GetDamageFlags(") + "\n"
+harness += torchwood_guard.replace("Projectile::ConvertToFireball", "Projectile::ConvertForTest") + r"""
+    mProjectileType = PROJECTILE_FIREBALL;
+}
+"""
+harness += "\nvoid Plant::MarkShot(Projectile* aProjectile) {\n" + marking + "\n}\n"
+harness += r"""
 struct Reader {
     std::deque<uint32_t> values;
     bool AtEnd() { return values.empty(); }
@@ -126,6 +239,61 @@ void SyncSources(PortableSaveContext& theContext, Plant& thePlant) {
 int main() {
     Board board;
     LawnApp app;
+    Plant scaredy{&board, &app, 999};
+    scaredy.mSeedType = SEED_SCAREDYSHROOM;
+    scaredy.mState = STATE_SCAREDYSHROOM_LOWERING;
+    scaredy.RestoreShooter();
+    assert(scaredy.mSubclass == SUBCLASS_SHOOTER && scaredy.mLaunchRate == 150);
+    assert(scaredy.mState == STATE_SCAREDYSHROOM_LOWERING);
+    scaredy.TickShooter();
+    assert(scaredy.shooterTicks == 0);
+    scaredy.mState = STATE_READY; scaredy.mStateCountdown = 0; scaredy.mShootingCounter = 10;
+    scaredy.UpdateScaredyShroom();
+    assert(scaredy.mState == STATE_READY);
+    scaredy.TickShooter();
+    assert(scaredy.shooterTicks == 0);
+    scaredy.mShootingCounter = 0;
+    scaredy.UpdateScaredyShroom();
+    assert(scaredy.mState == STATE_SCAREDYSHROOM_LOWERING);
+    scaredy.mState = STATE_READY; scaredy.mStateCountdown = 500;
+    scaredy.TickShooter();
+    assert(scaredy.shooterTicks == 1);
+    Projectile pea{&app};
+    pea.mProjectileType = scaredy.ShotType();
+    scaredy.MarkShot(&pea);
+    assert(pea.mProjectileType == PROJECTILE_PEA && pea.GetProjectileDef().mDamage == 10);
+    pea.ConvertForTest(4);
+    assert(pea.mProjectileType == PROJECTILE_PEA);
+    Zombie target{&app, &board};
+    pea.Hit(&target);
+    assert(pea.mDead && target.health == 990 && target.hits == 1);
+    assert(target.mIceTrapCounter == 200 && target.mChilledCounter == 500);
+    for (int tick = 0; tick < 199; ++tick) target.TickCold();
+    assert(target.mIceTrapCounter == 1 && target.mChilledCounter == 301);
+    target.TickCold();
+    assert(target.mIceTrapCounter == 0 && target.mChilledCounter == 300);
+    for (int tick = 0; tick < 299; ++tick) target.TickCold();
+    assert(target.mChilledCounter == 1);
+    target.TickCold();
+    assert(target.mChilledCounter == 0);
+    target.mIceTrapCounter = 150; target.mChilledCounter = 450;
+    pea.Hit(&target);
+    assert(target.mIceTrapCounter == 200 && target.mChilledCounter == 500);
+    target.mIceTrapCounter = 600; target.mChilledCounter = 1300;
+    pea.Hit(&target);
+    assert(target.mIceTrapCounter == 600 && target.mChilledCounter == 1300);
+    Zombie immune{&app, &board}; immune.mZombieType = ZOMBIE_ZAMBONI;
+    pea.Hit(&immune);
+    assert(immune.health == 990 && immune.mIceTrapCounter == 0 && immune.mChilledCounter == 0);
+    Zombie jumping{&app, &board}; jumping.mZombiePhase = PHASE_POLEVAULTER_IN_VAULT;
+    pea.Hit(&jumping);
+    assert(jumping.mIceTrapCounter == 0 && jumping.mChilledCounter == 300);
+    Zombie protectedZombie{&app, &board}; protectedZombie.eligible = false;
+    pea.Hit(&protectedZombie);
+    assert(protectedZombie.health == 1000 && protectedZombie.mIceTrapCounter == 0 && protectedZombie.mChilledCounter == 0);
+    Zombie buffedTarget{&app, &board}; pea.mScaredyPulseStacks = 20;
+    pea.Hit(&buffedTarget);
+    assert(buffedTarget.health == 980 && buffedTarget.mIceTrapCounter == 200 && buffedTarget.mChilledCounter == 500);
     Plant recipient{&board, &app, 1};
     recipient.sun = true;
     std::vector<Plant> donors;
@@ -218,7 +386,9 @@ int main() {
     invalid.reader.values = {1, 2, 51};
     SyncSources(invalid, roundTrip);
     assert(invalid.mFailed);
-    std::cout << "Passed: +100% per source, +600% total for damage and sun speed; "
+    std::cout << "Passed: purple peas deal 10 base damage, freeze for 2 seconds then slow for 3, "
+                 "respect immunities, preserve Torchwood behavior and shooting/pulse states; "
+                 "+100% per source, +600% total for damage and sun speed; "
                  "replacement sources cannot exceed the total; old saves migrate "
                  "without rejection, and invalid source data still fails.\n";
 }

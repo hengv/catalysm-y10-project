@@ -23,7 +23,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_FUMESHROOM: return "Damages eligible zombies to the far end of its lane and bypasses screen doors. Cannot hit flying Balloons, tunneling Diggers or submerged Snorkels.";
     case SEED_GRAVEBUSTER: return "Single-use grave removal. Plant directly on a gravestone to clear that tile.";
     case SEED_HYPNOSHROOM: return "When awake, instantly kills the zombie that bites it and is consumed. Does not convert that zombie.";
-    case SEED_SCAREDYSHROOM: return "Cannot share a tile with another main plant. Every 10 seconds grants nearby plants +5% damage and sun-production speed: +100% per source, +600% total. Earned bonuses persist.";
+    case SEED_SCAREDYSHROOM: return "Fires purple peas for 10 base damage, freezing the target for 2 seconds, then slowing it for 3 more. Normal cold immunities apply. Torchwood does not change these peas. Pauses shooting to grant nearby plants +5% damage and sun-production speed every 10 seconds: +100% per source, +600% total. Earned bonuses persist. Cannot share a tile with another main plant.";
     case SEED_ICESHROOM: return "Single-use board-wide chill and freeze. Deals 20 damage to freeze-eligible zombies; freeze duration depends on prior chill and water. Normal immunities apply.";
     case SEED_DOOMSHROOM: return "Single-use blast across the lawn using Jalapeno-style burn behavior. Leaves no crater, but destroys plants sharing its tile. Normal target restrictions apply.";
     case SEED_LILYPAD: return "Water-only platform for a land plant. Required to upgrade to Cattail.";
@@ -92,6 +92,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
         aDamage = "20 per projectile"; aVolleyDamage = 20; break;
     case SEED_REPEATER: aDamage = "40 per pea; 2 peas / burst"; aVolleyDamage = 80; break;
     case SEED_FUMESHROOM: aDamage = "30 per zombie / fume"; aVolleyDamage = 30; break;
+    case SEED_SCAREDYSHROOM: aDamage = "10 per purple pea"; aVolleyDamage = 10; break;
     case SEED_THREEPEATER: aDamage = "40 direct + 20 splash"; aVolleyDamage = 60; break;
     case SEED_SPLITPEA: aDamage = "20 per pea"; aVolleyDamage = 20; break;
     case SEED_STARFRUIT: aDamage = "20 per star; 5 directions"; aVolleyDamage = 20; break;
@@ -147,6 +148,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
         else if (theSeed == SEED_STARFRUIT) aDPS += " per star direction";
         else if (theSeed == SEED_FUMESHROOM || theSeed == SEED_GLOOMSHROOM) aDPS += " per eligible target";
         else if (theSeed == SEED_KERNELPULT) aDPS += " average (25% butter)";
+        else if (theSeed == SEED_SCAREDYSHROOM) aDPS += " direct while firing; pauses for buff pulses";
         else aDPS += " direct, one target";
     }
     std::string aResult = std::format("CATACLYSM ADVENTURE\n\nBASE STATS\nCost: {}\nRecharge: {:g} s\nHealth: {} HP\nDamage: {}\nDPS: {}\n{}",
