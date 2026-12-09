@@ -191,7 +191,7 @@ int main() {
     top.LaunchThreepeater();
     assert(top.mShootingCounter == 0);
 
-    for (uint32_t stacks : {0U, 20U, 120U}) {
+    for (uint32_t stacks : {0U, 20U, 40U, 120U}) {
         Board board;
         Zombie target, left, right, outside, otherRow, dead, excluded;
         left.x = 320; right.x = 480; outside.x = 481;
@@ -201,7 +201,7 @@ int main() {
         pea.mDamageRangeFlags = 1 | Projectile::CATACLYSM_THREEPEATER;
         pea.mScaredyPulseStacks = stacks;
         pea.Impact(&target);
-        const int multiplier = 1 + stacks / 20;
+        const int multiplier = 1 + std::min(stacks, 40U) / 20;
         assert((target.damages == std::vector<int>{40 * multiplier, 20 * multiplier}));
         assert((left.damages == std::vector<int>{20 * multiplier}));
         assert((right.damages == std::vector<int>{20 * multiplier}));

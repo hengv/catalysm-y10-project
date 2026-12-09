@@ -282,7 +282,7 @@ int main() {
     Zombie first, second, third, fourth, immune;
     second.mX = 10; third.mX = 20; fourth.mX = 30; immune.mX = -1; immune.eligible = false;
     board.mZombies = {&immune,&first,&second,&third,&fourth};
-    for (int world : {0,1}) for (bool fireball : {false,true}) for (uint32_t stacks : {0,1,20,120,121}) {
+    for (int world : {0,1}) for (bool fireball : {false,true}) for (uint32_t stacks : {0,1,20,40,41,120,121}) {
         board.world = world;
         for (auto* zombie : board.mZombies) { zombie->health = 1000; zombie->hits = 0; zombie->cold = true; }
         Projectile pea = gun.shots.front();
@@ -298,7 +298,7 @@ int main() {
         assert(!loadedPea.mDead && loadedPea.FindCollisionTarget() == &first);
         loadedPea.Hit(&first);
         assert(loadedPea.mDead);
-        const int expected = ((fireball ? 80 : 40) * (100 + 5 * std::min(stacks, 120U)) + 50) / 100;
+        const int expected = ((fireball ? 80 : 40) * (100 + 5 * std::min(stacks, 40U)) + 50) / 100;
         assert(first.health == 1000 - expected && second.health == 1000 && third.health == 1000);
         assert(first.hits == 1 && second.hits == 0 && third.hits == 0 && fourth.hits == 0 && immune.hits == 0);
         if (fireball) assert(!first.cold && second.cold && third.cold);
