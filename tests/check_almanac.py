@@ -177,6 +177,8 @@ int main() {
     Has(dolphin, "Health: 2500 HP total"); Has(dolphin, "Immune until");
     Has(dolphin, "6x vanilla after landing"); Has(dolphin, "600 plant HP/s after landing");
     assert(std::abs(DPS(SEED_REPEATER) - 80 / 1.43) < 0.06);
+    Has(Cataclysm::PlantAlmanacDescription(SEED_FUMESHROOM), "30 per zombie / fume");
+    assert(std::abs(DPS(SEED_FUMESHROOM) - 30 / 1.43) < 0.06);
     assert(std::abs(DPS(SEED_KERNELPULT) - 25 / 2.93) < 0.06);
     assert(std::abs(DPS(SEED_GLOOMSHROOM) - 80 / 1.93) < 0.06);
     assert(std::abs(DPS(SEED_CHOMPER) - 98.22) < 0.06);

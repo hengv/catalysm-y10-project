@@ -91,7 +91,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     case SEED_PEASHOOTER: case SEED_SNOWPEA: case SEED_PUFFSHROOM: case SEED_SEASHROOM: case SEED_CACTUS:
         aDamage = "20 per projectile"; aVolleyDamage = 20; break;
     case SEED_REPEATER: aDamage = "40 per pea; 2 peas / burst"; aVolleyDamage = 80; break;
-    case SEED_FUMESHROOM: aDamage = "40 per zombie / fume"; aVolleyDamage = 40; break;
+    case SEED_FUMESHROOM: aDamage = "30 per zombie / fume"; aVolleyDamage = 30; break;
     case SEED_THREEPEATER: aDamage = "40 direct + 20 splash"; aVolleyDamage = 60; break;
     case SEED_SPLITPEA: aDamage = "20 per pea"; aVolleyDamage = 20; break;
     case SEED_STARFRUIT: aDamage = "20 per star; 5 directions"; aVolleyDamage = 20; break;

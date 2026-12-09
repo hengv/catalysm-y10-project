@@ -37,7 +37,7 @@ constexpr int WIDE_BOARD_WIDTH = 800, SOUND_LADDER_ZOMBIE = 1, NUM_BACKUP_DANCER
 """ + block(zombie_header, "enum ZombieAttackType :") + ";\n"
 harness += block(plant_header, "enum PlantState :") + ";\n"
 harness += block(plant_header, "enum PlantWeapon :") + r""";
-enum class FoleyType { FOLEY_SPLAT, FOLEY_SQUISH };
+enum class FoleyType { FOLEY_SPLAT, FOLEY_SQUISH, FOLEY_FUME };
 struct Rect { int mX = 0, mY = 0, mWidth = 80, mHeight = 100; };
 """ + block(board, "int GetRectOverlap(") + r"""
 bool TestBit(unsigned flags, int bit) { return flags & (1U << bit); }
@@ -70,6 +70,7 @@ struct Plant {
     void SpikeRockTakeDamage() {}
     void Die() { mDead = true; }
     void DoRowAreaDamage(int, unsigned);
+    void FireBurst();
 };
 struct GridItem {};
 struct Board {
@@ -146,6 +147,10 @@ harness += "\n".join(block(plant, marker) for marker in (
     "int Plant::GetDamageRangeFlags(", "bool Plant::IsOnHighGround()",
     "void Plant::DoRowAreaDamage(",
 ))
+harness += "\nvoid Plant::FireBurst() {\n" + block(
+    block(plant, "void Plant::Fire("),
+    "if (mSeedType == SeedType::SEED_FUMESHROOM)",
+) + "\n}\n"
 harness += r"""
 int main() {
     Board water;
@@ -281,19 +286,19 @@ int main() {
     otherRow.mRow = 1;
     dropped.mZombieHeight = HEIGHT_GETTING_BUNGEE_DROPPED;
     lawn.mZombies = {&normal, &balloon, &digger, &snorkel, &high, &otherRow, &dropped};
-    fume.DoRowAreaDamage(40, 1U << DAMAGE_BYPASSES_SHIELD);
-    assert(normal.hits == 1 && normal.damage == 40);
+    fume.FireBurst();
+    assert(normal.hits == 1 && normal.damage == 30);
     for (Zombie* excluded : {&balloon, &digger, &snorkel, &high, &otherRow, &dropped})
         assert(excluded->hits == 0);
     balloon.flying = false;
     digger.mZombiePhase = PHASE_DIGGER_WALKING;
     snorkel.mIsEating = true;
-    fume.DoRowAreaDamage(40, 1U << DAMAGE_BYPASSES_SHIELD);
-    assert(balloon.damage == 40 && digger.damage == 40 && snorkel.damage == 40);
+    fume.FireBurst();
+    assert(balloon.damage == 30 && digger.damage == 30 && snorkel.damage == 30);
     assert(high.hits == 0);
     lawn.mGridSquareType[4][2] = GRIDSQUARE_HIGH_GROUND;
-    fume.DoRowAreaDamage(40, 1U << DAMAGE_BYPASSES_SHIELD);
-    assert(high.damage == 40 && normal.damage == 80);
+    fume.FireBurst();
+    assert(high.damage == 30 && normal.damage == 60);
     std::cout << "Passed: land zombies delivered to water target plants without "
                  "bank/flying bypasses; frozen-water swimmers enter correctly; "
                  "Ladders cover all grounded plants instantly without eating, movement stops, animation resets or duplicates; "

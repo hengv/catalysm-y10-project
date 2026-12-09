@@ -4811,7 +4811,7 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 {
 	if (mSeedType == SeedType::SEED_FUMESHROOM)
 	{
-		DoRowAreaDamage(40, 1U << DAMAGE_BYPASSES_SHIELD);
+		DoRowAreaDamage(30, 1U << DAMAGE_BYPASSES_SHIELD);
 		mApp->PlayFoley(FoleyType::FOLEY_FUME);
 		return;
 	}
