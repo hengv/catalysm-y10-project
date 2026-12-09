@@ -201,10 +201,9 @@ int main() {
         pea.mDamageRangeFlags = 1 | Projectile::CATACLYSM_THREEPEATER;
         pea.mScaredyPulseStacks = stacks;
         pea.Impact(&target);
-        assert((target.damages == std::vector<int>{40, 20}));
-        assert((left.damages == std::vector<int>{20}));
-        assert((right.damages == std::vector<int>{20}));
-        for (Zombie* untouched : {&outside, &otherRow, &dead, &excluded}) assert(untouched->damages.empty());
+        assert((target.damages == std::vector<int>{40}));
+        for (Zombie* untouched : {&left, &right, &outside, &otherRow, &dead, &excluded})
+            assert(untouched->damages.empty());
     }
     Board crowd;
     std::vector<Zombie> zombies(100);
@@ -214,8 +213,8 @@ int main() {
     fire.mProjectileType = PROJECTILE_FIREBALL;
     assert(!fire.IsSplashDamage(&zombies[0]));
     fire.Impact(&zombies[0]);
-    assert((zombies[0].damages == std::vector<int>{80, 20}));
-    for (int i = 1; i < 100; ++i) assert((zombies[i].damages == std::vector<int>{20}));
+    assert((zombies[0].damages == std::vector<int>{80}));
+    for (int i = 1; i < 100; ++i) assert(zombies[i].damages.empty() && zombies[i].cold);
     assert(!zombies[0].cold);
     Projectile ordinary{&crowd};
     Zombie normalTarget;
@@ -224,8 +223,8 @@ int main() {
     ordinary.mProjectileType = PROJECTILE_FIREBALL;
     assert(ordinary.IsSplashDamage(&normalTarget));
     std::cout << "Passed: five lanes from every planting row, Pool/Fog split, "
-                 "far-lane acquisition and fan trajectories; 40+20 direct hits, "
-                 "same-lane two-tile splash bounds, uncapped crowd damage, "
+                 "far-lane acquisition and fan trajectories; single 40-damage direct hits, "
+                 "no splash against neighboring or overlapping zombies, "
                  "legacy Scaredy bonuses ignored and Torchwood behavior; other peas unchanged.\n";
 }
 """

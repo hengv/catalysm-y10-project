@@ -169,6 +169,9 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "Recharge: 50 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "167.8 direct (vanilla speed)");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "40 per pea; 6 peas / burst");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "Cost: 400 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "40 per pea; no splash");
+    assert(std::abs(DPS(SEED_THREEPEATER) - 40 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "20 per target / active purple sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 250 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Does not grant an attack-speed aura");

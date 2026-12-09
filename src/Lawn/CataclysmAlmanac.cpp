@@ -28,11 +28,11 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_DOOMSHROOM: return "Single-use blast across the lawn using Jalapeno-style burn behavior. Leaves no crater, but destroys plants sharing its tile. Normal target restrictions apply.";
     case SEED_LILYPAD: return "Water-only platform for a land plant. Required to upgrade to Cattail.";
     case SEED_SQUASH: return "Tracks its chosen target through a 1.79-second wind-up, then strikes in one tick. Deals damage only in its main slam; its 3x3 area still freezes eligible zombies for 4 seconds.";
-    case SEED_THREEPEATER: return "Fires in five lanes: 40 direct + 20 same-lane splash within 80 pixels, including the target. Splash also hits submerged Snorkels and underground Diggers. Pool/Fog coverage shifts toward the planting half.";
+    case SEED_THREEPEATER: return "Fires in five lanes, dealing 40 damage to one target per pea without splash. Normal projectile targeting restrictions apply. Pool/Fog coverage shifts toward the planting half.";
     case SEED_TANGLEKELP: return "Captures one zombie on land or in water, including submerged Snorkels. Sacrifices itself; roofs need a Flower Pot.";
     case SEED_JALAPENO: return "Single-use fire across its lane. Clears the lane's ice and ladders; normal targeting and fire-resistance rules apply.";
     case SEED_SPIKEWEED: return "Damages grounded enemies walking over it and punctures vehicles. Cannot be eaten; is sacrificed when destroying a vehicle.";
-    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater fire peas deal 60 damage and Gatling fire peas deal 80 damage to one target without splash or piercing. Other fire peas splash but lose piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
+    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater fire peas deal 60 damage; Gatling and Threepeater fire peas deal 80 damage to one target without splash or piercing. Other fire peas splash but lose piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
     case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Protect it from crushing and attacks that bypass barriers.";
     case SEED_SEASHROOM: return "Water-only short-range spore shooter. Sleeps during the day.";
     case SEED_PLANTERN: return "Clears nearby fog, protecting plants in the cleared area from its 100 damage per second. Fog covers the entire screen, including the seed bank and menu. Support plant with no attack.";
@@ -93,7 +93,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     case SEED_REPEATER: aDamage = "30 per pea; 2 peas / burst"; aVolleyDamage = 60; break;
     case SEED_FUMESHROOM: aDamage = "30 per zombie / fume"; aVolleyDamage = 30; break;
     case SEED_SCAREDYSHROOM: aDamage = "10 per purple pea"; aVolleyDamage = 10; break;
-    case SEED_THREEPEATER: aDamage = "40 direct + 20 splash"; aVolleyDamage = 60; break;
+    case SEED_THREEPEATER: aDamage = "40 per pea; no splash"; aVolleyDamage = 40; break;
     case SEED_SPLITPEA: aDamage = "20 per pea"; aVolleyDamage = 20; break;
     case SEED_STARFRUIT: aDamage = "20 per star; 5 directions"; aVolleyDamage = 20; break;
     case SEED_CABBAGEPULT: aDamage = "40 per cabbage"; aVolleyDamage = 40; break;

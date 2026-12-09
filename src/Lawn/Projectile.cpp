@@ -890,24 +890,10 @@ void Projectile::DoThreepeaterDamage(Zombie* theZombie)
 	if (!theZombie)
 		return;
 
-	const Rect aHitRect = theZombie->GetZombieRect();
-	const int aCenterX = aHitRect.mX + aHitRect.mWidth / 2;
-	const int aRow = theZombie->mRow;
 	const int aDirectDamage = mProjectileType == PROJECTILE_FIREBALL ? 80 : 40;
 	if (mProjectileType == PROJECTILE_FIREBALL)
 		theZombie->RemoveColdEffects();
 	theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(aDirectDamage, mScaredyPulseStacks), 0U);
-	theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(20, mScaredyPulseStacks), 0U);
-	for (Zombie* aZombie : mBoard->mZombies)
-	{
-		if (aZombie == theZombie || aZombie->mDead || aZombie->mRow != aRow ||
-			!aZombie->EffectedByDamage(mDamageRangeFlags))
-			continue;
-		const Rect aRect = aZombie->GetZombieRect();
-		const int aZombieCenterX = aRect.mX + aRect.mWidth / 2;
-		if (std::abs(aZombieCenterX - aCenterX) <= 80)
-			aZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(20, mScaredyPulseStacks), 0U);
-	}
 }
 
 void Projectile::DoImpact(Zombie* theZombie)
