@@ -267,18 +267,18 @@ int main() {
     Zombie target{&app, &board};
     pea.Hit(&target);
     assert(pea.mDead && target.health == 990 && target.hits == 1);
-    assert(target.mIceTrapCounter == 100 && target.mChilledCounter == 400);
-    for (int tick = 0; tick < 99; ++tick) target.TickCold();
-    assert(target.mIceTrapCounter == 1 && target.mChilledCounter == 301);
+    assert(target.mIceTrapCounter == 50 && target.mChilledCounter == 200);
+    for (int tick = 0; tick < 49; ++tick) target.TickCold();
+    assert(target.mIceTrapCounter == 1 && target.mChilledCounter == 151);
     target.TickCold();
-    assert(target.mIceTrapCounter == 0 && target.mChilledCounter == 300);
-    for (int tick = 0; tick < 299; ++tick) target.TickCold();
+    assert(target.mIceTrapCounter == 0 && target.mChilledCounter == 150);
+    for (int tick = 0; tick < 149; ++tick) target.TickCold();
     assert(target.mChilledCounter == 1);
     target.TickCold();
     assert(target.mChilledCounter == 0);
-    target.mIceTrapCounter = 50; target.mChilledCounter = 350;
+    target.mIceTrapCounter = 25; target.mChilledCounter = 175;
     pea.Hit(&target);
-    assert(target.mIceTrapCounter == 100 && target.mChilledCounter == 400);
+    assert(target.mIceTrapCounter == 50 && target.mChilledCounter == 200);
     target.mIceTrapCounter = 600; target.mChilledCounter = 1300;
     pea.Hit(&target);
     assert(target.mIceTrapCounter == 600 && target.mChilledCounter == 1300);
@@ -287,13 +287,13 @@ int main() {
     assert(immune.health == 990 && immune.mIceTrapCounter == 0 && immune.mChilledCounter == 0);
     Zombie jumping{&app, &board}; jumping.mZombiePhase = PHASE_POLEVAULTER_IN_VAULT;
     pea.Hit(&jumping);
-    assert(jumping.mIceTrapCounter == 0 && jumping.mChilledCounter == 300);
+    assert(jumping.mIceTrapCounter == 0 && jumping.mChilledCounter == 150);
     Zombie protectedZombie{&app, &board}; protectedZombie.eligible = false;
     pea.Hit(&protectedZombie);
     assert(protectedZombie.health == 1000 && protectedZombie.mIceTrapCounter == 0 && protectedZombie.mChilledCounter == 0);
     Zombie buffedTarget{&app, &board}; pea.mScaredyPulseStacks = 20;
     pea.Hit(&buffedTarget);
-    assert(buffedTarget.health == 980 && buffedTarget.mIceTrapCounter == 100 && buffedTarget.mChilledCounter == 400);
+    assert(buffedTarget.health == 980 && buffedTarget.mIceTrapCounter == 50 && buffedTarget.mChilledCounter == 200);
     Plant recipient{&board, &app, 1};
     recipient.sun = true;
     std::vector<Plant> donors;
@@ -390,7 +390,7 @@ int main() {
     invalid.reader.values = {1, 2, 51};
     SyncSources(invalid, roundTrip);
     assert(invalid.mFailed);
-    std::cout << "Passed: purple peas deal 10 base damage, freeze for 1 second then slow for 3, "
+    std::cout << "Passed: purple peas deal 10 base damage, freeze for 0.5 seconds then slow for 1.5, "
                  "respect immunities, preserve Torchwood behavior and shooting/pulse states; "
                  "+50% per source, +200% total for damage and sun speed; "
                  "replacement sources cannot exceed the total; old saves migrate "
