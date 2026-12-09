@@ -28,7 +28,7 @@ def block(text, marker):
 walking = block(source, "void Zombie::UpdateZombieWalking()")
 walking = walking[:walking.index("\n\t\tif (mZombieType == ZombieType::ZOMBIE_FOOTBALL")] + "\n\t}\n}"
 anim = block(source, "void Zombie::UpdateAnimSpeed()")
-anim = anim[:anim.index("\n\tif (mIsEating)")] + "\n}"
+anim = anim[:anim.index("\n\tif (mIsEating)")] + "\n" + block(anim, "if (mIsEating)") + "\n}"
 resume_start = save.index("\t\t\t\tauto* aBody = theBoard->mApp->ReanimationTryToGet")
 resume = save[resume_start:save.index("\n\t\t\t\tif ((aZombie->mZombieType", resume_start)]
 stats = block(source, "void Zombie::ApplyCataclysmStats(")
@@ -280,11 +280,16 @@ int main() {
                 z.opening = opening; z.chilled = chilled;
                 z.mPosX = 600; z.mVelX = 0.5f;
                 z.UpdateZombieWalking();
-                const float expectedDistance = 3.0f / (opening ? 2 : 1) / (chilled ? 2 : 1);
+                const float expectedDistance = 3.0f * (opening ? 0.7f : 1.0f) / (chilled ? 2 : 1);
                 assert(std::abs(600 - z.mPosX - expectedDistance) < 0.0001f);
                 int bites = 0;
                 for (z.mZombieAge = 1; z.mZombieAge <= 200; ++z.mZombieAge) bites += BitesThisTick(z);
-                assert(bites == 300 / (opening ? 2 : 1) / (chilled ? 2 : 1));
+                assert(bites == (opening ? 210 : 300) / (chilled ? 2 : 1));
+                z.mIsEating = true;
+                z.UpdateAnimSpeed();
+                const float expectedRate = 36.0f * 6 * (opening ? 0.7f : 1.0f) / (chilled ? 2 : 1);
+                assert(std::abs(app.body.mAnimRate - expectedRate) < 0.0001f);
+                z.mIsEating = false;
             }
         }
         for (int oldMax : {500, 640, 1000, 2500}) {
@@ -300,6 +305,18 @@ int main() {
         z.mZombiePhase = PHASE_DOLPHIN_WALKING_IN_POOL;
         assert(Cataclysm::WalkMultiplier(z) == 1 && Cataclysm::ChewSpeedPercent(z) == 100);
     }
+    for (ZombieType type : {ZOMBIE_NORMAL, ZOMBIE_SNORKEL, ZOMBIE_FLAG}) {
+        for (bool opening : {false, true}) for (bool chilled : {false, true}) {
+            LawnApp app; Board board{&app}; Zombie z{&app, &board};
+            z.mZombieType = type; z.opening = opening; z.chilled = chilled;
+            int bites = 0;
+            for (z.mZombieAge = 1; z.mZombieAge <= 2000; ++z.mZombieAge)
+                bites += BitesThisTick(z);
+            const int expected = type == ZOMBIE_FLAG ? (opening ? 698 : 998) :
+                type == ZOMBIE_SNORKEL ? (opening ? 1400 : 2000) : (opening ? 350 : 500);
+            assert(bites == expected / (chilled ? 2 : 1));
+        }
+    }
     for (int frames : {23, 37}) for (bool golden : {false, true}) for (bool opening : {false, true}) {
         int normal = Flight(golden, frames, 0, opening);
         int chilled = Flight(golden, frames, 1, opening);
@@ -314,7 +331,7 @@ int main() {
     for (int i = 0; i < 300 && z.mZombiePhase == PHASE_DOLPHIN_IN_JUMP; ++i) Tick(z);
     assert(z.mZombieHeight == HEIGHT_FALLING && z.crushed.empty());
     assert(z.mPosX == z.target.mX + 25 && z.mCataclysmJumpStart == -1);
-    std::cout << "Passed: 2500-HP regular and Golden Dolphins, pre-jump immunity, 6x post-jump walking and bite cadence, proportional save migration, animation-synchronized leaps, chill/freeze changes, Tall-nut and crushing.\n";
+    std::cout << "Passed: 2500-HP regular and Golden Dolphins, pre-jump immunity, 6x post-jump walking and bite cadence, 30% opening slowdown with independent chill and synchronized eating animations, fractional normal/Snorkel/ramping Flag bites, proportional save migration, animation-synchronized leaps, chill/freeze changes, Tall-nut and crushing.\n";
 }
 """
 

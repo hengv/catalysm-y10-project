@@ -7294,7 +7294,7 @@ float Zombie::OpeningWalkMultiplier() const
 	if (mZombiePhase == PHASE_POLEVAULTER_IN_VAULT || mZombiePhase == PHASE_DOLPHIN_IN_JUMP ||
 		mZombiePhase == PHASE_SNORKEL_INTO_POOL)
 		return 1.0f;
-	return HasOpeningSlow() ? 0.5f : 1.0f;
+	return HasOpeningSlow() ? 0.7f : 1.0f;
 }
 
 bool Zombie::IsMovingAtChilledSpeed()
@@ -7374,7 +7374,7 @@ void Zombie::UpdateAnimSpeed()
 
 	if (mIsEating)
 	{
-		const float aOpeningAttackMultiplier = HasOpeningSlow() ? 0.5f : 1.0f;
+		const float aOpeningAttackMultiplier = HasOpeningSlow() ? 0.7f : 1.0f;
 		if (mZombieType == ZombieType::ZOMBIE_POLEVAULTER || mZombieType == ZombieType::ZOMBIE_BALLOON || mZombieType == ZombieType::ZOMBIE_IMP ||
 			mZombieType == ZombieType::ZOMBIE_DIGGER || mZombieType == ZombieType::ZOMBIE_JACK_IN_THE_BOX || mZombieType == ZombieType::ZOMBIE_SNORKEL ||
 			mZombieType == ZombieType::ZOMBIE_YETI)
@@ -7538,10 +7538,10 @@ static int BitesThisTick(const Zombie& theZombie)
 	const bool aSnorkelBite = theZombie.mZombieType == ZOMBIE_SNORKEL && theZombie.mFromWave >= 0 &&
 		!theZombie.mMindControlled && Cataclysm::HasZombieAbilities(theZombie.mBoard);
 	const int aBaseInterval = aSnorkelBite ? 1 : TICKS_BETWEEN_EATS;
-	const int aTicksBetweenEats = aBaseInterval * (theZombie.IsChilled() ? 2 : 1) *
-		(theZombie.HasOpeningSlow() ? 2 : 1);
+	const int aTicksBetweenEats = aBaseInterval * (theZombie.IsChilled() ? 2 : 1);
 	const int aSpeedPercent = aSnorkelBite ? 100 : Cataclysm::ChewSpeedPercent(theZombie);
-	if (aSpeedPercent == 100)
+	const int aOpeningSpeedTenths = theZombie.HasOpeningSlow() ? 7 : 10;
+	if (aSpeedPercent == 100 && aOpeningSpeedTenths == 10)
 		return theZombie.mZombieAge % aTicksBetweenEats == 0;
 
 	const int64_t aAge = theZombie.mZombieAge;
@@ -7553,8 +7553,10 @@ static int BitesThisTick(const Zombie& theZombie)
 		const int64_t aSteps = aAge / aStepTicks;
 		aClock = aAge * 100 + aStepTicks * (aSteps - 1) * aSteps / 2 + aSteps * (aAge % aStepTicks + 1);
 	}
-	const int aPeriod = aTicksBetweenEats * 100;
-	return static_cast<int>(aClock / aPeriod - (aClock - aSpeedPercent) / aPeriod);
+	// Keep fractional opening-slow bite intervals instead of rounding to whole ticks.
+	aClock *= aOpeningSpeedTenths;
+	const int aPeriod = aTicksBetweenEats * 1000;
+	return static_cast<int>(aClock / aPeriod - (aClock - static_cast<int64_t>(aSpeedPercent) * aOpeningSpeedTenths) / aPeriod);
 }
 
 void Zombie::CheckIfPreyCaught()
