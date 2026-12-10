@@ -176,7 +176,7 @@ int main() {
     assert(std::abs(DPS(SEED_THREEPEATER) - 40 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "rainbow sun worth 100 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Damage: None (support)");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 225 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 125 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Does not grant attack-speed, damage or production buffs");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_LADDER), "without stopping to place ladders or eat plants");
     auto dolphin = Cataclysm::ZombieAlmanacDescription(ZOMBIE_DOLPHIN_RIDER);
