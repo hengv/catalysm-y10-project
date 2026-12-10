@@ -176,7 +176,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_DUCKY_TUBE: return "Waterborne basics, Coneheads and Bucketheads keep their land stats, abilities and variant chances.";
     case ZOMBIE_SNORKEL: return "Destroys plants as soon as it starts biting them.";
     case ZOMBIE_ZAMBONI: return "Has vanilla 1,350 health and moves at 8 times vanilla speed. Destroying it does not release a driver or summon a replacement Zomboni.";
-    case ZOMBIE_DOLPHIN_RIDER: return "Has 1,000 health and is immune only until entering the pool. Always moves at 2x and eats at 4x its normal rate. Its four-tile jump carries every other living zombie forward without changing lanes or multiplying overlapping jumps. Clears mowers without triggering them or taking mower damage while airborne. Golden Dolphins also crush plants in their leap's path.";
+    case ZOMBIE_DOLPHIN_RIDER: return "Has 1,000 health and is immune only until entering the pool. Always moves and eats at 2x its normal rate. Its four-tile jump carries every other living zombie forward without changing lanes or multiplying overlapping jumps. Clears mowers without triggering them or taking mower damage while airborne. Golden Dolphins also crush plants in their leap's path.";
     case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 7.5 times vanilla speed. Explodes instantly on first plant contact instead of using a random fuse.";
     case ZOMBIE_BALLOON: return "Moves at 6.5 times vanilla speed.";
     case ZOMBIE_DIGGER: return "Spawns a Buckethead every 2.5 tiles of underground travel.";
@@ -468,7 +468,7 @@ int ChewSpeedPercent(const Zombie& theZombie)
     if (theZombie.mZombieType == ZOMBIE_IMP && HasZombieAbilities(theZombie.mBoard))
         return 500;
     if (theZombie.mZombieType == ZOMBIE_DOLPHIN_RIDER && HasZombieAbilities(theZombie.mBoard))
-        return 400;
+        return 200;
     if (theZombie.mZombieType == ZOMBIE_FOOTBALL || theZombie.mZombieType == ZOMBIE_NEWSPAPER ||
         theZombie.mZombieType == ZOMBIE_DOLPHIN_RIDER)
         return static_cast<int>(BaseWalkMultiplier(theZombie) * 100.0f);

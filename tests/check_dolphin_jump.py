@@ -391,7 +391,7 @@ int main() {
         for (auto phase : {PHASE_DOLPHIN_WALKING, PHASE_DOLPHIN_INTO_POOL, PHASE_DOLPHIN_RIDING,
                            PHASE_DOLPHIN_WALKING_IN_POOL, PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN}) {
             z.mZombiePhase = phase;
-            assert(Cataclysm::WalkMultiplier(z) == 2.0f && Cataclysm::ChewSpeedPercent(z) == 400);
+            assert(Cataclysm::WalkMultiplier(z) == 2.0f && Cataclysm::ChewSpeedPercent(z) == 200);
             for (bool opening : {false, true}) for (bool chilled : {false, true}) {
                 z.opening = opening; z.chilled = chilled;
                 z.mPosX = 600; z.mVelX = 0.5f;
@@ -400,10 +400,10 @@ int main() {
                 assert(std::abs(600 - z.mPosX - expectedDistance) < 0.0001f);
                 int bites = 0;
                 for (z.mZombieAge = 1; z.mZombieAge <= 200; ++z.mZombieAge) bites += BitesThisTick(z);
-                assert(bites == (opening ? 100 : 200) / (chilled ? 2 : 1));
+                assert(bites == (opening ? 50 : 100) / (chilled ? 2 : 1));
                 z.mIsEating = true;
                 z.UpdateAnimSpeed();
-                const float expectedRate = 36.0f * 4 * (opening ? 0.5f : 1.0f) / (chilled ? 2 : 1);
+                const float expectedRate = 36.0f * 2 * (opening ? 0.5f : 1.0f) / (chilled ? 2 : 1);
                 assert(std::abs(app.body.mAnimRate - expectedRate) < 0.0001f);
                 z.mIsEating = false;
             }
@@ -589,7 +589,7 @@ int main() {
     assert(z.mZombieHeight == HEIGHT_FALLING && z.crushed.empty());
     assert(z.mPosX == z.target.mX + 25 && z.mCataclysmJumpStart == -1);
     assert(std::abs(passenger.mPosX - z.mPosX) < 0.02f);
-    std::cout << "Passed: 1000-HP regular and Golden Dolphins, pool-entry immunity cutoff, permanent 2x movement and 4x bites, whole-lawn transport with unchanged lanes, non-compounding overlapping jumps in both update orders, no 94-pixel landing transport snap, airborne Pole Vaulters and Dolphins neither trigger nor take damage from mowers, save compatibility, 50% opening slowdown, chill/freeze, Tall-nut and Golden crushing.\n";
+    std::cout << "Passed: 1000-HP regular and Golden Dolphins, pool-entry immunity cutoff, permanent 2x movement and bites, whole-lawn transport with unchanged lanes, non-compounding overlapping jumps in both update orders, no 94-pixel landing transport snap, airborne Pole Vaulters and Dolphins neither trigger nor take damage from mowers, save compatibility, 50% opening slowdown, chill/freeze, Tall-nut and Golden crushing.\n";
 }
 """
 
