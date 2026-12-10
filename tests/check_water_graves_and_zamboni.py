@@ -360,7 +360,7 @@ int main() {
     Zombie ice{land.mApp, &land};
     for (bool variant : {false, true}) {
         ice.mVariant = variant;
-        assert(std::abs(Cataclysm::WalkMultiplier(ice) - 6.5f) < 0.0001f);
+        assert(std::abs(Cataclysm::WalkMultiplier(ice) - 8.0f) < 0.0001f);
     }
     ice.TestStats();
     assert(ice.mBodyHealth == 2000);
@@ -446,14 +446,14 @@ int main() {
     land.app.whack = true;
     land.mLevel = 0;
     assert(Cataclysm::VariantAllowed(&land, ZOMBIE_ZAMBONI));
-    assert(Cataclysm::WalkMultiplier(ice) == 6.5f);
+    assert(Cataclysm::WalkMultiplier(ice) == 8.0f);
     land.mCurrentWave = 0;
     land.mGridSquareType[1][0] = GRIDSQUARE_GRASS;
     const auto previousGraves = land.mGridItems.size();
     land.SpawnAdventureWaveGrave();
     assert(land.mGridItems.size() == previousGraves + 1);
     std::cout << "Passed: first-column graves blocked, water graves in other columns, "
-                 "restored walking Flag trails, 6.5x Zombonis with 1350/2000 health and one-time save migration, "
+                 "restored walking Flag trails, 8x Zombonis with 1350/2000 health and one-time save migration, "
                  "15% Black Ice rolls and one-second legal adjacent-lane switches.\n";
 }
 """

@@ -170,8 +170,8 @@ int main() {
         assert(Cataclysm::ChewSpeedPercent(newspaper) == 1250);
         Zombie ice{&app, &board}; ice.mZombieType = ZOMBIE_ZAMBONI;
         ice.ApplyCataclysmStats(true);
-        assert(ice.mBodyHealth == 2000 && Cataclysm::WalkMultiplier(ice) == 6.5f);
-        assert(Cataclysm::WalkMultiplier(ice) * ice.OpeningWalkMultiplier() == 3.25f);
+        assert(ice.mBodyHealth == 2000 && Cataclysm::WalkMultiplier(ice) == 8.0f);
+        assert(Cataclysm::WalkMultiplier(ice) * ice.OpeningWalkMultiplier() == 4.0f);
         for (auto [type, value] : {std::pair{COIN_SMALLSUN, 25}, {COIN_SUN, 50}, {COIN_LARGESUN, 100}}) {
             Coin sun{&board, type};
             assert(sun.GetSunValue() == value);
