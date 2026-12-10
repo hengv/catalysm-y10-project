@@ -141,6 +141,7 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 	mTwinSunProductionCount = 0;
 	mGatlingFireTicks = 0;
 	mGatlingIdleTicks = GATLING_IDLE_RESET_TICKS;
+	mRepeaterFollowupCounter = 0;
 	for (ZombieID& aTarget : mKelpExtraTargetIDs)
 		aTarget = ZOMBIEID_NULL;
 	mDoSpecialCountdown = 0;
@@ -753,10 +754,10 @@ PvzpParticleSystem* Plant::AddAttachedParticle(int thePosX, int thePosY, int the
 	return aNewParticle;
 }
 
-bool Plant::FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon)
+bool Plant::FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon, bool theRequireTarget)
 {
 	Zombie* aZombie = FindTargetZombie(theRow, thePlantWeapon);
-	if (aZombie == nullptr)
+	if (aZombie == nullptr && theRequireTarget)
 		return false;
 
 	const auto* aTuning = Cataclysm::PlantTuningFor(mBoard, mSeedType);
@@ -957,6 +958,12 @@ void Plant::StarFruitFire()
 void Plant::UpdateShooter()
 {
 	const auto* aTuning = Cataclysm::PlantTuningFor(mBoard, mSeedType);
+	const bool aPairedRepeater = mSeedType == SEED_REPEATER && aTuning && aTuning->shots == 0;
+	if (aPairedRepeater && mRepeaterFollowupCounter > 0)
+	{
+		if (--mRepeaterFollowupCounter == 0)
+			FindTargetAndFire(mRow, PlantWeapon::WEAPON_PRIMARY, false);
+	}
 	mLaunchCounter--;
 	if (mLaunchCounter <= 0)
 	{
@@ -989,7 +996,9 @@ void Plant::UpdateShooter()
 		}
 		else
 		{
-			FindTargetAndFire(mRow, PlantWeapon::WEAPON_PRIMARY);
+			const bool aStarted = FindTargetAndFire(mRow, PlantWeapon::WEAPON_PRIMARY);
+			if (aPairedRepeater && aStarted)
+				mRepeaterFollowupCounter = 25;
 		}
 	}
 
@@ -999,7 +1008,7 @@ void Plant::UpdateShooter()
 	}
 	if (mLaunchCounter == 25)
 	{
-		if ((mSeedType == SeedType::SEED_REPEATER && !(aTuning && aTuning->shots > 0)) || mSeedType == SeedType::SEED_LEFTPEATER)
+		if ((mSeedType == SeedType::SEED_REPEATER && !aTuning) || mSeedType == SeedType::SEED_LEFTPEATER)
 		{
 			FindTargetAndFire(mRow, PlantWeapon::WEAPON_PRIMARY);
 		}

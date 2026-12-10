@@ -31,8 +31,6 @@ shooting = block(plant, "void Plant::UpdateShooting()")
 volley = block(shooting, "else if (mSeedType == SeedType::SEED_GATLINGPEA)")
 ordinary_shot = block(shooting, "else if (mShootingCounter == 1)")
 ordinary_shot = block(ordinary_shot[ordinary_shot.rindex("\n\t\telse\n"):], "else")[len("else"):]
-repeater_setup = block(plant, "if (mSeedType == SeedType::SEED_REPEATER || mSeedType == SeedType::SEED_SPLITPEA || mSeedType == SeedType::SEED_LEFTPEATER)")
-repeater_counter = next(line for line in repeater_setup.splitlines() if "mShootingCounter =" in line)
 fire = block(plant, "void Plant::Fire(")
 marking = fire[fire.index("\taProjectile->mDamageRangeFlags = GetDamageRangeFlags"):
                fire.index("\n\tif (mSeedType == SeedType::SEED_CABBAGEPULT")]
@@ -42,7 +40,8 @@ impact = block(projectile, "void Projectile::DoImpact(")
 impact_body = impact[impact.index("\tif ((mDamageRangeFlags & CATACLYSM_THREEPEATER)"):
                      impact.index("\n\tfloat aLastPosX")]
 save_tail = block(save, "static void SyncPlantTailPortable(")
-gatling_save = save_tail[save_tail.rindex("\tif (!theContext.mReading"):-1]
+gatling_save = save_tail[save_tail.rfind("\tif (!theContext.mReading", 0,
+                                      save_tail.index("thePlant.mGatlingFireTicks")):-1]
 projectile_save = block(save, "static void SyncProjectileTailPortable(")
 projectile_save = projectile_save[projectile_save.index("\tif (!theContext.mReading"):-1]
 assert "DrawGatlingSpeedMeter(g, aOffsetY);" in block(plant, "void Plant::Draw(")
@@ -106,10 +105,27 @@ struct Board {
         return static_cast<int>(std::find(mZombies.begin(), mZombies.end(), zombie) - mZombies.begin()) + 1;
     }
 };
+constexpr int RENDER_GROUP_NORMAL = 0, RENDER_GROUP_HIDDEN = -1;
+struct Reanimation {
+    float mAnimRate = 0;
+    ReanimLoopType mLoopType = REANIM_LOOP;
+    int starts = 0;
+    bool TrackExists(const char*) { return true; }
+    void StartBlend(int) {}
+    void SetFramesForLayer(const char*) { ++starts; }
+    void AssignRenderGroupToPrefix(const char*, int) {}
+};
 struct App {
+    Reanimation head;
+    bool hasReanim = true;
+    Reanimation* ReanimationTryToGet(int) { return hasReanim ? &head : nullptr; }
+    Reanimation* ReanimationGet(int) { return &head; }
     void AddPvzpParticle(float, float, int, ParticleEffect) {}
 };
-namespace Sexy { int Rand(int) { return 0; } }
+namespace Sexy {
+int randomOffset = 0;
+int Rand(int count) { return std::min(randomOffset, count - 1); }
+}
 int Rand(int count) { return Sexy::Rand(count); }
 namespace Cataclysm {
 const World& ForBoard(const Board* board) {
@@ -162,6 +178,8 @@ struct Plant {
     int mRow = 2, mShootingCounter = 0, mLaunchCounter = 0, mLaunchRate = 150;
     int mLaunches = 0, realTicks = 0;
     uint32_t mScaredyPulseStacks = 0, mGatlingFireTicks = 0, mGatlingIdleTicks = 500, remainder = 0;
+    uint32_t mRepeaterFollowupCounter = 0;
+    int mBodyReanimID = 0, mHeadReanimID = 1, mHeadReanimID2 = 2;
     bool mDead = false, mSquished = false, onBoard = true, paused = false;
     bool mIsOnBoard = true;
     int mPlantHealth = 300;
@@ -177,15 +195,10 @@ struct Plant {
         static Zombie zombie;
         return mBoard->target ? &zombie : nullptr;
     }
-    bool FindTargetAndFire(int, PlantWeapon) {
-        if (!mBoard->target) return false;
-        const auto* aTuning = Cataclysm::PlantTuningFor(mBoard, mSeedType);
-        if (mSeedType == SEED_GATLINGPEA) mShootingCounter = 100;
-        else {
-""" + repeater_counter + r"""
-        }
-        ++mLaunches; return true;
-    }
+    bool FindTargetAndFire(int, PlantWeapon, bool = true);
+    float AttackAnimationSpeedMultiplier() const { return 1; }
+    void EndBlink() {}
+    void PlayBodyReanim(const char*, ReanimLoopType, int, float) {}
     unsigned GetDamageRangeFlags(PlantWeapon) { return 1; }
     void Fire(Zombie*, int, PlantWeapon thePlantWeapon) {
         shots.push_back(Projectile{mBoard, mApp});
@@ -212,7 +225,9 @@ struct Plant {
         for (int i=0; i<ticks; ++i) UpdateShooter();
     }
 };
-""" + "\n".join(block(plant, marker) for marker in (
+""" + block(plant, "bool Plant::FindTargetAndFire(").replace(
+    "\treturn true;", "\t++mLaunches;\n\treturn true;") + \
+    "\n".join(block(plant, marker) for marker in (
     "uint32_t Plant::AttackSpeedUnits() const",
     "void Plant::UpdateShooter()", "void Plant::DrawGatlingSpeedMeter(")) + r"""
 struct Reader {
@@ -321,10 +336,67 @@ int main() {
     ordinaryPiercing.Hit(&first); assert(!ordinaryPiercing.mDead);
     ordinaryPiercing.Hit(&second); assert(ordinaryPiercing.mDead);
 
+    for (bool hasReanim : {false,true}) for (int initialCounter : {0,1,24,25,26,75,150}) {
+        app.hasReanim = hasReanim;
+        Plant interrupted{&board,&app}; interrupted.mSeedType = SEED_REPEATER;
+        interrupted.mLaunchCounter = initialCounter;
+        const int animationsBefore = app.head.starts;
+        for (int tick=0; interrupted.mLaunches == 0; ++tick) {
+            assert(tick < 200);
+            interrupted.Tick();
+        }
+        board.target = false;
+        for (int tick=0; tick<75; ++tick) interrupted.Tick();
+        assert(interrupted.mLaunches == 2 && interrupted.shotTicks.size() == 2);
+        assert(interrupted.shotTicks[1] - interrupted.shotTicks[0] == 25);
+        assert(app.head.starts - animationsBefore == (hasReanim ? 2 : 0));
+        board.target = true;
+    }
+    app.hasReanim = true;
+    for (int offset : {0,14}) {
+        Sexy::randomOffset = offset;
+        Plant steady{&board,&app}; steady.mSeedType = SEED_REPEATER;
+        for (int tick=0; tick<550; ++tick) steady.Tick();
+        assert(steady.shotTicks.size() >= 8);
+        for (size_t shot=0; shot+1<steady.shotTicks.size(); shot+=2) {
+            assert(steady.shotTicks[shot+1] - steady.shotTicks[shot] == 25);
+            if (shot > 0) assert(steady.shotTicks[shot] - steady.shotTicks[shot-2] == 150-offset);
+        }
+    }
+    Sexy::randomOffset = 0;
+    board.target = false;
+    Plant idleRepeater{&board,&app}; idleRepeater.mSeedType = SEED_REPEATER;
+    for (int tick=0; tick<500; ++tick) idleRepeater.Tick();
+    assert(idleRepeater.shots.empty() && idleRepeater.mRepeaterFollowupCounter == 0);
+    board.target = true;
+    {
+        Plant pending{&board,&app}; pending.mSeedType = SEED_REPEATER;
+        for (int tick=0; tick<10; ++tick) pending.Tick();
+        assert(pending.mRepeaterFollowupCounter == 16);
+        PortableSaveContext saved; saved.mReading = false; SyncGatling(saved,pending);
+        Plant resumed = pending; resumed.mRepeaterFollowupCounter = 0;
+        PortableSaveContext restore; restore.reader.values = saved.output; SyncGatling(restore,resumed);
+        assert(!restore.mFailed && resumed.mRepeaterFollowupCounter == 16);
+        board.target = false;
+        for (int tick=0; tick<60; ++tick) resumed.Tick();
+        assert((resumed.shotTicks == std::vector<int>{26,51}));
+        board.target = true;
+        PortableSaveContext legacySave; legacySave.reader.values = {0,500};
+        Plant legacyPair{&board,&app}; SyncGatling(legacySave,legacyPair);
+        assert(!legacySave.mFailed && legacyPair.mRepeaterFollowupCounter == 0);
+        PortableSaveContext invalidPair; invalidPair.reader.values = {0,500,26};
+        SyncGatling(invalidPair,legacyPair);
+        assert(invalidPair.mFailed);
+    }
     Plant repeater{&board,&app}; repeater.mSeedType = SEED_REPEATER;
-    for (int tick=0; tick<500; ++tick) repeater.Tick();
-    assert(repeater.mLaunches == 7 && repeater.shots.size() == 7);
-    assert((repeater.shotTicks == std::vector<int>{26,151,176,301,326,451,476}));
+    for (int tick=0; tick<550; ++tick) repeater.Tick();
+    assert(repeater.mLaunches == 8 && repeater.shots.size() == 8);
+    assert((repeater.shotTicks == std::vector<int>{26,51,176,201,326,351,476,501}));
+    board.world = 0;
+    Plant vanillaRepeater{&board,&app}; vanillaRepeater.mSeedType = SEED_REPEATER;
+    for (int tick=0; tick<500; ++tick) vanillaRepeater.Tick();
+    assert((vanillaRepeater.shotTicks == std::vector<int>{26,151,176,301,326,451,476}));
+    board.world = 1;
     for (const auto& shot : repeater.shots) {
         assert(shot.mDamageRangeFlags & Projectile::CATACLYSM_REPEATER);
         assert((shot.mDamageRangeFlags & Projectile::CATACLYSM_PIERCE) == 0);
@@ -407,6 +479,8 @@ int main() {
     std::cout << "Passed: six-shot Gatling and two-shot Repeater deal 30 damage per pea without piercing; "
                  "60 Torchwood damage without splash; single-hit Snow Peas; Peashooter piercing preserved; "
                  "vanilla Gatling speed with or without a Twin Sunflower; "
+                 "complete Repeater pairs across target loss, planting phases and save/reload; "
+                 "original shooting animations, 25-tick spacing and 136-150-tick cycles; "
                  "pause, gaps, Scaredy buffs, legacy projectile migration and speed meter.\n";
 }
 """

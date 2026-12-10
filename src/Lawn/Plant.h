@@ -232,6 +232,7 @@ public:
 	// Retained for compatibility with saved plants from the acceleration version.
 	uint32_t                mGatlingFireTicks = 0;
 	uint32_t                mGatlingIdleTicks = GATLING_IDLE_RESET_TICKS;
+	uint32_t                mRepeaterFollowupCounter = 0;
 
 public:
 	Plant();
@@ -250,7 +251,7 @@ public:
 	void                    DrawGatlingSpeedMeter(Graphics* g, float theHeightOffset);
 	void                    UpdateProductionPlant(int theProductionTicks = 1);
 	void                    UpdateShooter();
-	bool                    FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);
+	bool                    FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY, bool theRequireTarget = true);
 	void                    LaunchThreepeater();
 	static Image*           GetImage(SeedType theSeedType);
 	static int              GetCost(SeedType theSeedType, SeedType theImitaterType = SeedType::SEED_NONE);

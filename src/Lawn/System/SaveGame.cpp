@@ -1044,6 +1044,12 @@ static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePla
 			thePlant.mGatlingIdleTicks > Plant::GATLING_IDLE_RESET_TICKS)
 			theContext.mFailed = true;
 	}
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+	{
+		theContext.SyncUInt32(thePlant.mRepeaterFollowupCounter);
+		if (thePlant.mRepeaterFollowupCounter > 25)
+			theContext.mFailed = true;
+	}
 }
 
 static void SyncProjectileTailPortable(PortableSaveContext& theContext, Projectile& theProjectile)
