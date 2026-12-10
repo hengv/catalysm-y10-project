@@ -70,7 +70,6 @@ public:
 	void                    Die();
 	void                    StartFade();
 	void                    Update();
-	void                    UpdatePurpleSun();
 	void                    Draw(Graphics* g);
 	void                    Collect();
 	int          GetSunValue();

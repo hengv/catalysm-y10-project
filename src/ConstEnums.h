@@ -214,7 +214,7 @@ enum CoinType : int32_t
 	COIN_PRESENT_PUZZLE_MODE,
 	COIN_PRESENT_SURVIVAL_MODE,
 	COIN_RAINBOW_SUN,
-	COIN_PURPLE_SUN,
+	COIN_PURPLE_SUN, // Legacy save type; restored as rainbow sun.
 };
 enum CrazyDaveState : int32_t
 {

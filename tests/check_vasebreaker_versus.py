@@ -183,7 +183,7 @@ struct Projectile { int mY=0,mRow=0; float mPosY=0,mShadowY=0; };
 struct Coin {
     bool mDead=false;
     CoinType mType=COIN_SUN;
-    bool IsSun() { return mType==COIN_SUN || mType==COIN_PURPLE_SUN; }
+    bool IsSun() { return mType==COIN_SUN || mType==COIN_RAINBOW_SUN; }
     void Die() { mDead=true; }
 };
 struct Cursor {

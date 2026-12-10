@@ -2562,8 +2562,8 @@ static void FixBoardAfterLoad(Board* theBoard)
 		{
 			aCoin->mApp = theBoard->mApp;
 			aCoin->mBoard = theBoard;
-			if (aCoin->mType == COIN_RAINBOW_SUN && !aCoin->mDead)
-				aCoin->Die();
+			if (aCoin->mType == COIN_PURPLE_SUN)
+				aCoin->mType = COIN_RAINBOW_SUN;
 		}
 	}
 	{

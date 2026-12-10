@@ -51,7 +51,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_MARIGOLD: return "Produces a coin each cycle: 90% silver, 10% gold. Generates money, not sun.";
     case SEED_MELONPULT: return "Lobs melons with full direct damage and reduced splash to nearby eligible zombies in up to three lanes.";
     case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 30-damage peas per burst at vanilla attack speed, with no ramp or idle reset. Each pea hits one zombie without piercing. Side meter shows current speed.";
-    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a 10-second purple sun. Does not grant an attack-speed aura.";
+    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a rainbow sun worth 100 sun. Rainbow suns are collected automatically and deal no damage. Does not grant an attack-speed aura.";
     case SEED_GLOOMSHROOM: return "Upgrade for Fume-shroom. Fires four close-range fumes per cycle around itself, hitting multiple eligible zombies and bypassing screen doors.";
     case SEED_CATTAIL: return "Upgrade for Lily Pad. Fires two homing spikes per cycle at eligible zombies across the lawn, including flying Balloons.";
     case SEED_WINTERMELON: return "Upgrade for Melon-pult. Adds chill to direct hits and splash; normal chill immunities remain.";
@@ -128,8 +128,6 @@ std::string PlantAlmanacDescription(SeedType theSeed)
         aDamage = "20 per freeze-eligible target"; aDPS = "N/A (single-use control)"; break;
     case SEED_HYPNOSHROOM: case SEED_TANGLEKELP:
         aDamage = "Execute eligible target(s)"; aDPS = "N/A (single-use execute)"; break;
-    case SEED_TWINSUNFLOWER:
-        aDamage = "20 per purple-sun pulse"; aDPS = "20 per target / active purple sun"; break;
     case SEED_COBCANNON:
         aDamage = "1,800 per target in blast"; aDPS = "Variable (manual fire / reload)"; break;
     default: break;
@@ -157,7 +155,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
         aResult += "Production cycle: 23.5-25 s\n";
     aResult += std::format("\nABILITY\n{}\n", anAbility);
     if (theSeed == SEED_TWINSUNFLOWER)
-        aResult += "\nPURPLE SUN\nUncollectable; no sun value. Pulses once per second for 10 seconds (200 damage per target). Hits hostile on-board flying, submerged and underground enemies. Armor applies; multiple suns stack. No attack-speed aura.\n";
+        aResult += "\nRAINBOW SUN\nEvery third production cycle adds one automatically collected 100-sun rainbow pickup alongside the two normal suns. No zombie damage or attack-speed aura.\n";
     if (Plant::IsNocturnal(theSeed))
         aResult += "\nDAYTIME\nSleeps until awakened with Coffee Bean.\n";
     aResult += "\nDPS GUIDE\nUnbuffed sustained damage before armor, with targets continuously available. Excludes Torchwood, Twin attack-speed auras, extra piercing targets, and splash beyond the stated main target. Actual burst timing and target state matter.";

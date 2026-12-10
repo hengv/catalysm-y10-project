@@ -1082,7 +1082,7 @@ void Plant::UpdateProductionPlant(int theProductionTicks)
 			mBoard->AddCoin(mX, mY, CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
 			mTwinSunProductionCount = (mTwinSunProductionCount + 1) % 3;
 			if (mTwinSunProductionCount == 0)
-				mBoard->AddCoin(mX, mY, COIN_PURPLE_SUN, COIN_MOTION_FROM_PLANT);
+				mBoard->AddCoin(mX, mY, COIN_RAINBOW_SUN, COIN_MOTION_FROM_PLANT);
 		}
 		else if (mSeedType == SeedType::SEED_MARIGOLD)
 		{

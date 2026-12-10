@@ -138,10 +138,10 @@ int main() {
     Plant resumed{&app, &board}; resumed.mSeedType = SEED_TWINSUNFLOWER;
     PortableSaveContext reader; reader.reader.values = writer.output; SyncTwin(reader, resumed);
     resumed.UpdateProductionPlant(2500);
-    assert(board.drops.size() == 7 && board.drops[6] == COIN_PURPLE_SUN);
+    assert(board.drops.size() == 7 && board.drops[6] == COIN_RAINBOW_SUN);
     assert(resumed.mTwinSunProductionCount == 0);
     resumed.UpdateProductionPlant(7500);
-    assert(board.drops.size() == 14 && board.drops[13] == COIN_PURPLE_SUN);
+    assert(board.drops.size() == 14 && board.drops[13] == COIN_RAINBOW_SUN);
     Plant fresh{&app, &board}; fresh.mSeedType = SEED_TWINSUNFLOWER;
     fresh.UpdateProductionPlant(2500);
     assert(board.drops.size() == 16 && fresh.mTwinSunProductionCount == 1);
@@ -161,7 +161,7 @@ int main() {
     twin.mPlantHealth = 300;
     assert(twin.AttackSpeedUnits() == 200);
     std::cout << "Passed: normal/Imitater Sunflower production and stop guards; "
-                 "Twins keep two normal suns, add purple every third cycle per plant, "
+                 "Twins keep two normal suns, add rainbow every third cycle per plant, "
                  "persist cycle progress, and no longer boost attack speed.\n";
 }
 """

@@ -97,7 +97,6 @@ struct Coin {
     AttachmentID mAttachmentID = AttachmentID::ATTACHMENTID_NULL;
     bool IsSun();
     void Update();
-    void UpdatePurpleSun() { assert(false); }
     int GetColor() { return 0; }
     void PlayCollectSound() { ++sounds; }
     void Collect() { ++collects; mIsBeingCollected = true; mFadeCount = 0; }
@@ -127,7 +126,7 @@ void Plant::Detonate() {
 int main() {
     LawnApp app;
     Board board;
-    for (CoinType type : {COIN_SMALLSUN, COIN_SUN, COIN_LARGESUN}) {
+    for (CoinType type : {COIN_SMALLSUN, COIN_SUN, COIN_LARGESUN, COIN_RAINBOW_SUN}) {
         Coin sun{&app, &board, type};
         sun.Update();
         assert(sun.collects == 1 && sun.sounds == 1 && sun.flights == 1);
@@ -141,7 +140,7 @@ int main() {
         assert(fading.collects == 1 && fading.fades == 0);
     }
     for (CoinType type : {COIN_SILVER, COIN_GOLD, COIN_DIAMOND,
-                          COIN_USABLE_SEED_PACKET, COIN_RAINBOW_SUN}) {
+                          COIN_USABLE_SEED_PACKET}) {
         Coin other{&app, &board, type};
         other.Update();
         assert(other.collects == 0 && other.sounds == 0 && other.falls == 1);
