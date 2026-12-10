@@ -199,6 +199,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	mCataclysmRole = CataclysmZombieRole::NONE;
 	mCataclysmBucketDepth = -1;
 	mCataclysmJumpStart = -1;
+	mCataclysmJumpOffsetX = 0.0f;
+	mCataclysmDolphinEnteredPool = false;
 	mCataclysmFootballGiga = false;
 	mCataclysmReinforcementsReleased = false;
 	mCataclysmGrantedDoorHealth = 0;
@@ -1895,6 +1897,7 @@ void Zombie::UpdateZombiePolevaulter()
 			}
 
 			mZombiePhase = ZombiePhase::PHASE_POLEVAULTER_IN_VAULT;
+			mCataclysmJumpOffsetX = 0.0f;
 			PlayZombieReanim("anim_jump", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 24.0f);
 
 			Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
@@ -1950,10 +1953,10 @@ void Zombie::UpdateZombiePolevaulter()
 			{
 				const int aLandingCol = mTargetCol >= 0 ? mTargetCol :
 					mBoard->PixelToGridXKeepOnBoard(static_cast<int>(mPosX) + 60, mY);
-				mPosX = mBoard->GridToPixelX(aLandingCol, mRow) - 20.0f;
+				mPosX = mBoard->GridToPixelX(aLandingCol, mRow) - 20.0f + mCataclysmJumpOffsetX;
 				mPosY = GetPosYBasedOnRow(mRow);
 				if (mHasHead && !mMindControlled)
-					aCrushCol = aLandingCol;
+					aCrushCol = mBoard->PixelToGridXKeepOnBoard(static_cast<int>(mPosX + 20.0f), mY);
 			}
 		}
 		if (aBodyReanim->ShouldTriggerTimedEvent(0.2f))
@@ -1967,6 +1970,7 @@ void Zombie::UpdateZombiePolevaulter()
 
 		if (aJumpEnds)
 		{
+			mCataclysmJumpOffsetX = 0.0f;
 			mX = static_cast<int>(mPosX);
 			mZombiePhase = ZombiePhase::PHASE_POLEVAULTER_POST_VAULT;
 			mZombieAttackRect = Rect(50, 0, 20, 115);
@@ -2023,6 +2027,30 @@ bool Zombie::IsTanglekelpTarget()
 	return false;
 }
 
+void Zombie::CarryZombiesWithDolphin(float theDeltaX)
+{
+	if (theDeltaX == 0.0f || mZombieType != ZOMBIE_DOLPHIN_RIDER || mFromWave < 0 ||
+		IsDeadOrDying() || !Cataclysm::HasZombieAbilities(mBoard))
+		return;
+
+	for (Zombie* aZombie : mBoard->mZombies)
+	{
+		if (aZombie == this || !aZombie->IsOnBoard() ||
+			aZombie->mFromWave == ZOMBIE_WAVE_WINNER || aZombie->IsDeadOrDying())
+			continue;
+		aZombie->mPosX += theDeltaX;
+		aZombie->mX = static_cast<int>(aZombie->mPosX);
+		// Translate absolute flight destinations as well as the current position.
+		aZombie->mCataclysmFlightStartX += theDeltaX;
+		aZombie->mCataclysmFlightEndX += theDeltaX;
+		if (aZombie->mZombiePhase == PHASE_DOLPHIN_IN_JUMP ||
+			aZombie->mZombiePhase == PHASE_POLEVAULTER_IN_VAULT)
+			aZombie->mCataclysmJumpOffsetX += theDeltaX;
+		AttachmentUpdateAndMove(aZombie->mAttachmentID, aZombie->mPosX, aZombie->mPosY);
+		aZombie->UpdateReanim();
+	}
+}
+
 void Zombie::UpdateZombieDolphinRider()
 {
 	if (IsTangleKelpTarget())
@@ -2031,7 +2059,8 @@ void Zombie::UpdateZombieDolphinRider()
 	bool aBackwards = IsWalkingBackwards();
 	if (mZombiePhase == ZombiePhase::PHASE_DOLPHIN_WALKING && !aBackwards)
 	{
-		if (mX > 700 && mX <= 720)
+		if (mX <= 720 && !mCataclysmDolphinEnteredPool &&
+			(mX > 700 || (mFromWave >= 0 && Cataclysm::HasZombieAbilities(mBoard))))
 		{
 			mZombiePhase = ZombiePhase::PHASE_DOLPHIN_INTO_POOL;
 			PlayZombieReanim("anim_jumpinpool", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 16.0f);
@@ -2053,6 +2082,7 @@ void Zombie::UpdateZombieDolphinRider()
 			mPosX -= 70.0f;
 			mZombiePhase = ZombiePhase::PHASE_DOLPHIN_RIDING;
 			mInPool = true;
+			mCataclysmDolphinEnteredPool = true;
 			mZombieAttackRect = Rect(-29, 0, 70, 115);
 			PlayZombieReanim("anim_ride", ReanimLoopType::REANIM_LOOP_FULL_LAST_FRAME, 0, 12.0f);
 		}
@@ -2081,6 +2111,7 @@ void Zombie::UpdateZombieDolphinRider()
 
 				mVelX = 0.5f;
 				mZombiePhase = ZombiePhase::PHASE_DOLPHIN_IN_JUMP;
+				mCataclysmJumpOffsetX = 0.0f;
 				mPhaseCounter = DOLPHIN_JUMP_TIME;
 				PlayZombieReanim("anim_dolphinjump", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 10.0f);
 				if (mFromWave >= 0 && (Cataclysm::HasZombieAbilities(mBoard) || Cataclysm::ActiveVariant(*this)))
@@ -2097,10 +2128,12 @@ void Zombie::UpdateZombieDolphinRider()
 	}
 	else if (mZombiePhase == ZombiePhase::PHASE_DOLPHIN_IN_JUMP)
 	{
+		const float anOldX = mPosX;
 		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
 		mAltitude = 10.0f * aBodyReanim->mAnimTime;
 
 		bool aJumpEnds = false;
+		bool aCrushPath = false;
 		if (aBodyReanim->ShouldTriggerTimedEvent(0.3f))
 		{
 			Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_VAULT);
@@ -2130,23 +2163,27 @@ void Zombie::UpdateZombieDolphinRider()
 			mPosX -= 94.0f;
 			if (mCataclysmJumpStart >= 0)
 			{
-				mPosX = mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f;
-				if (!mMindControlled && mHasHead && Cataclysm::ActiveVariant(*this))
-				{
-					for (int aCol = mTargetCol; aCol <= mCataclysmJumpStart; ++aCol)
-					{
-						SquishAllInSquare(aCol, mRow, ATTACKTYPE_VAULT);
-						mApp->AddPvzpParticle(mBoard->GridToPixelX(aCol, mRow) + 40,
-							mBoard->GridToPixelY(aCol, mRow) + 68, mRenderOrder + 1, PARTICLE_POW);
-					}
-				}
+				mPosX = mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f + mCataclysmJumpOffsetX;
+				aCrushPath = !mMindControlled && mHasHead && Cataclysm::ActiveVariant(*this);
 			}
 			mAltitude = 0.0f;
 		}
 
 		if (aJumpEnds)
 		{
+			CarryZombiesWithDolphin(mPosX - anOldX);
+			if (aCrushPath)
+			{
+				const int aLandingCol = mBoard->PixelToGridXKeepOnBoard(static_cast<int>(mPosX + 5.0f), mY);
+				for (int aCol = aLandingCol; aCol <= mCataclysmJumpStart; ++aCol)
+				{
+					SquishAllInSquare(aCol, mRow, ATTACKTYPE_VAULT);
+					mApp->AddPvzpParticle(mBoard->GridToPixelX(aCol, mRow) + 40,
+						mBoard->GridToPixelY(aCol, mRow) + 68, mRenderOrder + 1, PARTICLE_POW);
+				}
+			}
 			mCataclysmJumpStart = -1;
+			mCataclysmJumpOffsetX = 0.0f;
 			mZombieAttackRect = Rect(30, 0, 30, 115);
 			mZombieRect = Rect(20, 0, 42, 115);
 			mZombiePhase = ZombiePhase::PHASE_DOLPHIN_WALKING_IN_POOL;
@@ -4490,6 +4527,9 @@ void Zombie::UpdateZombieWalking()
 		{
 			mPosX -= aSpeed;
 		}
+
+		if (mZombiePhase == PHASE_DOLPHIN_IN_JUMP)
+			CarryZombiesWithDolphin(mPosX - anOldX);
 
 		if (mZombieType == ZombieType::ZOMBIE_FOOTBALL && mFromWave != Zombie::ZOMBIE_WAVE_WINNER)
 		{

@@ -37,6 +37,10 @@ migration_start = save.index("\t\t\tcase ZOMBIE_DOLPHIN_RIDER:", save.index("aZo
 migration = save[migration_start:save.index("\t\t\tcase ZOMBIE_PAIL:", migration_start)]
 burn = block(source, "void Zombie::ApplyBurn(")
 burn = burn[:burn.index("\n\tif (mDead")]
+transport_tail_start = save.index("\tif (theContext.mReading)\n\t\ttheZombie.mCataclysmDolphinEnteredPool")
+transport_tail = save[transport_tail_start:save.index("\n}\n\nstatic void SyncPlantTailPortable", transport_tail_start)]
+pole_landing = block(block(source, "void Zombie::UpdateZombiePolevaulter()"),
+                     "if (aBodyReanim->mLoopCount > 0)")
 
 harness = r"""
 #include "Lawn/Cataclysm.h"
@@ -49,6 +53,7 @@ constexpr int DOLPHIN_JUMP_TIME = 120, CATACLYSM_POGO_BOUNCE_TIME = 60, MAX_GRID
 constexpr int TICKS_BETWEEN_EATS = 4, WIDE_BOARD_WIDTH = 800;
 constexpr float CHILLED_SPEED_FACTOR = 0.5f;
 bool TestBit(unsigned flags, int bit) { return flags & (1U << bit); }
+void AttachmentUpdateAndMove(int, float, float) {}
 struct Rect { int mX; Rect(int x, int, int, int) : mX(x) {} };
 enum class FoleyType { FOLEY_ZOMBIE_ENTERING_WATER, FOLEY_DOLPHIN_BEFORE_JUMPING, FOLEY_PLANT_WATER, FOLEY_BONK, FOLEY_SHIELD_HIT };
 constexpr auto FOLEY_SHIELD_HIT = FoleyType::FOLEY_SHIELD_HIT;
@@ -83,19 +88,24 @@ struct LawnApp {
 struct Board {
     LawnApp* mApp;
     bool adventure = true;
+    std::vector<Zombie*> mZombies;
     float GridToPixelX(int col, int) { return 40 + 80 * col; }
     float GridToPixelY(int, int row) { return 80 + 85 * row; }
+    int PixelToGridXKeepOnBoard(int x, int) { return std::clamp((x - 40) / 80, 0, 8); }
 };
 struct Zombie {
+    enum { ZOMBIE_WAVE_DEBUG = -1, ZOMBIE_WAVE_CUTSCENE = -2,
+           ZOMBIE_WAVE_UI = -3, ZOMBIE_WAVE_WINNER = -4 };
     LawnApp* mApp;
     Board* mBoard;
     ZombiePhase mZombiePhase = PHASE_DOLPHIN_RIDING;
     ZombieType mZombieType = ZOMBIE_DOLPHIN_RIDER;
     ZombieHeight mZombieHeight = HEIGHT_ZOMBIE_NORMAL;
     Plant target;
-    bool golden = false, chilled = false, frozen = false, opening = false;
+    bool golden = false, chilled = false, frozen = false, opening = false, dieWhenCrushing = false;
     bool mMindControlled = false, mHasHead = true, mInPool = true, mYuckyFace = false;
     bool mIsEating = false, mDead = false, mCataclysmFootballGiga = false;
+    bool mCataclysmDolphinEnteredPool = false;
     CataclysmZombieRole mCataclysmRole = CataclysmZombieRole::NONE;
     ShieldType mShieldType = SHIELDTYPE_NONE;
     HelmType mHelmType = HELMTYPE_NONE;
@@ -105,6 +115,8 @@ struct Zombie {
     int mRow = 3, mX = 615, mY = 335, mRenderOrder = 0, mBodyReanimID = 0, mYuckyFaceCounter = 0;
     float mPosX = 615, mAltitude = 0, mVelX = 0.5f, mOriginalAnimRate = 10, mScaleZombie = 1;
     float mCataclysmFlightStartX = 0, mCataclysmFlightEndX = 0;
+    float mCataclysmJumpOffsetX = 0, mPosY = 335, mCataclysmFlightTime = 0;
+    int mCataclysmFlightDuration = 0, mAttachmentID = 0, rendered = 0;
     Rect mZombieAttackRect{0,0,0,0}, mZombieRect{0,0,0,0};
     std::vector<int> crushed;
     bool IsTangleKelpTarget() { return false; }
@@ -112,8 +124,8 @@ struct Zombie {
     bool IsWalkingBackwards() { return mMindControlled; }
     bool IsMovingAtChilledSpeed() { return chilled; }
     bool IsImmobilizied() { return frozen; }
-    bool IsOnBoard() { return true; }
-    bool IsDeadOrDying() { return mDead; }
+    bool IsOnBoard() { return mFromWave != ZOMBIE_WAVE_CUTSCENE && mFromWave != ZOMBIE_WAVE_UI; }
+    bool IsDeadOrDying() { return mDead || mZombiePhase == PHASE_ZOMBIE_DYING; }
     bool IsChilled() const { return chilled; }
     bool IsFlying() { return false; }
     int GetBobsledPosition() { return 0; }
@@ -139,7 +151,10 @@ struct Zombie {
     Plant* FindPlantTarget(ZombieAttackType) { return &target; }
     void PoolSplash(bool) {}
     void PickRandomSpeed() {}
-    void SquishAllInSquare(int col, int, ZombieAttackType) { crushed.push_back(col); }
+    void SquishAllInSquare(int col, int, ZombieAttackType) {
+        crushed.push_back(col);
+        if (dieWhenCrushing) mDead = true;
+    }
     void PlayZombieReanim(const char*, ReanimLoopType, int, float rate) {
         mApp->body = Reanimation{};
         mApp->body.mFrameCount = mApp->frames;
@@ -152,6 +167,11 @@ struct Zombie {
     void UpdateAnimSpeed();
     void UpdateZombieWalking();
     void UpdateZombieDolphinRider();
+    void CarryZombiesWithDolphin(float);
+    void UpdateReanim() { ++rendered; }
+    float GetPosYBasedOnRow(int row) { return mBoard->GridToPixelY(0, row); }
+    bool UpdateCataclysmFlight();
+    void TestPoleLanding();
 };
 namespace Cataclysm {
 bool HasZombieAbilities(const Board* board) { return board->adventure; }
@@ -165,7 +185,10 @@ bool UsesLongPoleVault(const Zombie& z) { return z.mZombieType == ZOMBIE_POLEVAU
     "bool IsRoadrunner(", "int ChewSpeedPercent(")) + r"""
 }
 """ + block(source, "float Zombie::OpeningWalkMultiplier() const") + \
-    block(source, "void Zombie::ApplyAnimRate(") + anim + walking + \
+    block(source, "void Zombie::ApplyAnimRate(") + anim + \
+    block(source, "void Zombie::CarryZombiesWithDolphin(") + walking + \
+    block(abilities, "void PlaceReinforcement(") + \
+    block(abilities, "bool Zombie::UpdateCataclysmFlight()") + \
     block(source, "void Zombie::UpdateZombieDolphinRider()") + \
     block(abilities, "int Zombie::CataclysmDamageReductionPercent()") + \
     block(source, "void Zombie::TakeDamage(") + \
@@ -192,6 +215,33 @@ void Resume(Zombie* aZombie, Board* theBoard) {
 """ + resume + r"""
     aZombie->UpdateAnimSpeed();
 }
+void Zombie::TestPoleLanding() {
+    auto* aBodyReanim = &mApp->body;
+    bool aJumpEnds = false;
+    int aCrushCol = -1;
+""" + pole_landing + r"""
+}
+struct TransportReader {
+    std::vector<float> values;
+    size_t index = 0;
+    bool AtEnd() { return index == values.size(); }
+};
+struct TransportContext {
+    bool mReading;
+    TransportReader* mReader;
+    void SyncFloat(float& value) {
+        if (mReading) value = mReader->values.at(mReader->index++);
+        else mReader->values.push_back(value);
+    }
+    void SyncBool(bool& value) {
+        float stored = value ? 1 : 0;
+        SyncFloat(stored);
+        value = stored != 0;
+    }
+};
+void SyncTransport(TransportContext& theContext, Zombie& theZombie) {
+""" + transport_tail + r"""
+}
 void Tick(Zombie& z) {
     z.mX = static_cast<int>(z.mPosX);
     if (!z.frozen) {
@@ -204,11 +254,18 @@ void Tick(Zombie& z) {
     }
     z.mApp->body.Advance();
 }
-int Flight(bool golden, int frames, int chillMode, bool opening, int col = 6, bool freeze = false, bool resume = false) {
+int Flight(bool golden, int frames, int chillMode, bool opening, int col = 6, bool freeze = false,
+           bool resume = false, bool lethalLanding = false) {
     LawnApp app; app.frames = frames;
     Board board{&app};
     Zombie z{&app, &board};
-    z.golden = golden; z.opening = opening;
+    Zombie passenger{&app, &board}, corpse{&app, &board}, ui{&app, &board};
+    passenger.mZombieType = ZOMBIE_BALLOON; passenger.mRow = 0;
+    passenger.frozen = true; passenger.mMindControlled = true;
+    corpse.mDead = true; ui.mFromWave = Zombie::ZOMBIE_WAVE_UI;
+    board.mZombies = {&z, &passenger, &corpse, &ui};
+    const float passengerStart = passenger.mPosX;
+    z.golden = golden; z.opening = opening; z.dieWhenCrushing = lethalLanding;
     z.target.mPlantCol = col; z.target.mX = 40 + 80 * col;
     z.mPosX = z.target.mX + 95; z.mX = static_cast<int>(z.mPosX);
     z.chilled = chillMode == 1;
@@ -244,6 +301,10 @@ int Flight(bool golden, int frames, int chillMode, bool opening, int col = 6, bo
         Tick(z);
         ++ticks;
         assert(ticks < 2000);
+        assert(std::abs(passenger.mPosX - passengerStart - (z.mPosX - start)) < 0.02f);
+        assert(passenger.mRow == 0 && passenger.mY == 335 && passenger.mPosY == 335);
+        assert(passenger.mX == static_cast<int>(passenger.mPosX));
+        assert(corpse.mPosX == 615 && ui.mPosX == 615);
         if (z.mZombiePhase == PHASE_DOLPHIN_IN_JUMP)
             assert(z.mPosX >= end - 3 && z.mPosX <= start);
     }
@@ -258,36 +319,46 @@ int main() {
     for (bool golden : {false, true}) {
         LawnApp app; Board board{&app}; Zombie z{&app, &board};
         z.golden = golden; z.TestStats();
-        assert(z.mBodyHealth == 2500 && z.mBodyMaxHealth == 2500);
-        for (auto phase : {PHASE_DOLPHIN_WALKING, PHASE_DOLPHIN_INTO_POOL, PHASE_DOLPHIN_RIDING}) {
+        assert(z.mBodyHealth == 1000 && z.mBodyMaxHealth == 1000);
+        z.mInPool = false;
+        for (auto phase : {PHASE_DOLPHIN_WALKING, PHASE_DOLPHIN_INTO_POOL}) {
             z.mZombiePhase = phase;
             assert(z.CataclysmDamageReductionPercent() == 100);
             assert(!z.EffectedByDamage(damageFlags));
             z.TakeDamage(9000, 0U); z.ApplyBurn(9000);
-            assert(z.mBodyHealth == 2500 && z.burns == 0);
+            assert(z.mBodyHealth == 1000 && z.burns == 0);
         }
-        for (auto phase : {PHASE_DOLPHIN_IN_JUMP, PHASE_DOLPHIN_WALKING_IN_POOL,
+        for (auto phase : {PHASE_DOLPHIN_RIDING, PHASE_DOLPHIN_IN_JUMP, PHASE_DOLPHIN_WALKING_IN_POOL,
                            PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN}) {
             z.mZombiePhase = phase;
             assert(z.CataclysmDamageReductionPercent() == 0 && z.EffectedByDamage(damageFlags));
-            z.mBodyHealth = 2500; z.TakeDamage(100, 0U);
-            assert(z.mBodyHealth == 2400);
+            z.mBodyHealth = 1000; z.TakeDamage(100, 0U);
+            assert(z.mBodyHealth == 900);
         }
-        for (auto phase : {PHASE_DOLPHIN_WALKING_IN_POOL, PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN}) {
+        z.mZombiePhase = PHASE_DOLPHIN_INTO_POOL; app.body.mLoopCount = 1;
+        z.UpdateZombieDolphinRider();
+        assert(z.mInPool && z.mCataclysmDolphinEnteredPool);
+        assert(z.CataclysmDamageReductionPercent() == 0);
+        z.mZombiePhase = PHASE_DOLPHIN_WALKING; z.mInPool = false;
+        assert(z.CataclysmDamageReductionPercent() == 0);
+        z.UpdateZombieDolphinRider();
+        assert(z.mZombiePhase == PHASE_DOLPHIN_WALKING);
+        for (auto phase : {PHASE_DOLPHIN_WALKING, PHASE_DOLPHIN_INTO_POOL, PHASE_DOLPHIN_RIDING,
+                           PHASE_DOLPHIN_WALKING_IN_POOL, PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN}) {
             z.mZombiePhase = phase;
-            assert(Cataclysm::WalkMultiplier(z) == 6.0f && Cataclysm::ChewSpeedPercent(z) == 600);
+            assert(Cataclysm::WalkMultiplier(z) == 4.0f && Cataclysm::ChewSpeedPercent(z) == 400);
             for (bool opening : {false, true}) for (bool chilled : {false, true}) {
                 z.opening = opening; z.chilled = chilled;
                 z.mPosX = 600; z.mVelX = 0.5f;
                 z.UpdateZombieWalking();
-                const float expectedDistance = 3.0f * (opening ? 0.5f : 1.0f) / (chilled ? 2 : 1);
+                const float expectedDistance = 2.0f * (opening ? 0.5f : 1.0f) / (chilled ? 2 : 1);
                 assert(std::abs(600 - z.mPosX - expectedDistance) < 0.0001f);
                 int bites = 0;
                 for (z.mZombieAge = 1; z.mZombieAge <= 200; ++z.mZombieAge) bites += BitesThisTick(z);
-                assert(bites == (opening ? 150 : 300) / (chilled ? 2 : 1));
+                assert(bites == (opening ? 100 : 200) / (chilled ? 2 : 1));
                 z.mIsEating = true;
                 z.UpdateAnimSpeed();
-                const float expectedRate = 36.0f * 6 * (opening ? 0.5f : 1.0f) / (chilled ? 2 : 1);
+                const float expectedRate = 36.0f * 4 * (opening ? 0.5f : 1.0f) / (chilled ? 2 : 1);
                 assert(std::abs(app.body.mAnimRate - expectedRate) < 0.0001f);
                 z.mIsEating = false;
             }
@@ -295,9 +366,9 @@ int main() {
         for (int oldMax : {500, 640, 1000, 2500}) {
             z.mBodyMaxHealth = oldMax; z.mBodyHealth = oldMax / 2;
             Migrate(&z, &board);
-            assert(z.mBodyMaxHealth == 2500 && z.mBodyHealth == 1250);
+            assert(z.mBodyMaxHealth == 1000 && z.mBodyHealth == 500);
             z.mBodyHealth -= 100; Migrate(&z, &board);
-            assert(z.mBodyHealth == 1150);
+            assert(z.mBodyHealth == 400);
         }
         board.adventure = false; z.mZombiePhase = PHASE_DOLPHIN_RIDING;
         z.mBodyHealth = 500; z.TestStats();
@@ -325,13 +396,118 @@ int main() {
         Flight(golden, frames, 3, opening);
         Flight(golden, frames, 2, opening, 1, true, true);
     }
+    Flight(true, 23, 0, false, 6, false, false, true);
+    {
+        LawnApp app; Board board{&app}; Zombie source{&app, &board};
+        std::vector<Zombie> passengers;
+        for (auto type : {ZOMBIE_NORMAL, ZOMBIE_ZAMBONI, ZOMBIE_BALLOON, ZOMBIE_BOBSLED,
+                          ZOMBIE_BOSS, ZOMBIE_BUNGEE, ZOMBIE_DIGGER, ZOMBIE_POGO}) {
+            Zombie passenger{&app, &board};
+            passenger.mZombieType = type; passenger.mRow = passengers.size() % 6;
+            passenger.mMindControlled = true; passenger.frozen = true;
+            passengers.push_back(passenger);
+        }
+        Zombie pole{&app, &board}, flight{&app, &board}, dying{&app, &board};
+        pole.mZombieType = ZOMBIE_POLEVAULTER; pole.mZombiePhase = PHASE_POLEVAULTER_IN_VAULT;
+        pole.mTargetCol = 4;
+        flight.mZombieType = ZOMBIE_GARGANTUAR; flight.mCataclysmFlightDuration = 100;
+        flight.mCataclysmFlightTime = 10;
+        flight.mCataclysmFlightStartX = 1000; flight.mCataclysmFlightEndX = 400;
+        flight.mPosX = 940;
+        dying.mZombiePhase = PHASE_ZOMBIE_DYING;
+        board.mZombies = {&source, &pole, &flight, &dying};
+        for (auto& passenger : passengers) board.mZombies.push_back(&passenger);
+        passengers[0].mFromWave = Zombie::ZOMBIE_WAVE_DEBUG;
+        source.CarryZombiesWithDolphin(-80.25f);
+        for (size_t i = 0; i < passengers.size(); ++i) {
+            assert(passengers[i].mPosX == 534.75f && passengers[i].mX == 534);
+            assert(passengers[i].mRow == static_cast<int>(i % 6) && passengers[i].mPosY == 335);
+            assert(passengers[i].rendered == 1);
+        }
+        assert(dying.mPosX == 615);
+        app.body.mLoopCount = 1; pole.TestPoleLanding();
+        assert(pole.mPosX == board.GridToPixelX(4, pole.mRow) - 20 - 80.25f);
+        flight.UpdateCataclysmFlight();
+        assert(std::abs(flight.mPosX - 853.75f) < 0.001f);
+        assert(flight.mCataclysmFlightStartX == 919.75f && flight.mCataclysmFlightEndX == 319.75f);
+        source.mDead = true; source.CarryZombiesWithDolphin(-20);
+        assert(passengers[0].mPosX == 534.75f);
+        source.mDead = false; board.adventure = false; source.CarryZombiesWithDolphin(-20);
+        assert(passengers[0].mPosX == 534.75f);
+    }
+    for (bool golden : {false, true}) {
+        LawnApp firstApp, secondApp;
+        Board board{&firstApp};
+        Zombie first{&firstApp, &board}, second{&secondApp, &board}, passenger{&firstApp, &board};
+        first.golden = golden; second.golden = !golden; second.mRow = 2;
+        board.mZombies = {&first, &second, &passenger};
+        first.UpdateZombieDolphinRider(); second.UpdateZombieDolphinRider();
+        float totalOwnMovement = 0;
+        for (int tick = 0; first.mZombiePhase == PHASE_DOLPHIN_IN_JUMP ||
+                           second.mZombiePhase == PHASE_DOLPHIN_IN_JUMP; ++tick) {
+            assert(tick < 2000);
+            if (tick == 10 || tick == 30) {
+                first.frozen = tick == 10; first.UpdateAnimSpeed();
+            }
+            if (tick == 60) {
+                first.mCataclysmDolphinEnteredPool = true;
+                TransportReader saved;
+                TransportContext writer{false, &saved};
+                SyncTransport(writer, first);
+                const float offset = first.mCataclysmJumpOffsetX;
+                first.mCataclysmJumpOffsetX = 0; first.mCataclysmDolphinEnteredPool = false;
+                TransportContext reader{true, &saved};
+                SyncTransport(reader, first);
+                assert(first.mCataclysmJumpOffsetX == offset && first.mCataclysmDolphinEnteredPool);
+                Resume(&first, &board);
+            }
+            float oldFirst = first.mPosX, oldSecond = second.mPosX;
+            if (first.mZombiePhase == PHASE_DOLPHIN_IN_JUMP) Tick(first);
+            const float firstMovement = first.mPosX - oldFirst;
+            assert(std::abs(second.mPosX - oldSecond - firstMovement) < 0.001f);
+            oldSecond = second.mPosX; oldFirst = first.mPosX;
+            if (second.mZombiePhase == PHASE_DOLPHIN_IN_JUMP) Tick(second);
+            const float secondMovement = second.mPosX - oldSecond;
+            assert(std::abs(first.mPosX - oldFirst - secondMovement) < 0.001f);
+            totalOwnMovement += firstMovement + secondMovement;
+            assert(std::abs(passenger.mPosX - 615 - totalOwnMovement) < 0.03f);
+            assert(first.mRow == 3 && second.mRow == 2 && passenger.mRow == 3);
+        }
+        assert(std::abs(totalOwnMovement + 840) < 0.03f);
+        assert(std::abs(first.mPosX + 225) < 0.03f && std::abs(second.mPosX + 225) < 0.03f);
+    }
+    for (auto phase : {PHASE_DOLPHIN_WALKING, PHASE_DOLPHIN_INTO_POOL, PHASE_DOLPHIN_RIDING,
+                       PHASE_DOLPHIN_IN_JUMP, PHASE_DOLPHIN_WALKING_IN_POOL,
+                       PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN}) {
+        LawnApp app; Board board{&app}; Zombie legacy{&app, &board};
+        legacy.mInPool = false; legacy.mZombiePhase = phase;
+        TransportReader oldSave; TransportContext reader{true, &oldSave};
+        SyncTransport(reader, legacy);
+        const bool beforeEntry = phase == PHASE_DOLPHIN_WALKING || phase == PHASE_DOLPHIN_INTO_POOL;
+        assert(legacy.mCataclysmDolphinEnteredPool == !beforeEntry);
+        assert(legacy.CataclysmDamageReductionPercent() == (beforeEntry ? 100 : 0));
+    }
+    {
+        LawnApp app; Board board{&app}; Zombie carried{&app, &board};
+        carried.mInPool = false; carried.mZombiePhase = PHASE_DOLPHIN_WALKING; carried.mPosX = 0;
+        TransportReader oldSave; TransportContext reader{true, &oldSave};
+        SyncTransport(reader, carried);
+        assert(carried.mCataclysmDolphinEnteredPool && carried.CataclysmDamageReductionPercent() == 0);
+        carried.mCataclysmDolphinEnteredPool = false;
+        carried.mInPool = false; carried.mZombiePhase = PHASE_DOLPHIN_WALKING;
+        carried.mX = 560; carried.mPosX = 560;
+        carried.UpdateZombieDolphinRider();
+        assert(carried.mZombiePhase == PHASE_DOLPHIN_INTO_POOL);
+    }
     LawnApp app; Board board{&app}; Zombie z{&app, &board};
+    Zombie passenger{&app, &board}; board.mZombies = {&z, &passenger};
     z.golden = true; z.target.mSeedType = SEED_TALLNUT;
     z.UpdateZombieDolphinRider();
     for (int i = 0; i < 300 && z.mZombiePhase == PHASE_DOLPHIN_IN_JUMP; ++i) Tick(z);
     assert(z.mZombieHeight == HEIGHT_FALLING && z.crushed.empty());
     assert(z.mPosX == z.target.mX + 25 && z.mCataclysmJumpStart == -1);
-    std::cout << "Passed: 2500-HP regular and Golden Dolphins, pre-jump immunity, 6x post-jump walking and bite cadence, 50% opening slowdown with independent chill and synchronized eating animations, fractional normal/Snorkel/ramping Flag bites, proportional save migration, animation-synchronized leaps, chill/freeze changes, Tall-nut and crushing.\n";
+    assert(std::abs(passenger.mPosX - z.mPosX) < 0.02f);
+    std::cout << "Passed: 1000-HP regular and Golden Dolphins, pool-entry immunity cutoff, permanent 4x walking and bites, whole-lawn transport with unchanged lanes and translated jump/flight destinations, simultaneous jumps, save compatibility, 50% opening slowdown, chill/freeze, Tall-nut and Golden crushing.\n";
 }
 """
 

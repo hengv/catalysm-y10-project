@@ -893,6 +893,20 @@ static void SyncZombieTailPortable(PortableSaveContext& theContext, Zombie& theZ
 		if (!theContext.mReading || !theContext.mReader->AtEnd())
 			SyncEnumU32(theContext, theZombie.mCataclysmDoorProtectorID);
 	}
+	if (theContext.mReading)
+		theZombie.mCataclysmDolphinEnteredPool = theZombie.mInPool ||
+			theZombie.mZombiePhase == PHASE_DOLPHIN_RIDING ||
+			theZombie.mZombiePhase == PHASE_DOLPHIN_IN_JUMP ||
+			theZombie.mZombiePhase == PHASE_DOLPHIN_WALKING_IN_POOL ||
+			theZombie.mZombiePhase == PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN ||
+			theZombie.mZombieHeight == HEIGHT_OUT_OF_POOL ||
+			(theZombie.mZombieType == ZOMBIE_DOLPHIN_RIDER &&
+			 theZombie.mZombiePhase == PHASE_DOLPHIN_WALKING && theZombie.mPosX <= 10.0f);
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+	{
+		theContext.SyncFloat(theZombie.mCataclysmJumpOffsetX);
+		theContext.SyncBool(theZombie.mCataclysmDolphinEnteredPool);
+	}
 }
 
 static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePlant)
@@ -2629,7 +2643,7 @@ static void FixBoardAfterLoad(Board* theBoard)
 				{
 					// Include the final pose's position shift when resuming older leap saves.
 					const float aEndX = theBoard->GridToPixelX(aZombie->mTargetCol, aZombie->mRow) +
-						(aLongPoleVault ? 130.0f : 89.0f);
+						(aLongPoleVault ? 130.0f : 89.0f) + aZombie->mCataclysmJumpOffsetX;
 					const float aRemainingTicks = (1.0f - aBody->mAnimTime) * aBody->mFrameCount /
 						aZombie->mOriginalAnimRate * 100.0f;
 					aZombie->mVelX = std::max(0.0f, aZombie->mPosX - aEndX) / aRemainingTicks;

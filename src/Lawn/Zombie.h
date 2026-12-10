@@ -175,6 +175,8 @@ public:
 	float                           mCataclysmFlightStartX = 0.0f;
 	float                           mCataclysmFlightEndX = 0.0f;
 	int32_t                         mCataclysmBalanceRevision = 0;
+	float                           mCataclysmJumpOffsetX = 0.0f;
+	bool                            mCataclysmDolphinEnteredPool = false;
 
 public:
 	Zombie();
@@ -203,6 +205,7 @@ public:
 	void                            PickRandomSpeed();
 	void                            UpdateZombiePolevaulter();
 	void                            UpdateZombieDolphinRider();
+	void                            CarryZombiesWithDolphin(float theDeltaX);
 	void                            PickBungeeZombieTarget(int theColumn);
 	int                             CountBungeesTargetingSunFlowers();
 	Plant*                          FindPlantTarget(ZombieAttackType theAttackType);

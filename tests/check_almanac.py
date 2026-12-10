@@ -180,8 +180,9 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Does not grant attack-speed, damage or production buffs");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_LADDER), "without stopping to place ladders or eat plants");
     auto dolphin = Cataclysm::ZombieAlmanacDescription(ZOMBIE_DOLPHIN_RIDER);
-    Has(dolphin, "Health: 2500 HP total"); Has(dolphin, "Immune until");
-    Has(dolphin, "6x vanilla after landing"); Has(dolphin, "600 plant HP/s after landing");
+    Has(dolphin, "Health: 1000 HP total"); Has(dolphin, "Immune only until entering the pool");
+    Has(dolphin, "4x vanilla before and after jumping"); Has(dolphin, "400 plant HP/s");
+    Has(dolphin, "every other living zombie");
     Has(Cataclysm::PlantAlmanacDescription(SEED_REPEATER), "30 per pea; 2 peas / burst");
     assert(std::abs(DPS(SEED_REPEATER) - 60 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_FUMESHROOM), "30 per zombie / fume");
