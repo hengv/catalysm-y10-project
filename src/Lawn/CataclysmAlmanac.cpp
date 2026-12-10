@@ -51,7 +51,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_MARIGOLD: return "Produces a coin each cycle: 90% silver, 10% gold. Generates money, not sun.";
     case SEED_MELONPULT: return "Lobs melons with full direct damage and reduced splash to nearby eligible zombies in up to three lanes.";
     case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 30-damage peas per burst at vanilla attack speed, with no ramp or idle reset. Each pea hits one zombie without piercing. Side meter shows current speed.";
-    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a rainbow sun worth 100 sun. Rainbow suns are collected automatically and deal no damage. Does not grant an attack-speed aura.";
+    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a rainbow sun worth 100 sun. Rainbow suns are collected automatically and deal no damage. Each living Twin grants a constant global +10% attack speed, stacking additively. Does not speed up sun production.";
     case SEED_GLOOMSHROOM: return "Upgrade for Fume-shroom. Fires four close-range fumes per cycle around itself, hitting multiple eligible zombies and bypassing screen doors.";
     case SEED_CATTAIL: return "Upgrade for Lily Pad. Fires two homing spikes per cycle at eligible zombies across the lawn, including flying Balloons.";
     case SEED_WINTERMELON: return "Upgrade for Melon-pult. Adds chill to direct hits and splash; normal chill immunities remain.";
@@ -155,7 +155,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
         aResult += "Production cycle: 23.5-25 s\n";
     aResult += std::format("\nABILITY\n{}\n", anAbility);
     if (theSeed == SEED_TWINSUNFLOWER)
-        aResult += "\nRAINBOW SUN\nEvery third production cycle adds one automatically collected 100-sun rainbow pickup alongside the two normal suns. No zombie damage or attack-speed aura.\n";
+        aResult += "\nRAINBOW SUN\nEvery third production cycle adds one automatically collected 100-sun rainbow pickup alongside the two normal suns. No zombie damage.\n";
     if (Plant::IsNocturnal(theSeed))
         aResult += "\nDAYTIME\nSleeps until awakened with Coffee Bean.\n";
     aResult += "\nDPS GUIDE\nUnbuffed sustained damage before armor, with targets continuously available. Excludes Torchwood, Twin attack-speed auras, extra piercing targets, and splash beyond the stated main target. Actual burst timing and target state matter.";
