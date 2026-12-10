@@ -123,7 +123,7 @@ struct Plant {
     SeedType mSeedType = SEED_THREEPEATER;
     uint32_t mGatlingIdleTicks = 500;
     std::vector<Projectile> fired;
-    int ThreepeaterFirstRow() const;
+    int ThreepeaterShotRow(int) const;
     void LaunchThreepeater();
     float AttackAnimationSpeedMultiplier() { return 1; }
     Zombie* FindTargetZombie(int row, PlantWeapon) {
@@ -146,50 +146,74 @@ struct Plant {
 """ + volley + r"""
     }
 };
-""" + block(plant, "int Plant::ThreepeaterFirstRow() const") + "\n"
+""" + block(plant, "int Plant::ThreepeaterShotRow(") + "\n"
 harness += block(plant, "void Plant::LaunchThreepeater()") + "\n"
 harness += block(projectile, "bool Projectile::IsSplashDamage(") + "\n"
 harness += block(projectile, "void Projectile::DoThreepeaterDamage(")
 harness += r"""
 int main() {
     for (bool pool : {false, true}) {
-        for (int plantedRow = 0; plantedRow < (pool ? 6 : 5); ++plantedRow) {
-            for (int height : {85, 100}) {
+        std::vector<std::array<int, 5>> expected{
+            {0, 0, 0, 1, 2},
+            {1, 0, 1, 2, 3},
+            {0, 1, 2, 3, 4},
+            {1, 2, 3, 4, 3},
+            {2, 3, 4, 4, 4}
+        };
+        if (pool) {
+            expected[3] = {1, 2, 3, 4, 5};
+            expected[4] = {2, 3, 4, 5, 4};
+            expected.push_back({3, 4, 5, 5, 5});
+        }
+        for (int height : {85, 100}) {
+            std::vector<int> columnCounts(expected.size(), 0);
+            for (int plantedRow = 0; plantedRow < static_cast<int>(expected.size()); ++plantedRow) {
                 Board board;
                 board.pool = pool; board.active[5] = pool; board.rowHeight = height;
                 LawnApp app;
                 Plant plant{&board, &app};
                 plant.mRow = plantedRow;
-                const int first = pool && plantedRow >= 3 ? 1 : 0;
-                assert(plant.ThreepeaterFirstRow() == first);
                 plant.LaunchThreepeater();
                 assert(plant.mShootingCounter == 0);
-                board.target[first + (plantedRow == first ? 4 : 0)] = true;
-                plant.LaunchThreepeater();
-                assert(plant.mShootingCounter == 35);
+                for (int targetRow = 0; targetRow < static_cast<int>(expected.size()); ++targetRow) {
+                    board.target.fill(false);
+                    board.target[targetRow] = true;
+                    plant.mShootingCounter = 0;
+                    plant.LaunchThreepeater();
+                    const auto& pattern = expected[plantedRow];
+                    const bool covered = std::find(pattern.begin(), pattern.end(), targetRow) != pattern.end();
+                    assert(plant.mShootingCounter == (covered ? 35 : 0));
+                }
                 for (const auto& head : app.heads) assert(head.mLoopType == REANIM_PLAY_ONCE_AND_HOLD);
                 plant.FinishVolley();
                 assert(plant.fired.size() == 5);
                 for (int i = 0; i < 5; ++i) {
                     Projectile& pea = plant.fired[i];
-                    assert(pea.mRow == first + i);
+                    const int expectedRow = expected[plantedRow][i];
+                    assert(pea.mRow == expectedRow);
+                    ++columnCounts[pea.mRow];
                     assert(pea.mDamageRangeFlags & Projectile::CATACLYSM_THREEPEATER);
                     if (pea.mRow != plantedRow) {
                         for (int tick = 0; tick < 500; ++tick) pea.Step();
-                        assert(std::abs(pea.mPosY - ((first + i) * height + 10)) < 0.1f);
-                        assert(std::abs(pea.mShadowY - ((first + i) * height + 67)) < 0.1f);
+                        assert(std::abs(pea.mPosY - (expectedRow * height + 10)) < 0.1f);
+                        assert(std::abs(pea.mShadowY - (expectedRow * height + 67)) < 0.1f);
                     }
                 }
             }
+            for (int count : columnCounts) assert(count == 5);
         }
     }
-    Board pool;
-    pool.pool = true; pool.active[5] = true; pool.target[5] = true;
+    Board singleLane;
+    singleLane.active.fill(false);
+    singleLane.active[2] = true;
+    singleLane.target[2] = true;
     LawnApp app;
-    Plant top{&pool, &app};
-    top.mRow = 0;
-    top.LaunchThreepeater();
-    assert(top.mShootingCounter == 0);
+    Plant middle{&singleLane, &app};
+    middle.LaunchThreepeater();
+    assert(middle.mShootingCounter == 35);
+    middle.FinishVolley();
+    assert(middle.fired.size() == 5);
+    for (const auto& pea : middle.fired) assert(pea.mRow == 2);
 
     for (uint32_t stacks : {0U, 20U, 40U, 120U}) {
         Board board;
@@ -222,8 +246,8 @@ int main() {
     assert((normalTarget.damages == std::vector<int>{20}));
     ordinary.mProjectileType = PROJECTILE_FIREBALL;
     assert(ordinary.IsSplashDamage(&normalTarget));
-    std::cout << "Passed: five lanes from every planting row, Pool/Fog split, "
-                 "far-lane acquisition and fan trajectories; single 40-damage direct hits, "
+    std::cout << "Passed: five shots centered on every planting row, own-lane edge/inactive-row redirection, "
+                 "five peas per lane from full five/six-lane columns, covered-lane acquisition and fan trajectories; single 40-damage direct hits, "
                  "no splash against neighboring or overlapping zombies, "
                  "legacy Scaredy bonuses ignored and Torchwood behavior; other peas unchanged.\n";
 }

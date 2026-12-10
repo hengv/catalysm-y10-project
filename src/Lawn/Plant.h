@@ -252,7 +252,7 @@ public:
 	void                    UpdateShooter();
 	bool                    FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);
 	void                    LaunchThreepeater();
-	int                     ThreepeaterFirstRow() const;
+	int                     ThreepeaterShotRow(int theOffset) const;
 	static Image*           GetImage(SeedType theSeedType);
 	static int              GetCost(SeedType theSeedType, SeedType theImitaterType = SeedType::SEED_NONE);
 	static std::string       GetNameString(SeedType theSeedType, SeedType theImitaterType = SeedType::SEED_NONE);

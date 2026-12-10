@@ -842,18 +842,19 @@ bool Plant::FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon)
 	return true;
 }
 
-int Plant::ThreepeaterFirstRow() const
+int Plant::ThreepeaterShotRow(int theOffset) const
 {
-	return mBoard->StageHasPool() && mRow >= 3 ? 1 : 0;
+	const int aRow = mRow + theOffset;
+	return mBoard->RowCanHaveZombies(aRow) ? aRow : mRow;
 }
 
 void Plant::LaunchThreepeater()
 {
 	const float aAttackSpeed = AttackAnimationSpeedMultiplier();
-	const int aFirstRow = ThreepeaterFirstRow();
 	bool aHasTarget = false;
-	for (int aRow = aFirstRow; aRow < aFirstRow + 5; ++aRow)
+	for (int aOffset = -2; aOffset <= 2; ++aOffset)
 	{
+		const int aRow = ThreepeaterShotRow(aOffset);
 		if (mBoard->RowCanHaveZombies(aRow) && FindTargetZombie(aRow, PlantWeapon::WEAPON_PRIMARY))
 			aHasTarget = true;
 	}
@@ -3526,9 +3527,9 @@ void Plant::UpdateShooting()
 	{
 		if (mSeedType == SeedType::SEED_THREEPEATER)
 		{
-			const int aFirstRow = ThreepeaterFirstRow();
-			for (int aRow = aFirstRow; aRow < aFirstRow + 5; ++aRow)
+			for (int aOffset = -2; aOffset <= 2; ++aOffset)
 			{
+				const int aRow = ThreepeaterShotRow(aOffset);
 				if (mBoard->RowCanHaveZombies(aRow))
 					Fire(nullptr, aRow, PlantWeapon::WEAPON_PRIMARY);
 			}
