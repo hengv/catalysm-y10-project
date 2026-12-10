@@ -169,7 +169,8 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "Recharge: 50 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "125.9 direct (vanilla speed)");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "30 per pea; 6 peas / burst");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "Cost: 475 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "Cost: 450 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "Inactive rows are skipped, not redirected");
     Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "40 per pea; no splash");
     assert(std::abs(DPS(SEED_THREEPEATER) - 40 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "rainbow sun worth 100 sun");
@@ -203,6 +204,7 @@ int main() {
     }
     auto ice = Cataclysm::ZombieAlmanacDescription(ZOMBIE_ZAMBONI);
     Has(ice, "Health: 1350 HP total"); Has(ice, "2000 HP"); Has(ice, "cosmetic only");
+    Has(ice, "6.5x vanilla driving speed"); Has(ice, "Keeps 6.5x driving speed");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_REDEYE_GARGANTUAR), "Health: 6000 HP total");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_NEWSPAPER), "Health: 1350 HP total");
 

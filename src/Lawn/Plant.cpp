@@ -67,7 +67,7 @@ constinit const PlantDefinition gPlantDefs[SeedType::NUM_SEED_TYPES] = {
 	{ .mSeedType = SeedType::SEED_DOOMSHROOM,        .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_DOOMSHROOM,    .mPacketIndex = 20, .mSeedCost = 175, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "DOOM_SHROOM" },
 	{ .mSeedType = SeedType::SEED_LILYPAD,           .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_LILYPAD,       .mPacketIndex = 19, .mSeedCost = 25,  .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "LILY_PAD" },
 	{ .mSeedType = SeedType::SEED_SQUASH,            .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_SQUASH,        .mPacketIndex = 21, .mSeedCost = 50,  .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "SQUASH" },
-	{ .mSeedType = SeedType::SEED_THREEPEATER,       .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_THREEPEATER,   .mPacketIndex = 12, .mSeedCost = 475, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "THREEPEATER" },
+	{ .mSeedType = SeedType::SEED_THREEPEATER,       .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_THREEPEATER,   .mPacketIndex = 12, .mSeedCost = 450, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "THREEPEATER" },
 	{ .mSeedType = SeedType::SEED_TANGLEKELP,        .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_TANGLEKELP,    .mPacketIndex = 17, .mSeedCost = 25,  .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "TANGLE_KELP" },
 	{ .mSeedType = SeedType::SEED_JALAPENO,          .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_JALAPENO,      .mPacketIndex = 11, .mSeedCost = 125, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "JALAPENO" },
 	{ .mSeedType = SeedType::SEED_SPIKEWEED,         .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_SPIKEWEED,     .mPacketIndex = 22, .mSeedCost = 6969, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "SPIKEWEED" },
@@ -842,19 +842,18 @@ bool Plant::FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon)
 	return true;
 }
 
-int Plant::ThreepeaterShotRow(int theOffset) const
+int Plant::ThreepeaterFirstRow() const
 {
-	const int aRow = mRow + theOffset;
-	return mBoard->RowCanHaveZombies(aRow) ? aRow : mRow;
+	return mBoard->StageHasPool() && mRow >= 3 ? 1 : 0;
 }
 
 void Plant::LaunchThreepeater()
 {
 	const float aAttackSpeed = AttackAnimationSpeedMultiplier();
+	const int aFirstRow = ThreepeaterFirstRow();
 	bool aHasTarget = false;
-	for (int aOffset = -2; aOffset <= 2; ++aOffset)
+	for (int aRow = aFirstRow; aRow < aFirstRow + 5; ++aRow)
 	{
-		const int aRow = ThreepeaterShotRow(aOffset);
 		if (mBoard->RowCanHaveZombies(aRow) && FindTargetZombie(aRow, PlantWeapon::WEAPON_PRIMARY))
 			aHasTarget = true;
 	}
@@ -3537,9 +3536,9 @@ void Plant::UpdateShooting()
 	{
 		if (mSeedType == SeedType::SEED_THREEPEATER)
 		{
-			for (int aOffset = -2; aOffset <= 2; ++aOffset)
+			const int aFirstRow = ThreepeaterFirstRow();
+			for (int aRow = aFirstRow; aRow < aFirstRow + 5; ++aRow)
 			{
-				const int aRow = ThreepeaterShotRow(aOffset);
 				if (mBoard->RowCanHaveZombies(aRow))
 					Fire(nullptr, aRow, PlantWeapon::WEAPON_PRIMARY);
 			}
