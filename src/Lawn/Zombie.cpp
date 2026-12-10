@@ -2038,14 +2038,22 @@ void Zombie::CarryZombiesWithDolphin(float theDeltaX)
 		if (aZombie == this || !aZombie->IsOnBoard() ||
 			aZombie->mFromWave == ZOMBIE_WAVE_WINNER || aZombie->IsDeadOrDying())
 			continue;
-		aZombie->mPosX += theDeltaX;
+		float aDeltaX = theDeltaX;
+		// Credit carried travel without extending another airborne Dolphin's landing.
+		if (aZombie->mZombieType == ZOMBIE_DOLPHIN_RIDER &&
+			aZombie->mZombiePhase == PHASE_DOLPHIN_IN_JUMP && aZombie->mCataclysmJumpStart >= 0 &&
+			!aZombie->IsWalkingBackwards() && aDeltaX < 0.0f)
+		{
+			const float anEndX = mBoard->GridToPixelX(aZombie->mTargetCol, aZombie->mRow) + 89.0f;
+			aDeltaX = std::max(aDeltaX, std::min(0.0f, anEndX - aZombie->mPosX));
+		}
+		aZombie->mPosX += aDeltaX;
 		aZombie->mX = static_cast<int>(aZombie->mPosX);
 		// Translate absolute flight destinations as well as the current position.
-		aZombie->mCataclysmFlightStartX += theDeltaX;
-		aZombie->mCataclysmFlightEndX += theDeltaX;
-		if (aZombie->mZombiePhase == PHASE_DOLPHIN_IN_JUMP ||
-			aZombie->mZombiePhase == PHASE_POLEVAULTER_IN_VAULT)
-			aZombie->mCataclysmJumpOffsetX += theDeltaX;
+		aZombie->mCataclysmFlightStartX += aDeltaX;
+		aZombie->mCataclysmFlightEndX += aDeltaX;
+		if (aZombie->mZombiePhase == PHASE_POLEVAULTER_IN_VAULT)
+			aZombie->mCataclysmJumpOffsetX += aDeltaX;
 		AttachmentUpdateAndMove(aZombie->mAttachmentID, aZombie->mPosX, aZombie->mPosY);
 		aZombie->UpdateReanim();
 	}
@@ -2163,7 +2171,7 @@ void Zombie::UpdateZombieDolphinRider()
 			mPosX -= 94.0f;
 			if (mCataclysmJumpStart >= 0)
 			{
-				mPosX = mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f + mCataclysmJumpOffsetX;
+				mPosX = std::min(mPosX, mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f);
 				aCrushPath = !mMindControlled && mHasHead && Cataclysm::ActiveVariant(*this);
 			}
 			mAltitude = 0.0f;
@@ -2171,7 +2179,9 @@ void Zombie::UpdateZombieDolphinRider()
 
 		if (aJumpEnds)
 		{
-			CarryZombiesWithDolphin(mPosX - anOldX);
+			// The landing pose's 94-pixel origin change is not physical travel.
+			if (aBodyReanim->mLoopCount == 0)
+				CarryZombiesWithDolphin(mPosX - anOldX);
 			if (aCrushPath)
 			{
 				const int aLandingCol = mBoard->PixelToGridXKeepOnBoard(static_cast<int>(mPosX + 5.0f), mY);
@@ -4486,6 +4496,17 @@ void Zombie::UpdateZombieWalking()
 			const float aProgress = 1.0f - mPhaseCounter / static_cast<float>(CATACLYSM_POGO_BOUNCE_TIME);
 			aSpeed = mPosX - (mCataclysmFlightStartX +
 				(mCataclysmFlightEndX - mCataclysmFlightStartX) * aProgress);
+		}
+		else if (mZombiePhase == PHASE_DOLPHIN_IN_JUMP && mCataclysmJumpStart >= 0 &&
+			mFromWave >= 0 && !IsWalkingBackwards() && Cataclysm::HasZombieAbilities(mBoard))
+		{
+			const float aDuration = aBodyReanim->mFrameCount / mOriginalAnimRate * 100.0f;
+			const float aNextProgress = std::min(1.0f, aBodyReanim->mAnimTime +
+				(aBodyReanim->mAnimRate / mOriginalAnimRate) / aDuration);
+			const float anEndX = mBoard->GridToPixelX(mTargetCol, mRow) + 89.0f;
+			const float aPlannedX = anEndX + mVelX * aDuration * (1.0f - aNextProgress);
+			// Another Dolphin's carry already counts toward this animation's travel.
+			aSpeed = std::max(0.0f, mPosX - aPlannedX);
 		}
 		else if (mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_IN_VAULT ||
 			mZombiePhase == ZombiePhase::PHASE_DOLPHIN_IN_JUMP)

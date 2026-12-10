@@ -20,6 +20,7 @@
  */
 
 #include "Board.h"
+#include "Cataclysm.h"
 #include "Cutscene.h"
 #include "LawnMower.h"
 #include "../LawnApp.h"
@@ -212,6 +213,11 @@ void LawnMower::Update()
 			continue;
 
 		if (aZombie->mRow - mRow)
+			continue;
+
+		if (Cataclysm::HasZombieAbilities(mBoard) &&
+			((aZombie->mZombieType == ZOMBIE_POLEVAULTER && aZombie->mZombiePhase == PHASE_POLEVAULTER_IN_VAULT) ||
+			 (aZombie->mZombieType == ZOMBIE_DOLPHIN_RIDER && aZombie->mZombiePhase == PHASE_DOLPHIN_IN_JUMP)))
 			continue;
 
 		if (aZombie->mZombieType != ZombieType::ZOMBIE_BOSS &&

@@ -2649,7 +2649,7 @@ static void FixBoardAfterLoad(Board* theBoard)
 				{
 					// Include the final pose's position shift when resuming older leap saves.
 					const float aEndX = theBoard->GridToPixelX(aZombie->mTargetCol, aZombie->mRow) +
-						(aLongPoleVault ? 130.0f : 89.0f) + aZombie->mCataclysmJumpOffsetX;
+						(aLongPoleVault ? 130.0f + aZombie->mCataclysmJumpOffsetX : 89.0f);
 					const float aRemainingTicks = (1.0f - aBody->mAnimTime) * aBody->mFrameCount /
 						aZombie->mOriginalAnimRate * 100.0f;
 					aZombie->mVelX = std::max(0.0f, aZombie->mPosX - aEndX) / aRemainingTicks;

@@ -12,6 +12,7 @@ source = (root / "src/Lawn/Zombie.cpp").read_text()
 save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
 tuning = (root / "src/Lawn/Cataclysm.cpp").read_text()
 abilities = (root / "src/Lawn/CataclysmZombie.cpp").read_text()
+mower = (root / "src/Lawn/LawnMower.cpp").read_text()
 
 
 def block(text, marker):
@@ -41,6 +42,9 @@ transport_tail_start = save.index("\tif (theContext.mReading)\n\t\ttheZombie.mCa
 transport_tail = save[transport_tail_start:save.index("\n}\n\nstatic void SyncPlantTailPortable", transport_tail_start)]
 pole_landing = block(block(source, "void Zombie::UpdateZombiePolevaulter()"),
                      "if (aBodyReanim->mLoopCount > 0)")
+mower_collision = block(mower, "void LawnMower::Update()")
+mower_collision = mower_collision[mower_collision.index("\tRect aAttackRect"):
+                                  mower_collision.index("\n\tif (mMowerState != LawnMowerState::MOWER_TRIGGERED")]
 
 harness = r"""
 #include "Lawn/Cataclysm.h"
@@ -54,7 +58,13 @@ constexpr int TICKS_BETWEEN_EATS = 4, WIDE_BOARD_WIDTH = 800;
 constexpr float CHILLED_SPEED_FACTOR = 0.5f;
 bool TestBit(unsigned flags, int bit) { return flags & (1U << bit); }
 void AttachmentUpdateAndMove(int, float, float) {}
-struct Rect { int mX; Rect(int x, int, int, int) : mX(x) {} };
+struct Rect {
+    int mX, mWidth;
+    Rect(int x, int, int width, int) : mX(x), mWidth(width) {}
+};
+int GetRectOverlap(Rect a, Rect b) {
+    return std::min(a.mX+a.mWidth,b.mX+b.mWidth) - std::max(a.mX,b.mX);
+}
 enum class FoleyType { FOLEY_ZOMBIE_ENTERING_WATER, FOLEY_DOLPHIN_BEFORE_JUMPING, FOLEY_PLANT_WATER, FOLEY_BONK, FOLEY_SHIELD_HIT };
 constexpr auto FOLEY_SHIELD_HIT = FoleyType::FOLEY_SHIELD_HIT;
 enum ZombieAttackType { ATTACKTYPE_VAULT };
@@ -242,6 +252,18 @@ struct TransportContext {
 void SyncTransport(TransportContext& theContext, Zombie& theZombie) {
 """ + transport_tail + r"""
 }
+struct LawnMower {
+    Board* mBoard;
+    int mRow = 3, mowed = 0;
+    LawnMowerState mMowerState = MOWER_READY;
+    Rect GetLawnMowerAttackRect() { return Rect(300,0,80,115); }
+    void MowZombie(Zombie* zombie) {
+        ++mowed; zombie->mDead = true; mMowerState = MOWER_TRIGGERED;
+    }
+    void TestCollision() {
+""" + mower_collision + r"""
+    }
+};
 void Tick(Zombie& z) {
     z.mX = static_cast<int>(z.mPosX);
     if (!z.frozen) {
@@ -298,10 +320,14 @@ int Flight(bool golden, int frames, int chillMode, bool opening, int col = 6, bo
             z.frozen = false; z.UpdateAnimSpeed();
         }
         if (chillMode == 3 && !changed) { z.chilled = true; z.UpdateAnimSpeed(); }
+        const float passengerBefore = passenger.mPosX;
         Tick(z);
         ++ticks;
         assert(ticks < 2000);
-        assert(std::abs(passenger.mPosX - passengerStart - (z.mPosX - start)) < 0.02f);
+        const float poseCorrection = z.mZombiePhase == PHASE_DOLPHIN_IN_JUMP ? 0 : 94;
+        assert(std::abs(passenger.mPosX - passengerStart - (z.mPosX - start + poseCorrection)) < 0.02f);
+        if (z.mZombiePhase != PHASE_DOLPHIN_IN_JUMP)
+            assert(passenger.mPosX == passengerBefore);
         assert(passenger.mRow == 0 && passenger.mY == 335 && passenger.mPosY == 335);
         assert(passenger.mX == static_cast<int>(passenger.mPosX));
         assert(corpse.mPosX == 615 && ui.mPosX == 615);
@@ -316,6 +342,25 @@ int Flight(bool golden, int frames, int chillMode, bool opening, int col = 6, bo
 }
 int main() {
     const unsigned damageFlags = (1U << DAMAGES_GROUND) | (1U << DAMAGES_OFF_GROUND);
+    for (bool enabled : {false,true}) for (auto state : {MOWER_READY,MOWER_TRIGGERED}) {
+        for (auto type : {ZOMBIE_POLEVAULTER,ZOMBIE_DOLPHIN_RIDER,ZOMBIE_NORMAL}) {
+            for (auto phase : {PHASE_POLEVAULTER_PRE_VAULT,PHASE_POLEVAULTER_IN_VAULT,
+                               PHASE_POLEVAULTER_POST_VAULT,PHASE_DOLPHIN_RIDING,
+                               PHASE_DOLPHIN_IN_JUMP,PHASE_DOLPHIN_WALKING_IN_POOL}) {
+                LawnApp app; Board board{&app}; board.adventure = enabled;
+                Zombie zombie{&app,&board}; zombie.mZombieType = type; zombie.mZombiePhase = phase;
+                board.mZombies = {&zombie};
+                LawnMower mower{&board}; mower.mMowerState = state;
+                mower.TestCollision();
+                const bool clearsMower = enabled &&
+                    ((type == ZOMBIE_POLEVAULTER && phase == PHASE_POLEVAULTER_IN_VAULT) ||
+                     (type == ZOMBIE_DOLPHIN_RIDER && phase == PHASE_DOLPHIN_IN_JUMP));
+                assert(mower.mowed == (clearsMower ? 0 : 1));
+                assert(zombie.mDead == !clearsMower);
+                assert(mower.mMowerState == (clearsMower ? state : MOWER_TRIGGERED));
+            }
+        }
+    }
     for (bool golden : {false, true}) {
         LawnApp app; Board board{&app}; Zombie z{&app, &board};
         z.golden = golden; z.TestStats();
@@ -462,19 +507,56 @@ int main() {
                 Resume(&first, &board);
             }
             float oldFirst = first.mPosX, oldSecond = second.mPosX;
-            if (first.mZombiePhase == PHASE_DOLPHIN_IN_JUMP) Tick(first);
-            const float firstMovement = first.mPosX - oldFirst;
+            const bool firstJumping = first.mZombiePhase == PHASE_DOLPHIN_IN_JUMP;
+            if (firstJumping) Tick(first);
+            const float firstMovement = first.mPosX - oldFirst +
+                (firstJumping && first.mZombiePhase != PHASE_DOLPHIN_IN_JUMP ? 94 : 0);
             assert(std::abs(second.mPosX - oldSecond - firstMovement) < 0.001f);
             oldSecond = second.mPosX; oldFirst = first.mPosX;
-            if (second.mZombiePhase == PHASE_DOLPHIN_IN_JUMP) Tick(second);
-            const float secondMovement = second.mPosX - oldSecond;
+            const bool secondJumping = second.mZombiePhase == PHASE_DOLPHIN_IN_JUMP;
+            if (secondJumping) Tick(second);
+            const float secondMovement = second.mPosX - oldSecond +
+                (secondJumping && second.mZombiePhase != PHASE_DOLPHIN_IN_JUMP ? 94 : 0);
             assert(std::abs(first.mPosX - oldFirst - secondMovement) < 0.001f);
             totalOwnMovement += firstMovement + secondMovement;
             assert(std::abs(passenger.mPosX - 615 - totalOwnMovement) < 0.03f);
             assert(first.mRow == 3 && second.mRow == 2 && passenger.mRow == 3);
         }
-        assert(std::abs(totalOwnMovement + 840) < 0.03f);
-        assert(std::abs(first.mPosX + 225) < 0.03f && std::abs(second.mPosX + 225) < 0.03f);
+        assert(std::abs(first.mPosX - 195) < 0.03f && std::abs(second.mPosX - 195) < 0.03f);
+        assert(std::abs(passenger.mPosX - 289) < 0.03f);
+        assert(std::abs(totalOwnMovement + 326) < 0.03f);
+    }
+    for (bool reverse : {false,true}) {
+        LawnApp apps[8];
+        Board board{&apps[0]};
+        std::vector<Zombie> dolphins;
+        dolphins.reserve(8);
+        for (auto& app : apps) dolphins.push_back(Zombie{&app,&board});
+        Zombie passenger{&apps[0],&board};
+        int col = 1;
+        for (auto& dolphin : dolphins) {
+            dolphin.target.mPlantCol = col++;
+            dolphin.target.mX = board.GridToPixelX(dolphin.target.mPlantCol,dolphin.mRow);
+            dolphin.mPosX = dolphin.target.mX + 95;
+            board.mZombies.push_back(&dolphin);
+            dolphin.UpdateZombieDolphinRider();
+        }
+        board.mZombies.push_back(&passenger);
+        for (int tick=0; tick<300; ++tick) {
+            const float oldPassengerX = passenger.mPosX;
+            for (int i=0; i<8; ++i) {
+                auto& dolphin = dolphins[reverse ? 7-i : i];
+                if (dolphin.mZombiePhase == PHASE_DOLPHIN_IN_JUMP) Tick(dolphin);
+                const float landing = board.GridToPixelX(std::max(0,dolphin.target.mPlantCol-4),dolphin.mRow)-5;
+                assert(dolphin.mPosX >= landing);
+            }
+            assert(oldPassengerX - passenger.mPosX <= 326.0f/230.0f + 0.01f);
+        }
+        for (const auto& dolphin : dolphins) {
+            assert(dolphin.mZombiePhase == PHASE_DOLPHIN_WALKING_IN_POOL);
+            assert(dolphin.mPosX == board.GridToPixelX(std::max(0,dolphin.target.mPlantCol-4),dolphin.mRow)-5);
+        }
+        assert(std::abs(passenger.mPosX - 289) < 0.02f);
     }
     for (auto phase : {PHASE_DOLPHIN_WALKING, PHASE_DOLPHIN_INTO_POOL, PHASE_DOLPHIN_RIDING,
                        PHASE_DOLPHIN_IN_JUMP, PHASE_DOLPHIN_WALKING_IN_POOL,
@@ -507,7 +589,7 @@ int main() {
     assert(z.mZombieHeight == HEIGHT_FALLING && z.crushed.empty());
     assert(z.mPosX == z.target.mX + 25 && z.mCataclysmJumpStart == -1);
     assert(std::abs(passenger.mPosX - z.mPosX) < 0.02f);
-    std::cout << "Passed: 1000-HP regular and Golden Dolphins, pool-entry immunity cutoff, permanent 4x walking and bites, whole-lawn transport with unchanged lanes and translated jump/flight destinations, simultaneous jumps, save compatibility, 50% opening slowdown, chill/freeze, Tall-nut and Golden crushing.\n";
+    std::cout << "Passed: 1000-HP regular and Golden Dolphins, pool-entry immunity cutoff, permanent 4x walking and bites, whole-lawn transport with unchanged lanes, non-compounding overlapping jumps in both update orders, no 94-pixel landing transport snap, airborne Pole Vaulters and Dolphins neither trigger nor take damage from mowers, save compatibility, 50% opening slowdown, chill/freeze, Tall-nut and Golden crushing.\n";
 }
 """
 

@@ -168,6 +168,10 @@ int main() {
         newspaper.mZombiePhase = PHASE_NEWSPAPER_MAD;
         assert(Cataclysm::WalkMultiplier(newspaper) == 14.0f);
         assert(Cataclysm::ChewSpeedPercent(newspaper) == 1250);
+        Zombie roadrunner{&app, &board}; roadrunner.mVariant = true;
+        assert(Cataclysm::WalkMultiplier(roadrunner) == 6.0f);
+        assert(Cataclysm::WalkMultiplier(roadrunner) * roadrunner.OpeningWalkMultiplier() == 3.0f);
+        assert(Cataclysm::ChewSpeedPercent(roadrunner) == 300);
         for (bool variant : {false, true}) {
             Zombie dolphin{&app, &board}; dolphin.mZombieType = ZOMBIE_DOLPHIN_RIDER;
             dolphin.ApplyCataclysmStats(variant);

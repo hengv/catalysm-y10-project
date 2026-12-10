@@ -89,7 +89,7 @@ constexpr auto PLANTS = [] {
 }();
 
 constexpr Variant VARIANTS[] = {
-    {ZOMBIE_NORMAL, "Roadrunner", "Lime visor and a spark trail. Always moves at 7.5 times and bites at three times a basic zombie's base rate, without sprint cycles. Damage per bite is unchanged. Opening slowdown and plant chill still apply.", 62, 255, 35, 100, 100, 600},
+    {ZOMBIE_NORMAL, "Roadrunner", "Lime visor and a spark trail. Always moves at 6 times and bites at three times a basic zombie's base rate, without sprint cycles. Damage per bite is unchanged. Opening slowdown and plant chill still apply.", 62, 255, 35, 100, 100, 450},
     {ZOMBIE_FLAG, "War Banner", "A gold flag bearer has 75% more health. Every three seconds it calls three backups into its lane and one into each playable adjacent lane. Every flag from Night onward is a War Banner.", 255, 205, 70, 175},
     {ZOMBIE_TRAFFIC_CONE, "Ender Conehead", "Purple, with a fertilizer bag for a head under its traffic cone. Each hit it survives has a 20% chance to teleport it one tile toward the house in the same lane.", 178, 100, 255},
     {ZOMBIE_PAIL, "Bucket Boi", "Gift-box head. Each split generation is 20% smaller than its parent. Starts with Gargantuar health. Death drops a bucket that splits into two Bucket Bois in adjacent lanes, each with 60% of its parent's maximum health (40% lost per split). Splits up to three generations.", 134, 220, 255},
@@ -167,7 +167,7 @@ const char* ZombieAbility(ZombieType theType)
     switch (theType)
     {
     case ZOMBIE_FLAG: return "Has five times normal health. Starts at 2.5 times vanilla walking speed and gains 1% of vanilla walking and biting speed every 0.1 seconds. Bite rate starts normal. Raises graves on open tiles as it walks.";
-    case ZOMBIE_POLEVAULTER: return "Has twice normal health. Vaults four tiles and crushes the plant on its landing tile. Tall-nut can stop the vault. Costs 4 wave points.";
+    case ZOMBIE_POLEVAULTER: return "Has twice normal health. Vaults four tiles and crushes the plant on its landing tile. Clears mowers without triggering them or taking mower damage while airborne. Tall-nut can stop the vault. Costs 4 wave points.";
     case ZOMBIE_PAIL: return "Has 2,700 total health in regular Cataclysm Adventure: 1,600 body health and a 1,100-health bucket.";
     case ZOMBIE_NEWSPAPER: return "Has 150 paper health and 1,200 body health. Walks and bites at normal speed while reading. After losing the paper, walks at 14 times and bites at 12.5 times the vanilla rates.";
     case ZOMBIE_DOOR: return "Has 3,000 total health in regular Cataclysm Adventure: 800 body health, a 1,100-health screen door, and a 1,100-health bucket helmet.";
@@ -176,7 +176,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_DUCKY_TUBE: return "Waterborne basics, Coneheads and Bucketheads keep their land stats, abilities and variant chances.";
     case ZOMBIE_SNORKEL: return "Destroys plants as soon as it starts biting them.";
     case ZOMBIE_ZAMBONI: return "Has vanilla 1,350 health and moves at 8 times vanilla speed. Destroying it does not release a driver or summon a replacement Zomboni.";
-    case ZOMBIE_DOLPHIN_RIDER: return "Has 1,000 health and is immune only until entering the pool. Always walks and eats at 4x its normal rate. Its four-tile jump carries every other living zombie forward without changing lanes. Golden Dolphins also crush plants in their leap's path.";
+    case ZOMBIE_DOLPHIN_RIDER: return "Has 1,000 health and is immune only until entering the pool. Always walks and eats at 4x its normal rate. Its four-tile jump carries every other living zombie forward without changing lanes or multiplying overlapping jumps. Clears mowers without triggering them or taking mower damage while airborne. Golden Dolphins also crush plants in their leap's path.";
     case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 7.5 times vanilla speed. Explodes instantly on first plant contact instead of using a random fuse.";
     case ZOMBIE_BALLOON: return "Moves at 6.5 times vanilla speed.";
     case ZOMBIE_DIGGER: return "Spawns a Buckethead every 2.5 tiles of underground travel.";
