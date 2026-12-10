@@ -448,6 +448,7 @@ int main() {
     assert(Cataclysm::VariantAllowed(&land, ZOMBIE_ZAMBONI));
     assert(Cataclysm::WalkMultiplier(ice) == 8.0f);
     land.mCurrentWave = 0;
+    land.mGridSquareType[1][0] = GRIDSQUARE_GRASS;
     const auto previousGraves = land.mGridItems.size();
     land.SpawnAdventureWaveGrave();
     assert(land.mGridItems.size() == previousGraves + 1);
