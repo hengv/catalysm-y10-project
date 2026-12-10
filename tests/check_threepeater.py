@@ -217,7 +217,7 @@ int main() {
         pea.mDamageRangeFlags = 1 | Projectile::CATACLYSM_THREEPEATER;
         pea.mScaredyPulseStacks = stacks;
         pea.Impact(&target);
-        assert((target.damages == std::vector<int>{40}));
+        assert((target.damages == std::vector<int>{30}));
         for (Zombie* untouched : {&left, &right, &outside, &otherRow, &dead, &excluded})
             assert(untouched->damages.empty());
     }
@@ -229,7 +229,7 @@ int main() {
     fire.mProjectileType = PROJECTILE_FIREBALL;
     assert(!fire.IsSplashDamage(&zombies[0]));
     fire.Impact(&zombies[0]);
-    assert((zombies[0].damages == std::vector<int>{80}));
+    assert((zombies[0].damages == std::vector<int>{60}));
     for (int i = 1; i < 100; ++i) assert(zombies[i].damages.empty() && zombies[i].cold);
     assert(!zombies[0].cold);
     Projectile ordinary{&crowd};
@@ -239,7 +239,7 @@ int main() {
     ordinary.mProjectileType = PROJECTILE_FIREBALL;
     assert(ordinary.IsSplashDamage(&normalTarget));
     std::cout << "Passed: every active lane receives one shot from every planting row without redirection, "
-                 "five/six shots per volley and uniform full-column distributions, all-lane target acquisition, inactive-lane guards and fan trajectories; single 40-damage direct hits, "
+                 "five/six shots per volley and uniform full-column distributions, all-lane target acquisition, inactive-lane guards and fan trajectories; single 30-damage direct hits, "
                  "no splash against neighboring or overlapping zombies, "
                  "legacy Scaredy bonuses ignored and Torchwood behavior; other peas unchanged.\n";
 }

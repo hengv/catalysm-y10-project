@@ -890,7 +890,7 @@ void Projectile::DoThreepeaterDamage(Zombie* theZombie)
 	if (!theZombie)
 		return;
 
-	const int aDirectDamage = mProjectileType == PROJECTILE_FIREBALL ? 80 : 40;
+	const int aDirectDamage = mProjectileType == PROJECTILE_FIREBALL ? 60 : 30;
 	if (mProjectileType == PROJECTILE_FIREBALL)
 		theZombie->RemoveColdEffects();
 	theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(aDirectDamage, mScaredyPulseStacks), 0U);
