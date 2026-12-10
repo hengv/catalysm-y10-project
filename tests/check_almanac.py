@@ -169,7 +169,8 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "Recharge: 50 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "125.9 direct (vanilla speed)");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "30 per pea; 6 peas / burst");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "Cost: 450 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "Cost: 500 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "every active lane, regardless of planting row");
     Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "Inactive rows are skipped, not redirected");
     Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "40 per pea; no splash");
     assert(std::abs(DPS(SEED_THREEPEATER) - 40 / 1.43) < 0.06);

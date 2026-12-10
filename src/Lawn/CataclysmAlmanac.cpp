@@ -28,7 +28,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_DOOMSHROOM: return "Single-use blast across the lawn using Jalapeno-style burn behavior. Leaves no crater, but destroys plants sharing its tile. Normal target restrictions apply.";
     case SEED_LILYPAD: return "Water-only platform for a land plant. Required to upgrade to Cattail.";
     case SEED_SQUASH: return "Tracks its chosen target through a 1.79-second wind-up, then strikes in one tick. Deals damage only in its main slam; its 3x3 area still freezes eligible zombies for 4 seconds.";
-    case SEED_THREEPEATER: return "Fires one 40-damage pea into each of five lanes. Covers all five rows on land; on six-row lawns, upper-half plants cover rows 1-5 and lower-half plants cover rows 2-6. Inactive rows are skipped, not redirected. No splash; normal projectile targeting restrictions apply.";
+    case SEED_THREEPEATER: return "Fires one 40-damage pea into every active lane, regardless of planting row: five peas on land and six on Pool/Fog lawns. Inactive rows are skipped, not redirected. No splash; normal projectile targeting restrictions apply.";
     case SEED_TANGLEKELP: return "Captures one zombie on land or in water, including submerged Snorkels. Sacrifices itself; roofs need a Flower Pot.";
     case SEED_JALAPENO: return "Single-use fire across its lane. Clears the lane's ice and ladders; normal targeting and fire-resistance rules apply.";
     case SEED_SPIKEWEED: return "Damages grounded enemies walking over it and punctures vehicles. Cannot be eaten; is sacrificed when destroying a vehicle.";
@@ -140,7 +140,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
         aCadence = std::format("Cycle: {:.2f}-{:.2f} s\n", (aRate - 14) / 100.0, aRate / 100.0);
         if (theSeed == SEED_GATLINGPEA)
             aDPS += " direct (vanilla speed)";
-        else if (theSeed == SEED_THREEPEATER) aDPS += " per shot stream; 5 streams / volley";
+        else if (theSeed == SEED_THREEPEATER) aDPS += " per shot stream; one stream per active lane";
         else if (theSeed == SEED_SPLITPEA) aDPS += std::format(" front / {:.1f} rear", aBaseDPS * 2);
         else if (theSeed == SEED_STARFRUIT) aDPS += " per star direction";
         else if (theSeed == SEED_FUMESHROOM || theSeed == SEED_GLOOMSHROOM) aDPS += " per eligible target";
