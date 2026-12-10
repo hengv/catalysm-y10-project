@@ -2679,17 +2679,7 @@ int Plant::DamageWithScaredyPulse(int theDamage) const
 
 uint32_t Plant::AttackSpeedUnits() const
 {
-	uint32_t aRate = ATTACK_RATE_SCALE;
-	if (MakesSun() || Cataclysm::ForBoard(mBoard).number == 0)
-		return aRate;
-
-	for (const Plant* aPlant : mBoard->mPlants)
-	{
-		if (aPlant->mSeedType == SEED_TWINSUNFLOWER && aPlant->mIsOnBoard && aPlant->mPlantHealth > 0 &&
-			!aPlant->mDead && !aPlant->mSquished && aPlant->mOnBungeeState == NOT_ON_BUNGEE)
-			aRate += ATTACK_RATE_SCALE / 10;
-	}
-	return aRate;
+	return ATTACK_RATE_SCALE;
 }
 
 float Plant::AttackAnimationSpeedMultiplier() const

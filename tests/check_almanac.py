@@ -177,7 +177,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "rainbow sun worth 100 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Damage: None (support)");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 225 sun");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "constant global +10% attack speed, stacking additively");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Does not grant attack-speed, damage or production buffs");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_LADDER), "without stopping to place ladders or eat plants");
     auto dolphin = Cataclysm::ZombieAlmanacDescription(ZOMBIE_DOLPHIN_RIDER);
     Has(dolphin, "Health: 2500 HP total"); Has(dolphin, "Immune until");

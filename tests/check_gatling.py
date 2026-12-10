@@ -255,7 +255,7 @@ int main() {
     for (int withAura : {0,1}) {
         board.mPlants = withAura ? std::vector<Plant*>{&twin} : std::vector<Plant*>{};
         Plant sustained{&board,&app};
-        const uint32_t expectedRate = withAura ? 220 : 200;
+        const uint32_t expectedRate = 200;
         assert(sustained.AttackSpeedUnits() == expectedRate);
         for (int tick=1; tick<=2000; ++tick) {
             sustained.Tick();
@@ -406,7 +406,7 @@ int main() {
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     std::cout << "Passed: six-shot Gatling and two-shot Repeater deal 30 damage per pea without piercing; "
                  "60 Torchwood damage without splash; single-hit Snow Peas; Peashooter piercing preserved; "
-                 "vanilla Gatling speed with a constant additive 10% Twin aura; "
+                 "vanilla Gatling speed with or without a Twin Sunflower; "
                  "pause, gaps, Scaredy buffs, legacy projectile migration and speed meter.\n";
 }
 """

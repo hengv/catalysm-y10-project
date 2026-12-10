@@ -150,30 +150,10 @@ int main() {
     PortableSaveContext invalid; invalid.reader.values = {3};
     SyncTwin(invalid, fresh); assert(invalid.mFailed);
     Plant attacker{&app, &board}; attacker.mSeedType = SEED_PEASHOOTER;
-    assert(attacker.AttackSpeedUnits() == 200);
     board.mPlants = {&twin, &resumed};
-    assert(attacker.AttackSpeedUnits() == 240);
-    resumed.mDead = true;
-    assert(attacker.AttackSpeedUnits() == 220);
-    resumed.mDead = false; resumed.mSquished = true;
-    assert(attacker.AttackSpeedUnits() == 220);
-    twin.mPlantHealth = 0;
-    assert(attacker.AttackSpeedUnits() == 200);
-    twin.mPlantHealth = 300;
-    twin.mIsOnBoard = false;
-    assert(attacker.AttackSpeedUnits() == 200);
-    twin.mIsOnBoard = true;
-    for (PlantOnBungeeState state : {GETTING_GRABBED_BY_BUNGEE, RISING_WITH_BUNGEE}) {
-        twin.mOnBungeeState = state;
-        assert(attacker.AttackSpeedUnits() == 200);
-    }
-    twin.mOnBungeeState = NOT_ON_BUNGEE;
-    assert(attacker.AttackSpeedUnits() == 220);
-    assert(twin.AttackSpeedUnits() == 200);
-    resumed.mSquished = false;
     for (SeedType type : {SEED_PEASHOOTER, SEED_REPEATER, SEED_GATLINGPEA, SEED_THREEPEATER}) {
         attacker.mSeedType = type;
-        assert(attacker.AttackSpeedUnits() == 240);
+        assert(attacker.AttackSpeedUnits() == 200);
     }
     for (SeedType type : {SEED_SUNFLOWER, SEED_TWINSUNFLOWER, SEED_SUNSHROOM}) {
         attacker.mSeedType = type;
@@ -181,7 +161,7 @@ int main() {
     }
     std::cout << "Passed: normal/Imitater Sunflower production and stop guards; "
                  "Twins keep two normal suns, add rainbow every third cycle per plant, "
-                 "persist cycle progress, and grant additive 10% global attack speed without boosting production.\n";
+                 "persist cycle progress, and do not boost attacks or sun production.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="sunflower-production-test-") as directory:
