@@ -508,7 +508,7 @@ GridItem* Board::AddAGraveStone(int theGridX, int theGridY)
 
 void Board::SpawnAdventureWaveGrave()
 {
-	if (!mApp->IsAdventureMode() || mLevel < 14 || mCurrentWave < 0 ||
+	if (!Cataclysm::HasZombieAbilities(this) || (mApp->IsAdventureMode() && mLevel < 14) || mCurrentWave < 0 ||
 		mCurrentWave >= mNumWaves || mLevelComplete || HasLevelAwardDropped())
 		return;
 
@@ -1476,7 +1476,7 @@ void Board::InitLevel()
 		mSunMoney = 50;
 	}
 
-	if (!HasConveyorBeltSeedBank())
+	if (!HasConveyorBeltSeedBank() && mSunMoney > 0)
 	{
 		const auto& aWorld = Cataclysm::ForBoard(this);
 		mSunMoney = std::max(mSunMoney, aWorld.number == 1 && mLevel == 1 ? 200 : aWorld.startingSun);
@@ -5321,7 +5321,7 @@ void Board::SpawnZombieWave()
 	}
 	mCurrentWave++;
 	mTotalSpawnedWaves++;
-	if (mApp->IsAdventureMode() && mCurrentWave == GetNumWavesPerFlag())
+	if (Cataclysm::HasZombieAbilities(this) && mCurrentWave == GetNumWavesPerFlag())
 	{
 		for (Zombie* aZombie : mZombies)
 		{

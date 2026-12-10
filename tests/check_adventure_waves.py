@@ -97,6 +97,7 @@ struct Board {
 namespace Cataclysm {
 struct World { int number; };
 World ForBoard(const Board* board) { return {board->mApp->world}; }
+bool HasZombieAbilities(const Board* board) { return board->mApp->adventure; }
 }
 """ + adventure_setup + "\n" + block(source, "int Board::GetNumWavesPerFlag()") + "\n"
 harness += block(source, "bool Board::IsFlagWave(int theWaveNumber)")

@@ -120,6 +120,12 @@ const World& ForBoard(const Board* theBoard)
 {
     if (theBoard && theBoard->mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
         return WORLDS[0];
+    if (theBoard && IsMinigameMode(theBoard->mApp->mGameMode))
+    {
+        const int aWorld = theBoard->mBackground == BACKGROUND_ZOMBIQUARIUM ? 2 :
+            std::clamp(static_cast<int>(theBoard->mBackground) - static_cast<int>(BACKGROUND_1_DAY), 0, 4);
+        return WORLDS[aWorld];
+    }
     if (!theBoard || !theBoard->mApp->IsAdventureMode() || theBoard->mLevel <= 0 ||
         theBoard->mApp->IsWhackAZombieLevel() || theBoard->mApp->IsScaryPotterLevel())
         return VANILLA;
@@ -130,18 +136,18 @@ const World& ForBoard(const Board* theBoard)
 
 bool IsDay(const Board* theBoard)
 {
-    return ForBoard(theBoard).number == 1;
+    return (theBoard && IsMinigameMode(theBoard->mApp->mGameMode)) || ForBoard(theBoard).number == 1;
 }
 
 bool HasZombieAbilities(const Board* theBoard)
 {
-    return theBoard && (theBoard->mApp->IsAdventureMode() ||
-        theBoard->mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS) && theBoard->mLevel > 0;
+    return theBoard && (IsMinigameMode(theBoard->mApp->mGameMode) ||
+        (theBoard->mApp->IsAdventureMode() && theBoard->mLevel > 0));
 }
 
 bool IsDayFinale(const Board* theBoard)
 {
-    return IsDay(theBoard) && theBoard->mLevel == 10;
+    return theBoard && theBoard->mApp->IsAdventureMode() && IsDay(theBoard) && theBoard->mLevel == 10;
 }
 
 const char* DayPlantAbility(SeedType theSeed)
@@ -204,7 +210,8 @@ const PlantTuning* PlantTuningFor(const Board* theBoard, SeedType theSeed)
 Breach BreachForWave(Board& theBoard, int theWave)
 {
     const auto& aWorld = ForBoard(&theBoard);
-    if (aWorld.number == 0 || theBoard.mLevel < 2 || theWave <= 0 || theWave >= theBoard.mNumWaves ||
+    if (aWorld.number == 0 || (theBoard.mApp->IsAdventureMode() && theBoard.mLevel < 2) ||
+        theWave <= 0 || theWave >= theBoard.mNumWaves ||
         theBoard.mApp->IsWallnutBowlingLevel() || theBoard.mApp->IsLittleTroubleLevel() ||
         theBoard.mApp->IsBungeeBlitzLevel() || theBoard.mApp->IsFinalBossLevel())
         return {};
@@ -287,15 +294,10 @@ bool VariantAllowed(const Board* theBoard, ZombieType theType)
 {
     if (!theBoard || !FindVariant(theType))
         return false;
-    if (theBoard->mApp->mGameMode == GAMEMODE_VASEBREAKER_VERSUS)
+    if (IsMinigameMode(theBoard->mApp->mGameMode))
         return true;
     if (theBoard->mApp->IsAdventureMode() && theBoard->mLevel == 24 && theType == ZOMBIE_PAIL)
         return false;
-    // Keep the standalone minigame's existing roster; new redesigns are Adventure-only.
-    if (theBoard->mApp->IsWhackAZombieLevel())
-        return HasZombieAbilities(theBoard) ||
-            (theType != ZOMBIE_ZAMBONI && theType != ZOMBIE_BALLOON && theType != ZOMBIE_BUNGEE && theType != ZOMBIE_LADDER &&
-             theType != ZOMBIE_GARGANTUAR && theType != ZOMBIE_IMP);
     if (theBoard->mLevel < 3)
         return false;
     if (theType == ZOMBIE_NORMAL && theBoard->mLevel < 4)
@@ -335,7 +337,8 @@ bool IsEnderConehead(const Zombie& theZombie)
 bool UsesLongPoleVault(const Zombie& theZombie)
 {
     return theZombie.mZombieType == ZOMBIE_POLEVAULTER && theZombie.mFromWave >= 0 &&
-        !theZombie.mApp->IsWallnutBowlingLevel() && (HasZombieAbilities(theZombie.mBoard) || ActiveVariant(theZombie));
+        (!theZombie.mApp->IsWallnutBowlingLevel() || IsMinigameMode(theZombie.mApp->mGameMode)) &&
+        (HasZombieAbilities(theZombie.mBoard) || ActiveVariant(theZombie));
 }
 
 int VariantChance(ZombieType theType)
@@ -410,7 +413,7 @@ static float BaseWalkMultiplier(const Zombie& theZombie)
     const Variant* aVariant = ActiveVariant(theZombie);
     const bool aRegularAdventure = HasZombieAbilities(theZombie.mBoard);
     if (theZombie.mZombieType == ZOMBIE_NEWSPAPER && theZombie.mZombiePhase == PHASE_NEWSPAPER_MAD && theZombie.mBoard &&
-        (theZombie.mApp->IsAdventureMode() || aVariant))
+        (aRegularAdventure || aVariant))
     {
         constexpr float NEWSPAPER_SPEED_BOOST = 2.5f;
         if (aRegularAdventure || aVariant)

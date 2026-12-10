@@ -2541,6 +2541,12 @@ void Challenge::WhackAZombieSpawning()
 		{
 			mBoard->SpawnAdventureWaveGrave();
 			mBoard->mCurrentWave++;
+			if (Cataclysm::HasZombieAbilities(mBoard) && mBoard->mCurrentWave == mBoard->GetNumWavesPerFlag())
+			{
+				for (Zombie* aZombie : mBoard->mZombies)
+					if (!aZombie->mDead)
+						aZombie->UpdateAnimSpeed();
+			}
 		}
 		mChallengeStateCounter = mBoard->mCurrentWave == mBoard->mNumWaves ? 300 : 1;
 	}
@@ -2592,7 +2598,7 @@ void Challenge::WhackAZombieSpawning()
 		}
 		const float aMaxSpeed = aIsFinalWave ? 2.0f : PvzpAnimateCurve(1, 12, mBoard->mCurrentWave, 1, 3, CURVE_EASE_IN);
 		aZombieCount = std::min(aZombieCount, aGridPicksCount);
-		if (mApp->IsAdventureMode())
+		if (Cataclysm::HasZombieAbilities(mBoard))
 			aZombieCount *= Cataclysm::ADVENTURE_SPAWN_MULTIPLIER;
 
 		for (int i = 0; i < aZombieCount; i++)

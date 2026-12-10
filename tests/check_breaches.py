@@ -80,6 +80,7 @@ struct LawnApp {
     bool IsLittleTroubleLevel() { return little; }
     bool IsBungeeBlitzLevel() { return bungee; }
     bool IsFinalBossLevel() { return boss; }
+    bool IsAdventureMode() { return true; }
     void AddPvzpParticle(float x, float, int, ParticleEffect) {
         if (particles++ == 0) firstParticleX = static_cast<int>(x);
     }

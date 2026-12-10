@@ -67,6 +67,11 @@ struct Breach
 inline constexpr bool ENABLE_BOSS_ESCORT = false;
 
 const World& ForBoard(const Board* theBoard);
+inline constexpr bool IsMinigameMode(GameMode theMode)
+{
+    return (theMode >= GAMEMODE_CHALLENGE_WAR_AND_PEAS && theMode <= GAMEMODE_CHALLENGE_SQUIRREL &&
+        theMode != GAMEMODE_CHALLENGE_ZEN_GARDEN) || theMode == GAMEMODE_VASEBREAKER_VERSUS;
+}
 bool HasZombieAbilities(const Board* theBoard);
 bool IsDay(const Board* theBoard);
 bool IsDayFinale(const Board* theBoard);

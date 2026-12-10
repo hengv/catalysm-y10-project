@@ -714,7 +714,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		mZombieRect = Rect(700, 80, 90, 430);
 		mZombieAttackRect = Rect(0, 0, 0, 0);
 		aRenderLayer = RenderLayer::RENDER_LAYER_TOP;
-		mBodyHealth = mApp->IsAdventureMode() ? 40000 : 60000;
+		mBodyHealth = Cataclysm::HasZombieAbilities(mBoard) ? 40000 : 60000;
 		if (IsOnBoard())
 		{
 			PlayZombieReanim("anim_enter", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 12.0f);
@@ -7280,7 +7280,8 @@ bool Zombie::IsImmobilizied()
 
 bool Zombie::HasOpeningSlow() const
 {
-	return mBoard && mFromWave >= 0 && mApp->IsAdventureMode() &&
+	return mBoard && mFromWave >= 0 && Cataclysm::HasZombieAbilities(mBoard) &&
+		mApp->mGameMode != GAMEMODE_VASEBREAKER_VERSUS &&
 		mBoard->mNumWaves > 0 && mBoard->mCurrentWave < mBoard->GetNumWavesPerFlag();
 }
 
@@ -11064,7 +11065,7 @@ void Zombie::UpdateBoss()
 		}
 		else if (mBossBungeeCounter == 0)
 		{
-			if (Rand(mApp->IsAdventureMode() ? 4 : 2) == 0)  // 1/2 chance to throw an RV (1/4 in adventure mode), otherwise release bungees
+			if (Rand(Cataclysm::HasZombieAbilities(mBoard) ? 4 : 2) == 0)
 			{
 				mBossBungeeCounter = RandRangeInt(4000, 5000);
 				BossRVAttack();

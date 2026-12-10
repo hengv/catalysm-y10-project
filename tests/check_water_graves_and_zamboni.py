@@ -444,8 +444,13 @@ int main() {
 
     land.app.mGameMode = GAMEMODE_CHALLENGE_WHACK_A_ZOMBIE;
     land.app.whack = true;
-    assert(!Cataclysm::VariantAllowed(&land, ZOMBIE_ZAMBONI));
-    assert(Cataclysm::WalkMultiplier(ice) == 1.0f);
+    land.mLevel = 0;
+    assert(Cataclysm::VariantAllowed(&land, ZOMBIE_ZAMBONI));
+    assert(Cataclysm::WalkMultiplier(ice) == 8.0f);
+    land.mCurrentWave = 0;
+    const auto previousGraves = land.mGridItems.size();
+    land.SpawnAdventureWaveGrave();
+    assert(land.mGridItems.size() == previousGraves + 1);
     std::cout << "Passed: first-column graves blocked, water graves in other columns, "
                  "restored walking Flag trails, 8x Zombonis with 1350/2000 health and one-time save migration, "
                  "15% Black Ice rolls and one-second legal adjacent-lane switches.\n";

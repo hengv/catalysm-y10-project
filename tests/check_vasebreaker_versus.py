@@ -557,7 +557,7 @@ assert "GAMEMODE_VASEBREAKER_VERSUS" in block(app, "bool LawnApp::IsChallengeWit
 assert "GAMEMODE_VASEBREAKER_VERSUS" in block(screen, "int ChallengeScreen::MoreTrophiesNeeded(")
 assert "mMinigamesLocked = false;" in block(
     (root / "src/Lawn/Widget/GameSelector.cpp").read_text(), "void GameSelector::SyncProfile(")
-assert "GAMEMODE_VASEBREAKER_VERSUS" in block(
+assert "Cataclysm::HasZombieAbilities" in block(
     (root / "src/Lawn/Plant.cpp").read_text(), "void Plant::ApplyInstantPotatoMineArming()")
 assert "PoolEffectDraw" in block(board, "void Board::DrawBackdrop(")
 coin = (root / "src/Lawn/Coin.cpp").read_text()
