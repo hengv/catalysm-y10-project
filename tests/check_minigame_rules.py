@@ -112,7 +112,7 @@ harness += block(zombie, "void Zombie::ApplyCataclysmStats(")
 harness += block(board, "void Board::SpawnAdventureWaveGrave()")
 harness += block(coin, "int Coin::GetSunValue()")
 sun_floor = block(block(board, "void Board::InitLevel()"), "if (!HasConveyorBeltSeedBank() && mSunMoney > 0)")
-harness += "\nvoid Board::ApplyStartingSun() " + sun_floor[sun_floor.index("{"):]
+harness += "\nvoid Board::ApplyStartingSun() {\n" + sun_floor + "\n}\n"
 whack = block(challenge, "void Challenge::WhackAZombieSpawning()")
 start = whack.index("\t\tif (Cataclysm::HasZombieAbilities(mBoard))\n\t\t\taZombieCount *=")
 end = whack.index("\n\n\t\tfor (int i = 0;", start)
