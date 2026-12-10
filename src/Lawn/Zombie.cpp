@@ -7295,7 +7295,7 @@ float Zombie::OpeningWalkMultiplier() const
 	if (mZombiePhase == PHASE_POLEVAULTER_IN_VAULT || mZombiePhase == PHASE_DOLPHIN_IN_JUMP ||
 		mZombiePhase == PHASE_SNORKEL_INTO_POOL)
 		return 1.0f;
-	return HasOpeningSlow() ? 0.7f : 1.0f;
+	return HasOpeningSlow() ? 0.5f : 1.0f;
 }
 
 bool Zombie::IsMovingAtChilledSpeed()
@@ -7375,7 +7375,7 @@ void Zombie::UpdateAnimSpeed()
 
 	if (mIsEating)
 	{
-		const float aOpeningAttackMultiplier = HasOpeningSlow() ? 0.7f : 1.0f;
+		const float aOpeningAttackMultiplier = HasOpeningSlow() ? 0.5f : 1.0f;
 		if (mZombieType == ZombieType::ZOMBIE_POLEVAULTER || mZombieType == ZombieType::ZOMBIE_BALLOON || mZombieType == ZombieType::ZOMBIE_IMP ||
 			mZombieType == ZombieType::ZOMBIE_DIGGER || mZombieType == ZombieType::ZOMBIE_JACK_IN_THE_BOX || mZombieType == ZombieType::ZOMBIE_SNORKEL ||
 			mZombieType == ZombieType::ZOMBIE_YETI)
@@ -7541,7 +7541,7 @@ static int BitesThisTick(const Zombie& theZombie)
 	const int aBaseInterval = aSnorkelBite ? 1 : TICKS_BETWEEN_EATS;
 	const int aTicksBetweenEats = aBaseInterval * (theZombie.IsChilled() ? 2 : 1);
 	const int aSpeedPercent = aSnorkelBite ? 100 : Cataclysm::ChewSpeedPercent(theZombie);
-	const int aOpeningSpeedTenths = theZombie.HasOpeningSlow() ? 7 : 10;
+	const int aOpeningSpeedTenths = theZombie.HasOpeningSlow() ? 5 : 10;
 	if (aSpeedPercent == 100 && aOpeningSpeedTenths == 10)
 		return theZombie.mZombieAge % aTicksBetweenEats == 0;
 

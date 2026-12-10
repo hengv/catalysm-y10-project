@@ -83,6 +83,7 @@ struct Zombie {
     int mFromWave = 0, mZombieAge = 0, mBodyHealth = 270, mHelmHealth = 0, mShieldHealth = 0;
     int mCataclysmBucketDepth = -1, mPhaseCounter = 100;
     bool HasOpeningSlow() const;
+    float OpeningWalkMultiplier() const;
     void ApplyCataclysmStats(bool);
     void EquipScreenDoor() { mShieldHealth = 1100; }
     void SetCataclysmTotalHealth(int health) { mBodyHealth = health; mHelmHealth = mShieldHealth = 0; }
@@ -108,6 +109,7 @@ harness += "\n".join(block(tuning, marker) for marker in (
     "Breach BreachForWave(",
 ))
 harness += "\n}\n" + block(zombie, "bool Zombie::HasOpeningSlow() const")
+harness += block(zombie, "float Zombie::OpeningWalkMultiplier() const")
 harness += block(zombie, "void Zombie::ApplyCataclysmStats(")
 harness += block(board, "void Board::SpawnAdventureWaveGrave()")
 harness += block(coin, "int Coin::GetSunValue()")
@@ -147,8 +149,10 @@ int main() {
         nextRoll = 99;
         Zombie basic{&app, &board};
         assert(basic.HasOpeningSlow());
+        assert(basic.OpeningWalkMultiplier() == 0.5f);
         board.mCurrentWave = 10;
         assert(!basic.HasOpeningSlow());
+        assert(basic.OpeningWalkMultiplier() == 1.0f);
         board.mCurrentWave = 0;
         basic.mFromWave = -1;
         assert(!basic.HasOpeningSlow());
