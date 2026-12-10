@@ -56,11 +56,14 @@ int choice = 0;
 int Rand(int count) { assert(count > 0); return choice % count; }
 namespace Sexy { int Rand(int count) { return ::Rand(count); } }
 struct Plant {};
+struct Zombie;
 struct GridItem {
     bool mDead = false;
     int mGridX = 0, mGridY = 0;
     GridItemType mGridItemType = GRIDITEM_GRAVESTONE;
     int particles = 0;
+    int mGridItemCounter = 0, mRenderOrder = 0, mTransparentCounter = 0, mSunCount = 0;
+    float mPosX = 0, mPosY = 0;
     void AddGraveStoneParticles() { ++particles; }
 };
 struct Items : std::vector<GridItem*> {
@@ -68,6 +71,12 @@ struct Items : std::vector<GridItem*> {
     bool room = true;
     int mSize = 0, mMaxSize = 64;
     bool DataArrayCanFit(int) { return room; }
+    GridItem* DataArrayAlloc() {
+        storage.emplace_back();
+        push_back(&storage.back());
+        ++mSize;
+        return back();
+    }
 };
 struct LawnApp {
     GameMode mGameMode = GAMEMODE_ADVENTURE;
@@ -83,6 +92,7 @@ struct Board {
     LawnApp app;
     LawnApp* mApp = &app;
     int mLevel = 21, mCurrentWave = 10, mNumWaves = 20;
+    int spawnedZombies = 0;
     bool mLevelComplete = false, mEnableGraveStones = false, award = false;
     Items mGridItems;
     GridSquareType mGridSquareType[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y]{};
@@ -98,6 +108,8 @@ struct Board {
     bool StageHasPool() { return mPlantRow[2] == PLANTROW_POOL; }
     int GetNumWavesPerSurvivalStage() { return 10; }
     int PixelToGridX(int x, int) { return x / 80; }
+    int PixelToGridXKeepOnBoard(int x, int y) { return std::clamp(PixelToGridX(x, y), 0, 8); }
+    Zombie* AddZombieInRow(ZombieType, int, int, bool) { ++spawnedZombies; return nullptr; }
     int GridToPixelX(int col, int) { return col * 80; }
     int GridToPixelY(int, int row) { return row * 100; }
     Plant* GetTopPlantAt(int col, int row, int) {
@@ -132,8 +144,11 @@ struct Zombie {
     bool mHasHead = true, mMindControlled = false, mFlatTires = false;
     bool mVariant = true, mCataclysmFootballGiga = false;
     bool dead = false, immobilized = false;
+    bool mDead = false, mCataclysmReinforcementsReleased = false;
+    int mCataclysmBucketDepth = -1, eliteReleases = 0;
     int mFromWave = 1, mZombieAge = 1, mRow = 2, mY = 230, mRenderOrder = 0;
     int mCataclysmGraveCounter = 0, mBodyHealth = 1350, mBodyMaxHealth = 1350;
+    int mHelmMaxHealth = 0, mShieldMaxHealth = 0;
     int mCataclysmBalanceRevision = 1;
     int mTargetCol = -1, animUpdates = 0;
     float mPosX = 500, mPosY = 230, mAltitude = 0;
@@ -150,6 +165,11 @@ struct Zombie {
     void UpdateCataclysmAbilities();
     void UpdateFlagGraveTrail();
     void TestStats();
+    void ReleaseCataclysmReinforcements(bool = false);
+    void FinishCataclysmRetreat();
+    void DieNoLoot() { dead = mDead = true; }
+    int GetBobsledPosition() { return 0; }
+    void SpawnElitePassengers() { ++eliteReleases; }
     static bool ZombieTypeCanGoInPool(ZombieType);
     static bool ZombieTypeCanGoOnHighGround(ZombieType);
 };
@@ -191,6 +211,8 @@ harness += "\n".join(
     )
 )
 harness += "\n}\n" + block(abilities, "void Zombie::UpdateCataclysmAbilities()")
+harness += "\n" + block(abilities, "void Zombie::ReleaseCataclysmReinforcements(")
+harness += "\n" + block(abilities, "void Zombie::FinishCataclysmRetreat()")
 harness += r"""
 void Board::TestFlagSpawn(ZombieType theZombieType, int theFromWave) {
     Zombie value{mApp, this};
@@ -212,6 +234,27 @@ void MigrateZamboni(Board* theBoard, Zombie* aZombie) {
 }
 
 int main() {
+    for (GameMode mode : {GAMEMODE_ADVENTURE, GAMEMODE_VASEBREAKER_VERSUS}) {
+        Board wreck;
+        wreck.app.mGameMode = mode;
+        for (bool variant : {false, true}) for (bool allowBucketSplit : {false, true}) {
+            Zombie vehicle{wreck.mApp, &wreck};
+            vehicle.mVariant = variant;
+            vehicle.ReleaseCataclysmReinforcements(allowBucketSplit);
+            assert(wreck.spawnedZombies == 0 && wreck.mGridItems.empty());
+        }
+        Zombie legacyDriver{wreck.mApp, &wreck};
+        legacyDriver.mZombieType = ZOMBIE_NORMAL;
+        legacyDriver.mCataclysmRole = CataclysmZombieRole::ZAMBONI_DRIVER;
+        legacyDriver.FinishCataclysmRetreat();
+        assert(legacyDriver.dead && wreck.spawnedZombies == 0);
+    }
+    Board sledBoard;
+    Zombie sled{sledBoard.mApp, &sledBoard};
+    sled.mZombieType = ZOMBIE_BOBSLED;
+    sled.ReleaseCataclysmReinforcements();
+    assert(sled.eliteReleases == 1);
+
     Board firstColumn;
     for (int row = 0; row < MAX_GRID_SIZE_Y; ++row) {
         firstColumn.mGridSquareType[0][row] = row % 3 == 0 ? GRIDSQUARE_GRASS :

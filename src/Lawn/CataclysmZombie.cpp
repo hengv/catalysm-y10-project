@@ -151,8 +151,8 @@ bool Zombie::IsCataclysmRetreating() const
 
 void Zombie::FinishCataclysmRetreat()
 {
-    if (mBoard->AddZombieInRow(ZOMBIE_ZAMBONI, mRow, mFromWave, false))
-        DieNoLoot();
+    // Older saves can still contain retreating Zomboni drivers.
+    DieNoLoot();
 }
 
 void Zombie::TrySummonSquireKnights()
@@ -221,22 +221,6 @@ void Zombie::ReleaseCataclysmReinforcements(bool theAllowBucketSplit)
         return;
     }
 
-    if (mZombieType != ZOMBIE_ZAMBONI)
-        return;
-
-    if (auto* aDriver = mBoard->AddZombieInRow(ZOMBIE_NORMAL, mRow, mFromWave, false))
-    {
-        mCataclysmReinforcementsReleased = true;
-        aDriver->mCataclysmRole = CataclysmZombieRole::ZAMBONI_DRIVER;
-        PlaceReinforcement(*aDriver, std::clamp(mPosX + 50.0f, 0.0f, 780.0f));
-        if (auto* aBody = mApp->ReanimationTryToGet(aDriver->mBodyReanimID))
-        {
-            aBody->AssignRenderGroupToPrefix("anim_cone", RENDER_GROUP_NORMAL);
-            aBody->AssignRenderGroupToPrefix("anim_hair", RENDER_GROUP_HIDDEN);
-            aBody->SetImageOverride("anim_cone", Sexy::IMAGE_REANIM_ZOMBIE_DIGGER_HARDHAT);
-        }
-        aDriver->StartWalkAnim(0);
-    }
 }
 
 void Zombie::SpawnElitePassengers()

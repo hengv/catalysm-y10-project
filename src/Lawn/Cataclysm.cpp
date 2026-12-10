@@ -169,7 +169,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_DANCER: return "Summons Gatling Pea Zombies with 810 body HP and 1,100-HP screen doors. When ready to replace missing followers, it starts its summon after 0.23 seconds.";
     case ZOMBIE_DUCKY_TUBE: return "Waterborne basics, Coneheads and Bucketheads keep their land stats, abilities and variant chances.";
     case ZOMBIE_SNORKEL: return "Destroys plants as soon as it starts biting them.";
-    case ZOMBIE_ZAMBONI: return "Has vanilla 1,350 health and moves at 8 times vanilla speed. Its driver escapes a wreck and runs right to get another Zomboni.";
+    case ZOMBIE_ZAMBONI: return "Has vanilla 1,350 health and moves at 8 times vanilla speed. Destroying it does not release a driver or summon a replacement Zomboni.";
     case ZOMBIE_DOLPHIN_RIDER: return "Has 2,500 health and is immune until it starts its four-tile jump. After landing, walks and eats at 6x its normal rate. Golden Dolphins share these stats and crush plants in their leap's path.";
     case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 7.5 times vanilla speed. Explodes instantly on first plant contact instead of using a random fuse.";
     case ZOMBIE_BALLOON: return "Moves at 6.5 times vanilla speed.";
