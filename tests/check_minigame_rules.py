@@ -175,7 +175,7 @@ int main() {
         for (bool variant : {false, true}) {
             Zombie dolphin{&app, &board}; dolphin.mZombieType = ZOMBIE_DOLPHIN_RIDER;
             dolphin.ApplyCataclysmStats(variant);
-            assert(dolphin.mBodyHealth == (variant ? 1000 : 800) && Cataclysm::WalkMultiplier(dolphin) == 1.2f);
+            assert(dolphin.mBodyHealth == (variant ? 1000 : 800) && Cataclysm::WalkMultiplier(dolphin) == 1.5f);
             assert(Cataclysm::ChewSpeedPercent(dolphin) == 120);
         }
         Zombie ice{&app, &board}; ice.mZombieType = ZOMBIE_ZAMBONI;
