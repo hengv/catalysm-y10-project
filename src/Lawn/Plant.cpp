@@ -2694,7 +2694,7 @@ int Plant::DamageWithScaredyPulse(int theDamage) const
 void Plant::TakeDamage(int theDamage)
 {
 	if (theDamage > 0 && !mDead && mSeedType != SEED_TALLNUT && IsOnBoard() &&
-		Cataclysm::PlantTuningFor(mBoard, SEED_TALLNUT))
+		Cataclysm::HasZombieAbilities(mBoard))
 	{
 		Plant* aGuard = nullptr;
 		int aNearest = 3;
@@ -2729,7 +2729,7 @@ void Plant::TakeDamage(int theDamage)
 void Plant::UpdateTallnut(int theAttackTicks)
 {
 	if (mDead || mPlantHealth <= 0 || !IsInPlay() || NotOnGround() || mIsAsleep ||
-		mOnBungeeState != NOT_ON_BUNGEE || !Cataclysm::PlantTuningFor(mBoard, SEED_TALLNUT) ||
+		mOnBungeeState != NOT_ON_BUNGEE || !Cataclysm::HasZombieAbilities(mBoard) ||
 		theAttackTicks == 0)
 		return;
 
@@ -4293,7 +4293,7 @@ void Plant::DrawTallnutOrbit(Graphics* g, float theHeightOffset)
 {
 	if (mSeedType != SEED_TALLNUT || mDead || mPlantHealth <= 0 || !IsInPlay() ||
 		NotOnGround() || mIsAsleep || mOnBungeeState != NOT_ON_BUNGEE ||
-		!Cataclysm::PlantTuningFor(mBoard, SEED_TALLNUT))
+		!Cataclysm::HasZombieAbilities(mBoard))
 		return;
 	for (int i = 0; i < 3; ++i)
 	{

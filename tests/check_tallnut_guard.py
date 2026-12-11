@@ -12,6 +12,7 @@ source = (root / "src/Lawn/Plant.cpp").read_text()
 header = (root / "src/Lawn/Plant.h").read_text()
 zombie = (root / "src/Lawn/Zombie.cpp").read_text()
 board = (root / "src/Lawn/Board.cpp").read_text()
+tuning = (root / "src/Lawn/Cataclysm.cpp").read_text()
 instant_bite = zombie.index("\tconst bool aInstantBite = mZombieType == ZOMBIE_SNORKEL")
 bite_damage = zombie[instant_bite:zombie.index("\tthePlant->mRecentlyEatenCountdown", instant_bite)]
 
@@ -30,9 +31,11 @@ def block(text, marker):
 harness = r"""
 #include "Lawn/Cataclysm.h"
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <ranges>
 #include <vector>
 """ + block(header, "enum PlantOnBungeeState :") + ";\n" + block(header, "enum PlantWeapon :") + r""";
 constexpr int MAX_GRID_SIZE_X = 9;
@@ -53,8 +56,18 @@ struct Zombie {
     }
 };
 struct Plant;
+struct LawnApp {
+    GameMode mGameMode = GAMEMODE_ADVENTURE;
+    bool IsAdventureMode() { return mGameMode == GAMEMODE_ADVENTURE; }
+    bool IsWhackAZombieLevel() { return mGameMode == GAMEMODE_CHALLENGE_WHACK_A_ZOMBIE; }
+    bool IsScaryPotterLevel() { return mGameMode == GAMEMODE_VASEBREAKER_VERSUS; }
+};
 struct Board {
-    bool tuned = true, amplified = false;
+    LawnApp app;
+    LawnApp* mApp = &app;
+    BackgroundType mBackground = BACKGROUND_1_DAY;
+    int mLevel = 1;
+    bool amplified = false;
     int mMainCounter = 0, mPlantsEaten = 0;
     std::vector<Plant*> mPlants;
     std::vector<Zombie*> mZombies;
@@ -63,17 +76,19 @@ struct Board {
     void KillAllPlantsInRadius(int,int,int);
 };
 namespace Cataclysm {
-bool HasZombieAbilities(const Board* board) { return board->tuned; }
-const PlantTuning* PlantTuningFor(const Board* board, SeedType) {
-    static const PlantTuning tuning{};
-    return board && board->tuned ? &tuning : nullptr;
-}
+""" + tuning[tuning.index("constexpr World VANILLA"):tuning.index("// Add a seed")] + \
+tuning[tuning.index("constexpr std::array ACTIVE_PLANT_MODS"):tuning.index("constexpr std::array ADVENTURE_VARIANTS")] + \
+block(tuning, "constexpr auto PLANTS") + "();\n" + \
+"\n".join(block(tuning, marker) for marker in (
+    "const World& ForBoard(", "bool HasZombieAbilities(",
+    "const PlantTuning* FindPlantTuning(", "const PlantTuning* PlantTuningFor(",
+)) + r"""
 }
 struct Definition { int mLaunchRate = 150; };
 struct Plant {
     Board* mBoard;
     SeedType mSeedType = SEED_TALLNUT;
-    int mPlantCol = 4, mRow = 2, mPlantHealth = 13500;
+    int mPlantCol = 4, mRow = 2, mPlantHealth = 8000;
     int mLaunchCounter = 0, mRecentlyEatenCountdown = 0, mEatenFlashCountdown = 0, deaths = 0;
     PlantOnBungeeState mOnBungeeState = NOT_ON_BUNGEE;
     bool mDead = false, mIsAsleep = false, airborne = false, onBoard = true;
@@ -108,6 +123,24 @@ void Bite(Plant* thePlant, ZombieType mZombieType) {
 """ + bite_damage + "\n}\n"
 harness += r"""
 int main() {
+    for (auto mode : {GAMEMODE_ADVENTURE, GAMEMODE_CHALLENGE_WAR_AND_PEAS,
+                      GAMEMODE_VASEBREAKER_VERSUS, GAMEMODE_CHALLENGE_ZEN_GARDEN,
+                      GAMEMODE_SCARY_POTTER_1}) for (int level : {0,1,21,41}) {
+        Board lawn; lawn.app.mGameMode = mode; lawn.mLevel = level;
+        Plant protector{&lawn}, recipient{&lawn}; Zombie enemy; Graphics graphics;
+        recipient.mSeedType = SEED_SUNFLOWER; recipient.mPlantHealth = 300;
+        lawn.mPlants = {&protector,&recipient}; lawn.mZombies = {&enemy};
+        const bool active = (mode == GAMEMODE_ADVENTURE && level > 0) ||
+            mode == GAMEMODE_CHALLENGE_WAR_AND_PEAS || mode == GAMEMODE_VASEBREAKER_VERSUS;
+        recipient.TakeDamage(40);
+        protector.UpdateTallnut(1);
+        Plant::draws.clear(); protector.DrawTallnutOrbit(&graphics,0);
+        assert(recipient.mPlantHealth == (active ? 300 : 260));
+        assert(protector.mPlantHealth == (active ? 7960 : 8000));
+        assert(enemy.damage == (active ? 40 : 0));
+        assert(Plant::draws.size() == (active ? 3 : 0));
+    }
+    Plant::draws.clear();
     for (int dr = -2; dr <= 2; ++dr) for (int dc = -2; dc <= 2; ++dc) {
         Board board; Plant guard{&board}, target{&board};
         target.mSeedType = SEED_PEASHOOTER; target.mPlantHealth = 300;
@@ -115,27 +148,27 @@ int main() {
         target.TakeDamage(40);
         const bool covered = std::abs(dr) <= 1 && std::abs(dc) <= 1;
         assert(target.mPlantHealth == (covered ? 300 : 260));
-        assert(guard.mPlantHealth == (covered ? 13460 : 13500));
+        assert(guard.mPlantHealth == (covered ? 7960 : 8000));
     }
     Board board; Plant guard{&board}, target{&board}, farther{&board};
     target.mSeedType = SEED_PEASHOOTER; target.mPlantHealth = 300;
     farther.mPlantCol = 3; board.mPlants = {&farther,&guard,&target};
     target.TakeDamage(40);
-    assert(guard.mPlantHealth == 13460 && farther.mPlantHealth == 13500);
+    assert(guard.mPlantHealth == 7960 && farther.mPlantHealth == 8000);
     guard.mPlantHealth = 15;
     target.TakeDamage(40);
     assert(guard.mDead && guard.deaths == 1 && target.mPlantHealth == 275);
-    assert(farther.mPlantHealth == 13500);
+    assert(farther.mPlantHealth == 8000);
     target.TakeDamage(40);
-    assert(farther.mPlantHealth == 13460 && target.mPlantHealth == 275);
+    assert(farther.mPlantHealth == 7960 && target.mPlantHealth == 275);
     farther.TakeDamage(40);
-    assert(farther.mPlantHealth == 13420);
+    assert(farther.mPlantHealth == 7920);
     Board bites; Plant shield{&bites}, food{&bites};
     food.mSeedType = SEED_SUNFLOWER; food.mPlantHealth = 300; bites.mPlants = {&shield,&food};
     Bite(&food,ZOMBIE_NORMAL);
-    assert(food.mPlantHealth == 300 && shield.mPlantHealth == 13496);
+    assert(food.mPlantHealth == 300 && shield.mPlantHealth == 7996);
     Bite(&food,ZOMBIE_SNORKEL);
-    assert(food.mPlantHealth == 0 && shield.mPlantHealth == 13496);
+    assert(food.mPlantHealth == 0 && shield.mPlantHealth == 7996);
     food.mPlantHealth = 300;
     bites.KillAllPlantsInRadius(440,250,100);
     assert(shield.mDead && food.mDead && bites.mPlantsEaten == 2);
@@ -149,7 +182,7 @@ int main() {
         if (invalid == 3) protector.mIsAsleep = true;
         if (invalid == 4) protector.mOnBungeeState = GETTING_GRABBED_BY_BUNGEE;
         if (invalid == 5) protector.onBoard = false;
-        if (invalid == 6) lawn.tuned = false;
+        if (invalid == 6) lawn.app.mGameMode = GAMEMODE_CHALLENGE_ZEN_GARDEN;
         recipient.TakeDamage(40);
         assert(recipient.mPlantHealth == 260);
     }
@@ -176,7 +209,7 @@ int main() {
         if (invalid == 1) z.dying = true;
         if (invalid == 2) z.mMindControlled = true;
         if (invalid == 3) z.mFromWave = -1;
-        if (invalid == 4) lawn.tuned = false;
+        if (invalid == 4) lawn.app.mGameMode = GAMEMODE_CHALLENGE_ZEN_GARDEN;
         if (invalid == 5) attacker.mPlantHealth = 0;
         if (invalid == 6) attacker.mOnBungeeState = GETTING_GRABBED_BY_BUNGEE;
         if (invalid == 7) z.damageable = false;
@@ -200,7 +233,7 @@ int main() {
     assert(Plant::draws.size() == 3 && std::abs(Plant::draws[0].x - first[0].x) > 10);
     Plant::draws.clear(); saved.mDead = true; saved.DrawTallnutOrbit(&graphics,7);
     assert(Plant::draws.empty());
-    std::cout << "Passed: centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; Peashooter DPS to every nearby target, doubled only on own/front tiles, amplification, saved cooldown and three rotating normal Wall-nuts.\n";
+    std::cout << "Passed: real Adventure/minigame activation and unsupported-mode exclusions; centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; Peashooter DPS to every nearby target, doubled only on own/front tiles, amplification, saved cooldown and three rotating normal Wall-nuts.\n";
 }
 """
 
