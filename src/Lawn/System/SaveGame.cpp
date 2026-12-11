@@ -1168,6 +1168,12 @@ static void SyncGridItemTailPortable(PortableSaveContext& theContext, GridItem& 
 	for (int i = 0; i < NUM_MOTION_TRAIL_FRAMES; i++)
 		SyncMotionTrailFramePortable(theContext, theItem.mMotionTrailFrames[i]);
 	theContext.SyncInt32(theItem.mMotionTrailCount);
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+	{
+		theContext.SyncInt32(theItem.mBungeeGraveSpawnCooldown);
+		if (theItem.mBungeeGraveSpawnCooldown < 0 || theItem.mBungeeGraveSpawnCooldown > 1500)
+			theContext.mFailed = true;
+	}
 }
 
 template <typename TWriterFn>

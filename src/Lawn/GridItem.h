@@ -69,6 +69,7 @@ public:
 	int32_t					mSunCount;
 	MotionTrailFrame		mMotionTrailFrames[NUM_MOTION_TRAIL_FRAMES];
 	int32_t					mMotionTrailCount;
+	int32_t					mBungeeGraveSpawnCooldown = 0;
 
 public:
 	GridItem();

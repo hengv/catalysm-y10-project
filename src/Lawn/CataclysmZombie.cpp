@@ -95,7 +95,7 @@ bool Zombie::DeliverCataclysmBungee()
     {
         if (!mBoard->mGridItems.DataArrayCanFit(1))
             return false;
-        mBoard->AddAGraveStone(mTargetCol, mRow);
+        mBoard->AddAGraveStone(mTargetCol, mRow)->mBungeeGraveSpawnCooldown = 1500;
     }
     mBoard->mEnableGraveStones = true;
     const bool aVariant = Cataclysm::ActiveVariant(*this) != nullptr;

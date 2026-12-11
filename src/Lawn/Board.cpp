@@ -5134,7 +5134,8 @@ void Board::SpawnZombiesFromGraves()
 
 	for (GridItem* aGridItem : mGridItems)
 	{
-		if (aGridItem->mDead || aGridItem->mGridItemType != GRIDITEM_GRAVESTONE || aGridItem->mGridItemCounter < 100)
+		if (aGridItem->mDead || aGridItem->mGridItemType != GRIDITEM_GRAVESTONE ||
+			aGridItem->mGridItemCounter < 100 || aGridItem->mBungeeGraveSpawnCooldown > 0)
 			continue;
 		if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_GRAVE_DANGER && Rand(mNumWaves) > mCurrentWave)
 			continue;
@@ -9779,6 +9780,12 @@ void Board::UpdateGridItems()
 	{
 		if (aGridItem->mDead)
 			continue;
+		if (aGridItem->mGridItemType == GridItemType::GRIDITEM_GRAVESTONE &&
+			aGridItem->mBungeeGraveSpawnCooldown > 0 && mApp->mGameScene == GameScenes::SCENE_PLAYING &&
+			!HasLevelAwardDropped())
+		{
+			--aGridItem->mBungeeGraveSpawnCooldown;
+		}
 		if (mEnableGraveStones && aGridItem->mGridItemType == GridItemType::GRIDITEM_GRAVESTONE && aGridItem->mGridItemCounter < 100)
 		{
 			aGridItem->mGridItemCounter++;

@@ -86,9 +86,11 @@ struct GridItem {
     GridItemType mGridItemType = GRIDITEM_GRAVESTONE;
     int particles = 0;
     int mGridItemCounter = 0, mRenderOrder = 0, mTransparentCounter = 0, mSunCount = 0;
+    int mBungeeGraveSpawnCooldown = 0;
     float mPosX = 0, mPosY = 0;
     void AddGraveStoneParticles() { ++particles; }
     void GridItemDie() { mDead = true; }
+    void Update() {}
 };
 struct Items : std::vector<GridItem*> {
     std::deque<GridItem> storage;
@@ -104,6 +106,7 @@ struct Items : std::vector<GridItem*> {
 };
 struct LawnApp {
     GameMode mGameMode = GAMEMODE_ADVENTURE;
+    GameScenes mGameScene = SCENE_PLAYING;
     bool whack = false;
     int graveParticles = 0;
     void AddPvzpParticle(int, int, int, ParticleEffect) { ++graveParticles; }
@@ -143,6 +146,11 @@ struct Board {
     Challenge* mChallenge = &challenge;
     bool HasLevelAwardDropped() { return award; }
     bool StageHasPool() { return mPlantRow[2] == PLANTROW_POOL; }
+    bool StageHasRoof() { return false; }
+    void SpawnZombiesFromSky() { assert(false); }
+    void SpawnZombiesFromPool() {}
+    void SpawnZombiesFromGraves();
+    void UpdateGridItems();
     int GetNumWavesPerSurvivalStage() { return 10; }
     int PixelToGridX(int x, int) { return x / 80; }
     int PixelToGridXKeepOnBoard(int x, int y) { return std::clamp(PixelToGridX(x, y), 0, 8); }
@@ -170,7 +178,7 @@ struct Board {
                 item->mGridX == col && item->mGridY == row) return item;
         return nullptr;
     }
-    Zombie* SpawnZombieFromGrave(int, int, int, bool rise) {
+    Zombie* SpawnZombieFromGrave(int, int, int, bool rise = true) {
         bungeePayloadRises.push_back(rise);
         return nullptr;
     }
@@ -309,6 +317,26 @@ harness += "\n".join(
 )
 harness += "\n}\n" + block(abilities, "void Zombie::UpdateCataclysmAbilities()")
 harness += "\n" + block(abilities, "bool Zombie::DeliverCataclysmBungee()")
+harness += "\n" + block(board, "void Board::SpawnZombiesFromGraves()")
+harness += "\n" + block(board, "void Board::UpdateGridItems()")
+harness += r"""
+struct SaveReader {
+    bool atEnd = false;
+    bool AtEnd() { return atEnd; }
+};
+struct SaveContext {
+    bool mReading = false, mFailed = false;
+    SaveReader reader;
+    SaveReader* mReader = &reader;
+    int value = 0;
+    void SyncInt32(int& field) {
+        if (mReading) field = value;
+        else value = field;
+    }
+};
+void SyncGraveCooldown(SaveContext& theContext, GridItem& theItem) {
+""" + block(block(save, "static void SyncGridItemTailPortable("),
+            "if (!theContext.mReading || !theContext.mReader->AtEnd())") + "\n}\n"
 harness += "\nvoid Zombie::TestBungeeLanding() {\n" + block(
     block(zombie, "void Zombie::BungeeLanding()"), "if (mFromWave >= 0 && !mMindControlled"
 ) + "\n}\n"
@@ -360,12 +388,58 @@ int main() {
             bungee.TestBungeeLanding();
             assert(lower.mDead && upper.mDead && lawn.mEnableGraveStones);
             assert(lawn.GetGraveStoneAt(col,2) && bungee.mZombiePhase == PHASE_BUNGEE_RISING);
+            assert(lawn.GetGraveStoneAt(col,2)->mBungeeGraveSpawnCooldown ==
+                (obstacle == GRIDITEM_GRAVESTONE ? 0 : 1500));
             assert(lawn.bungeePayloadRises == (variant ? std::vector<bool>{true,false} : std::vector<bool>{}));
             if (old) assert(old->mDead == (obstacle != GRIDITEM_GRAVESTONE));
             assert(std::count_if(lawn.mGridItems.begin(),lawn.mGridItems.end(),[](auto* item) {
                 return !item->mDead && item->mGridItemType == GRIDITEM_GRAVESTONE;
             }) == 1);
         }
+    {
+        Board lawn;
+        Zombie bungee{lawn.mApp,&lawn}; bungee.mZombieType = ZOMBIE_BUNGEE;
+        bungee.mVariant = false; bungee.mTargetCol = 2;
+        assert(bungee.DeliverCataclysmBungee());
+        auto* grave = lawn.GetGraveStoneAt(2,2);
+        for (int tick = 0; tick < 100; ++tick) lawn.UpdateGridItems();
+        lawn.SpawnZombiesFromGraves();
+        assert(grave->mGridItemCounter == 100 && lawn.bungeePayloadRises.empty());
+        for (int tick = 100; tick < 1499; ++tick) lawn.UpdateGridItems();
+        assert(grave->mGridItemCounter == 100 && grave->mBungeeGraveSpawnCooldown == 1);
+        lawn.SpawnZombiesFromGraves();
+        assert(lawn.bungeePayloadRises.empty());
+        lawn.app.mGameScene = SCENE_MENU; lawn.UpdateGridItems();
+        assert(grave->mBungeeGraveSpawnCooldown == 1);
+        lawn.app.mGameScene = SCENE_PLAYING; lawn.award = true; lawn.UpdateGridItems();
+        assert(grave->mBungeeGraveSpawnCooldown == 1);
+        lawn.award = false; lawn.UpdateGridItems();
+        assert(grave->mBungeeGraveSpawnCooldown == 0 && lawn.bungeePayloadRises.empty());
+        lawn.SpawnZombiesFromGraves();
+        assert(lawn.bungeePayloadRises == std::vector<bool>{true});
+        for (int tick = 0; tick < 100; ++tick) lawn.UpdateGridItems();
+        assert(grave->mBungeeGraveSpawnCooldown == 0);
+    }
+    {
+        Board lawn;
+        auto* grave = lawn.AddAGraveStone(4,2); grave->mGridItemCounter = 100;
+        lawn.SpawnZombiesFromGraves();
+        assert(lawn.bungeePayloadRises == std::vector<bool>{true});
+        SaveContext writer; grave->mBungeeGraveSpawnCooldown = 723;
+        SyncGraveCooldown(writer,*grave);
+        GridItem loaded;
+        SaveContext reader; reader.mReading = true; reader.value = writer.value;
+        SyncGraveCooldown(reader,loaded);
+        assert(!reader.mFailed && loaded.mBungeeGraveSpawnCooldown == 723);
+        GridItem legacy; reader.reader.atEnd = true;
+        SyncGraveCooldown(reader,legacy);
+        assert(legacy.mBungeeGraveSpawnCooldown == 0);
+        for (int invalid : {-1,1501}) {
+            reader.reader.atEnd = false; reader.mFailed = false; reader.value = invalid;
+            SyncGraveCooldown(reader,loaded);
+            assert(reader.mFailed);
+        }
+    }
     {
         Board lawn; lawn.mGridItems.room = false;
         Zombie bungee{lawn.mApp,&lawn}; bungee.mZombieType = ZOMBIE_BUNGEE;
@@ -736,7 +810,7 @@ int main() {
     const auto previousGraves = land.mGridItems.size();
     land.SpawnAdventureWaveGrave();
     assert(land.mGridItems.size() == previousGraves + 1);
-    std::cout << "Passed: regular grave restrictions preserved; Bungees leave graves on every target, replace craters/ladders, kill plant layers, and only variants drop two zombies; full-array retry and ambush exemption; "
+    std::cout << "Passed: regular grave restrictions preserved; Bungees leave graves on every target, replace craters/ladders, kill plant layers, and only variants drop two zombies; new graves skip ambushes for exactly 1500 active ticks with saved cooldowns; full-array retry and ambush exemption; "
                  "column-3 Zomboni deployment after real crushing checks; four roster passengers, edge/terrain redirects, no recursive Zombonis or bosses, single bobsledders, pool entries, capacity wait/retry and no early-death cargo; restored walking Flag trails, 8x Zombonis with 1350/2000 health and one-time save migration, "
                  "water-lane Zomboni eligibility and deployment, unchanged early-pool/high-ground/inactive-row restrictions, 15% Black Ice rolls and one-second legal adjacent-lane switches across pool banks.\n";
 }
