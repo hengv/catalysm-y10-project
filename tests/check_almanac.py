@@ -196,7 +196,7 @@ int main() {
     Has(dolphin, "1000 HP. Immune only until pool entry");
     Has(dolphin, "1.5x vanilla before and after jumping"); Has(dolphin, "120 plant HP/s");
     Has(dolphin, "every other living zombie");
-    Has(dolphin, "exactly 5.5 tiles (440 pixels) from takeoff");
+    Has(dolphin, "exactly four tiles (320 pixels) from takeoff");
     Has(dolphin, "Swimming never carries zombies");
     auto bungee = Cataclysm::ZombieAlmanacDescription(ZOMBIE_BUNGEE);
     Has(bungee, "Regular Bungees drop no zombies immediately");
