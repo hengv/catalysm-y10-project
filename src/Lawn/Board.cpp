@@ -270,7 +270,8 @@ void Board::DisposeBoard()
 
 bool Board::AreEnemyZombiesOnScreen()
 {
-	if (mPendingZombieWave >= 0)
+	if (mPendingZombieWave >= 0 || mRoofAmbushDropsRemaining > 0 ||
+		(mRiseFromGraveCounter > 0 && StageHasRoof() && Cataclysm::HasZombieAbilities(this)))
 		return true;
 	for (auto* aItem : mGridItems)
 	{
@@ -1311,6 +1312,9 @@ void Board::InitZombieWaves()
 	mPendingZombieIndex = 0;
 	mPendingBobsledZombies = 0;
 	mCurrentWave = 0;
+	mRoofAmbushCounter = 0;
+	mRoofAmbushDropsRemaining = 0;
+	mRoofAmbushPayloads.clear();
 	mTotalSpawnedWaves = 0;
 	mApp->mSawYeti = false;
 	if (mApp->IsFirstTimeAdventureMode() && mLevel == 2)
@@ -5015,9 +5019,16 @@ bool Board::BungeeDropZombie(BungeeDropGrid* theBungeeDropGrid, ZombieType theZo
 	aGrid->mWeight = 1;
 	const int aWave = theFromWave >= 0 ? theFromWave : mCurrentWave;
 	auto* aBungee = AddZombieInRow(ZOMBIE_BUNGEE, aGrid->mY, aWave, false, aGrid->mX);
-	auto* aZombie = AddZombie(theZombieType, aWave);
-	if (!aBungee || !aZombie)
+	if (!aBungee)
 		return false;
+	auto* aZombie = StageHasRoof() && Cataclysm::HasZombieAbilities(this) ?
+		AddZombieInRow(theZombieType, aGrid->mY, aWave, std::nullopt, aGrid->mX) :
+		AddZombie(theZombieType, aWave);
+	if (!aZombie)
+	{
+		aBungee->DieNoLoot();
+		return false;
+	}
 
 	aBungee->BungeeDropZombie(aZombie, aGrid->mX, aGrid->mY);
 	return true;
@@ -5025,6 +5036,16 @@ bool Board::BungeeDropZombie(BungeeDropGrid* theBungeeDropGrid, ZombieType theZo
 
 void Board::SpawnZombiesFromSky()
 {
+	if (StageHasRoof() && Cataclysm::HasZombieAbilities(this))
+	{
+		mRoofAmbushDropsRemaining += 2;
+		if (mRoofAmbushCounter == 0)
+		{
+			mRoofAmbushCounter = 1;
+			UpdateRoofAmbush();
+		}
+		return;
+	}
 	if (mIceTrapCounter > 0)
 		return;
 
@@ -5059,6 +5080,42 @@ void Board::SpawnZombiesFromSky()
 		aZombiePoints -= GetZombieDefinition(aZombieType).mZombieValue;
 		aZombiePoints = std::max(aZombiePoints, 1);
 	}
+}
+
+void Board::UpdateRoofAmbush()
+{
+	if (mRoofAmbushCounter <= 0 || --mRoofAmbushCounter > 0)
+		return;
+	if (!StageHasRoof() || !Cataclysm::HasZombieAbilities(this))
+	{
+		mRoofAmbushDropsRemaining = 0;
+		mRoofAmbushPayloads.clear();
+		return;
+	}
+	if (mIceTrapCounter > 0)
+	{
+		mRoofAmbushCounter = 1;
+		return;
+	}
+	if (mRoofAmbushPayloads.empty())
+	{
+		const int aCount = (mLevel == 41 || mLevel == 42 ? 2 : 3) * 5;
+		for (int i = 0; i < aCount; ++i)
+			mRoofAmbushPayloads.push_back(Cataclysm::RollRoofAmbushZombie());
+	}
+	BungeeDropGrid aDropGrid;
+	SetupBungeeDrop(&aDropGrid);
+	while (!mRoofAmbushPayloads.empty())
+	{
+		if (!BungeeDropZombie(&aDropGrid, mRoofAmbushPayloads.back()))
+		{
+			mRoofAmbushCounter = 1;
+			return;
+		}
+		mRoofAmbushPayloads.pop_back();
+	}
+	if (--mRoofAmbushDropsRemaining > 0)
+		mRoofAmbushCounter = 300;
 }
 
 void Board::SpawnZombiesFromGraves()
@@ -5643,6 +5700,7 @@ void Board::UpdateZombieSpawning()
 	if (HasLevelAwardDropped())
 		return;
 
+	UpdateRoofAmbush();
 	if (mRiseFromGraveCounter > 0)
 	{
 		mRiseFromGraveCounter--;

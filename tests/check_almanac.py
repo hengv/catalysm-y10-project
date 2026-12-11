@@ -198,6 +198,10 @@ int main() {
     Has(dolphin, "every other living zombie");
     Has(dolphin, "exactly 5.5 tiles (440 pixels) from takeoff");
     Has(dolphin, "Swimming never carries zombies");
+    auto bungee = Cataclysm::ZombieAlmanacDescription(ZOMBIE_BUNGEE);
+    Has(bungee, "full 32-type non-Zomboss roster, including Jalapeno");
+    Has(bungee, "10 carriers per group in 5-1/5-2, otherwise 15");
+    Has(bungee, "then again three seconds later");
     Has(Cataclysm::PlantAlmanacDescription(SEED_REPEATER), "30 per pea; 2 peas / burst");
     assert(std::abs(DPS(SEED_REPEATER) - 60 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_FUMESHROOM), "30 per zombie / fume");

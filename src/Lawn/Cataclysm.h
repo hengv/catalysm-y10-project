@@ -100,6 +100,7 @@ inline constexpr int VANILLA_GATLING_HEAD_HEALTH = 270;
 inline constexpr int GATLING_HEAD_HEALTH = 3 * VANILLA_GATLING_HEAD_HEALTH;
 Breach BreachForWave(Board& theBoard, int theWave);
 ZombieType RollGraveZombie();
+ZombieType RollRoofAmbushZombie();
 const Variant* FindVariant(ZombieType theType);
 const Variant& ConeThrowerVariant();
 const Variant* ActiveVariant(const Zombie& theZombie);

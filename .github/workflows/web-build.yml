@@ -30,6 +30,7 @@ jobs:
           python3 tests/check_minigame_rules.py
           python3 tests/check_sun_and_doom.py
           python3 tests/check_grave_roster.py
+          python3 tests/check_roof_ambush.py
           python3 tests/check_water_graves_and_zamboni.py
           python3 tests/check_squash_timing.py
           python3 tests/check_scaredy_caps.py

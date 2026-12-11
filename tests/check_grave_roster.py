@@ -20,8 +20,9 @@ harness = r"""
 
 namespace Sexy {
 int nextRoll = 0;
+int expectedCount = NUM_ZOMBIE_TYPES - 2;
 int Rand(int count) {
-    assert(count == NUM_ZOMBIE_TYPES - 2);
+    assert(count == expectedCount);
     assert(nextRoll < count);
     return nextRoll++;
 }
@@ -42,8 +43,16 @@ int main() {
         int expected = (type == ZOMBIE_BOSS || type == ZOMBIE_JALAPENO_HEAD) ? 0 : 1;
         assert(counts[type] == expected);
     }
-    std::cout << "Passed: every grave/Bungee roll excludes Jalapeno and Zomboss; "
-                 "all other zombie types retain equal odds.\n";
+    counts.fill(0); Sexy::nextRoll = 0; Sexy::expectedCount = NUM_ZOMBIE_TYPES - 1;
+    for (int i = 0; i < NUM_ZOMBIE_TYPES - 1; ++i) {
+        ZombieType type = Cataclysm::RollRoofAmbushZombie();
+        assert(type >= ZOMBIE_NORMAL && type < NUM_ZOMBIE_TYPES && type != ZOMBIE_BOSS);
+        ++counts[type];
+    }
+    for (int type = ZOMBIE_NORMAL; type < NUM_ZOMBIE_TYPES; ++type)
+        assert(counts[type] == (type == ZOMBIE_BOSS ? 0 : 1));
+    std::cout << "Passed: graves and ordinary Bungees retain the uniform 31-type roster; "
+                 "Roof ambushes uniformly cover all 32 non-Zomboss types, including Jalapeno.\n";
 }
 """
 

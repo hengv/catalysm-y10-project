@@ -1309,11 +1309,28 @@ void Zombie::BungeeDropZombie(Zombie* theDroppedZombie, int theGridX, int theGri
 	PlayZombieReanim("anim_raise", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 36.0f);
 	mRelatedZombieID = mBoard->ZombieGetID(theDroppedZombie);
 
+	const float aShift = mPosX - 15.0f - theDroppedZombie->mPosX;
 	theDroppedZombie->mPosX = mPosX - 15.0f;
 	theDroppedZombie->SetRow(theGridY);
 	theDroppedZombie->mPosY = GetPosYBasedOnRow(theGridY);
 	theDroppedZombie->mZombieHeight = ZombieHeight::HEIGHT_GETTING_BUNGEE_DROPPED;
-	theDroppedZombie->PlayZombieReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 0, 0.0f);
+	const bool aRoofAmbush = mBoard->StageHasRoof() && Cataclysm::HasZombieAbilities(mBoard);
+	if (!aRoofAmbush)
+		theDroppedZombie->PlayZombieReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 0, 0.0f);
+	theDroppedZombie->mX = static_cast<int>(theDroppedZombie->mPosX);
+	theDroppedZombie->mY = static_cast<int>(theDroppedZombie->mPosY);
+	if (aRoofAmbush && theDroppedZombie->mZombieType == ZOMBIE_BOBSLED)
+	{
+		for (auto aID : theDroppedZombie->mFollowerZombieID)
+		{
+			if (auto* aFollower = mBoard->ZombieTryToGet(aID))
+			{
+				aFollower->mPosX += aShift;
+				aFollower->mX = static_cast<int>(aFollower->mPosX);
+				aFollower->mZombieHeight = HEIGHT_GETTING_BUNGEE_DROPPED;
+			}
+		}
+	}
 	theDroppedZombie->mRenderOrder = mRenderOrder + 1;
 }
 
@@ -1481,7 +1498,34 @@ void Zombie::BungeeLanding()
 	if (aZombie)  // carrying an airdropped zombie: release it
 	{
 		aZombie->mZombieHeight = ZombieHeight::HEIGHT_ZOMBIE_NORMAL;
-		aZombie->StartWalkAnim(0);
+		const bool aRoofAmbush = mBoard->StageHasRoof() && Cataclysm::HasZombieAbilities(mBoard);
+		if (aRoofAmbush && aZombie->mZombieType == ZOMBIE_DOLPHIN_RIDER)
+		{
+			aZombie->mInPool = mBoard->IsPoolSquare(mTargetCol, mRow);
+			aZombie->mZombiePhase = PHASE_DOLPHIN_RIDING;
+			aZombie->mZombieAttackRect = Rect(-29, 0, 70, 115);
+			aZombie->PlayZombieReanim("anim_ride", REANIM_LOOP_FULL_LAST_FRAME, 0, 12.0f);
+		}
+		else
+		{
+			if (aRoofAmbush && aZombie->mZombieType == ZOMBIE_SNORKEL)
+			{
+				aZombie->mInPool = mBoard->IsPoolSquare(mTargetCol, mRow);
+				aZombie->mZombiePhase = aZombie->mInPool ? PHASE_SNORKEL_WALKING_IN_POOL : PHASE_ZOMBIE_NORMAL;
+			}
+			aZombie->StartWalkAnim(0);
+		}
+		if (aRoofAmbush && aZombie->mZombieType == ZOMBIE_BOBSLED)
+		{
+			for (auto aID : aZombie->mFollowerZombieID)
+			{
+				if (auto* aFollower = mBoard->ZombieTryToGet(aID))
+				{
+					aFollower->mZombieHeight = HEIGHT_ZOMBIE_NORMAL;
+					aFollower->StartWalkAnim(0);
+				}
+			}
+		}
 
 		mRelatedZombieID = ZombieID::ZOMBIEID_NULL;
 		mZombiePhase = ZombiePhase::PHASE_BUNGEE_RISING;
@@ -4732,6 +4776,9 @@ void Zombie::UpdateBurn()
 void Zombie::Update()
 {
 	PVZP_ASSERT(!mDead);
+	if (mZombieHeight == HEIGHT_GETTING_BUNGEE_DROPPED && mBoard->StageHasRoof() &&
+		Cataclysm::HasZombieAbilities(mBoard))
+		return;
 
 	if ((mCataclysmDoorProtectorID != ZombieID::ZOMBIEID_NULL || mCataclysmGrantedDoorHealth > 0) &&
 		!GetLivingCataclysmDoorProtector())

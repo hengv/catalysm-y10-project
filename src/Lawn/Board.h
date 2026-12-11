@@ -154,6 +154,9 @@ public:
 	int32_t                         mPendingZombieWave = -1;
 	int32_t                         mPendingZombieIndex = 0;
 	int32_t                         mPendingBobsledZombies = 0;
+	int32_t                         mRoofAmbushCounter = 0;
+	int32_t                         mRoofAmbushDropsRemaining = 0;
+	std::vector<ZombieType>          mRoofAmbushPayloads;
 	bool							mPaused;
 	GridSquareType					mGridSquareType[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y];
 	int32_t							mGridCelLook[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y];
@@ -451,6 +454,7 @@ public:
 	bool					StageHasRoof();
 	void							SpawnZombiesFromPool();
 	void							SpawnZombiesFromSky();
+	void                            UpdateRoofAmbush();
 	void							PickUpTool(GameObjectType theObjectType);
 	void							TutorialArrowShow(int theX, int theY);
 	void							TutorialArrowRemove();

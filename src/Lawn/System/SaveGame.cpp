@@ -1746,6 +1746,7 @@ enum BoardBaseFieldId : uint32_t
 	BOARD_FIELD_CHOCOLATE_COLLECTED,
 	BOARD_FIELD_EXTRA_ZOMBIES_IN_WAVE,
 	BOARD_FIELD_PENDING_ZOMBIES,
+	BOARD_FIELD_ROOF_AMBUSH,
 	BOARD_FIELD_COUNT
 };
 
@@ -1883,6 +1884,29 @@ static constexpr BoardBaseFieldEntry gBoardBaseFields[] = {
 		if (c.mReading && (theBoard->mPendingZombieWave < -1 || theBoard->mPendingZombieWave >= MAX_ZOMBIE_WAVES ||
 			theBoard->mPendingZombieIndex < 0 || theBoard->mPendingBobsledZombies < 0))
 			theBoard->mPendingZombieWave = -1;
+	} },
+	{ BOARD_FIELD_ROOF_AMBUSH, [](PortableSaveContext& c, Board* theBoard) {
+		c.SyncInt32(theBoard->mRoofAmbushCounter);
+		c.SyncInt32(theBoard->mRoofAmbushDropsRemaining);
+		uint32_t aCount = static_cast<uint32_t>(theBoard->mRoofAmbushPayloads.size());
+		c.SyncUInt32(aCount);
+		if (c.mFailed || aCount > 15 || theBoard->mRoofAmbushCounter < 0 ||
+			theBoard->mRoofAmbushCounter > 300 || theBoard->mRoofAmbushDropsRemaining < 0 ||
+			theBoard->mRoofAmbushDropsRemaining > MAX_ZOMBIE_WAVES * 2 ||
+			(theBoard->mRoofAmbushCounter == 0) != (theBoard->mRoofAmbushDropsRemaining == 0) ||
+			(aCount > 0 && theBoard->mRoofAmbushCounter == 0))
+		{
+			c.mFailed = true;
+			return;
+		}
+		if (c.mReading)
+			theBoard->mRoofAmbushPayloads.resize(aCount);
+		for (auto& aType : theBoard->mRoofAmbushPayloads)
+		{
+			SyncEnum32(c, aType);
+			if (aType < ZOMBIE_NORMAL || aType >= NUM_ZOMBIE_TYPES || aType == ZOMBIE_BOSS)
+				c.mFailed = true;
+		}
 	} },
 };
 

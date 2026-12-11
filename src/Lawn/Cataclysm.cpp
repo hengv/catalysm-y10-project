@@ -196,7 +196,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_BALLOON: return "Moves at 6.5 times vanilla speed.";
     case ZOMBIE_DIGGER: return "Spawns a Buckethead every 2.5 tiles of underground travel.";
     case ZOMBIE_POGO: return "Moves at 4.5 times vanilla speed. Bounces take 30% of the usual time and crush plants it jumps over. Fixed-range jumps are unchanged.";
-    case ZOMBIE_BUNGEE: return "Crushes its landing tile and delivers a random non-boss zombie with normal variant odds. Umbrella Leaf still blocks it.";
+    case ZOMBIE_BUNGEE: return "Ordinary Bungees crush their landing tile and deliver a random zombie excluding Jalapeno and Zomboss, with normal variant odds. Roof flag ambushes instead send two carrier groups three seconds apart: 10 carriers per group in 5-1/5-2, otherwise 15. Their payloads include all 32 non-Zomboss types, including Jalapeno, without landing crushes or graves. Umbrella Leaf blocks both.";
     case ZOMBIE_LADDER: return "Has triple body and ladder health, 3.5 times walking speed, and unlimited ladders. Keeps moving toward the house, placing ladders on grounded plants without stopping or biting them.";
     case ZOMBIE_GARGANTUAR: return "At half health, jumps toward the house and throws four Imps instead of one.";
     case ZOMBIE_IMP: return "Has five times vanilla health and bite rate, and 6.5 times walking speed.";
@@ -288,6 +288,14 @@ ZombieType RollGraveZombie()
     if (aRoll >= ZOMBIE_BOSS)
         ++aRoll;
     if (aRoll >= ZOMBIE_JALAPENO_HEAD)
+        ++aRoll;
+    return static_cast<ZombieType>(aRoll);
+}
+
+ZombieType RollRoofAmbushZombie()
+{
+    int aRoll = Sexy::Rand(NUM_ZOMBIE_TYPES - 1);
+    if (aRoll >= ZOMBIE_BOSS)
         ++aRoll;
     return static_cast<ZombieType>(aRoll);
 }
