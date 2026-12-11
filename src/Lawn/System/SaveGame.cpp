@@ -2408,15 +2408,19 @@ static void FixBoardAfterLoad(Board* theBoard)
 				}
 				break;
 			case ZOMBIE_DOLPHIN_RIDER:
+			{
+				const int aMaxHealth = Cataclysm::ActiveVariant(*aZombie) ?
+					Cataclysm::GOLDEN_DOLPHIN_BODY_HEALTH : Cataclysm::DOLPHIN_BODY_HEALTH;
 				if (Cataclysm::HasZombieAbilities(theBoard) && aZombie->mFromWave >= 0 &&
-					aZombie->mBodyMaxHealth > 0 && aZombie->mBodyMaxHealth != Cataclysm::DOLPHIN_BODY_HEALTH &&
+					aZombie->mBodyMaxHealth > 0 && aZombie->mBodyMaxHealth != aMaxHealth &&
 					aZombie->mBodyHealth > 0 && !aZombie->IsDeadOrDying())
 				{
 					aZombie->mBodyHealth = std::max(1, static_cast<int>(static_cast<int64_t>(aZombie->mBodyHealth) *
-						Cataclysm::DOLPHIN_BODY_HEALTH / aZombie->mBodyMaxHealth));
-					aZombie->mBodyMaxHealth = Cataclysm::DOLPHIN_BODY_HEALTH;
+						aMaxHealth / aZombie->mBodyMaxHealth));
+					aZombie->mBodyMaxHealth = aMaxHealth;
 				}
 				break;
+			}
 			case ZOMBIE_PAIL:
 				if (Cataclysm::ForBoard(theBoard).number != 0 && !aZombie->mVariant && aZombie->mCataclysmBucketDepth < 0 &&
 					aZombie->mHelmMaxHealth > 0 && aZombie->mBodyMaxHealth + aZombie->mHelmMaxHealth == Cataclysm::VANILLA_GARGANTUAR_HEALTH &&

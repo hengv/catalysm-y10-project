@@ -1027,7 +1027,7 @@ void Zombie::ApplyCataclysmStats(bool theVariant)
 		break;
 	case ZOMBIE_DOLPHIN_RIDER:
 		if (aRegularAdventure)
-			mBodyHealth = Cataclysm::DOLPHIN_BODY_HEALTH;
+			mBodyHealth = aVariant ? Cataclysm::GOLDEN_DOLPHIN_BODY_HEALTH : Cataclysm::DOLPHIN_BODY_HEALTH;
 		break;
 	case ZOMBIE_ZAMBONI:
 		if (aRegularAdventure)
