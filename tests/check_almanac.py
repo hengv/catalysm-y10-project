@@ -173,6 +173,11 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "every active lane, regardless of planting row");
     Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "Inactive rows are skipped, not redirected");
     Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "30 per pea; no splash");
+    for (auto seed : {SEED_THREEPEATER,SEED_GATLINGPEA,SEED_REPEATER,SEED_TORCHWOOD}) {
+        const auto description = Cataclysm::PlantAlmanacDescription(seed);
+        Has(description, "60 direct damage");
+        Has(description, "normal fire-pea splash");
+    }
     assert(std::abs(DPS(SEED_THREEPEATER) - 30 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "rainbow sun worth 100 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Damage: None (support)");

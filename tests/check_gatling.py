@@ -69,6 +69,10 @@ struct Rect { int mX, mY, mWidth, mHeight; };
 int GetRectOverlap(Rect a, Rect b) {
     return std::min(a.mX+a.mWidth,b.mX+b.mWidth) - std::max(a.mX,b.mX);
 }
+void SetBit(unsigned& flags, int bit, bool enabled) {
+    if (enabled) flags |= 1U << bit;
+    else flags &= ~(1U << bit);
+}
 struct Color {
     Color(int = 0, int = 0, int = 0, int = 255) {}
     static const Color White;
@@ -84,16 +88,17 @@ constexpr int FONT_TINYBOLD = 0;
 void PvzpDrawString(Graphics*, std::string text, int, int, int, Color, int) { meterText = text; }
 struct Plant;
 struct Zombie {
-    bool mDead = false, eligible = true, cold = true;
+    bool mDead = false, eligible = true, cold = true, fireResistant = false;
     int mX = 0, mRow = 2, health = 1000, hits = 0;
     ZombieType mZombieType = ZOMBIE_NORMAL;
     ZombiePhase mZombiePhase = PHASE_ZOMBIE_NORMAL;
     bool EffectedByDamage(unsigned) { return eligible; }
     Rect GetZombieRect() { return {mX,0,20,20}; }
+    unsigned lastDamageFlags = 0;
     void TakeDamage(int amount, unsigned flags) {
-        assert(flags == 0); health -= amount; ++hits;
+        lastDamageFlags = flags; health -= amount; ++hits;
     }
-    bool IsFireResistant() { return false; }
+    bool IsFireResistant() { return fireResistant; }
     void RemoveColdEffects() { cold = false; }
 };
 struct Board {
@@ -149,15 +154,16 @@ struct Projectile {
     float mPosX = 0, mPosY = 0, mPosZ = 0, mVelX = 1;
     uint32_t mScaredyPulseStacks = 0;
     ProjectileType mProjectileType = PROJECTILE_PEA;
+    ProjectileMotion mMotionType = MOTION_STRAIGHT;
     bool mDead = false;
     bool PeaAboutToHitTorchwood() { return false; }
     Rect GetProjectileRect() { return {static_cast<int>(mPosX),0,100,20}; }
     Zombie* FindCollisionTarget();
     bool IsSplashDamage(Zombie*);
-    unsigned GetDamageFlags(Zombie*) { return 0; }
+    unsigned GetDamageFlags(Zombie*);
     const ProjectileDefinition& GetProjectileDef();
     void DoThreepeaterDamage(Zombie*) { assert(false); }
-    bool IsZombieHitBySplash(Zombie* zombie) { return zombie->eligible && zombie->mRow == mRow; }
+    bool IsZombieHitBySplash(Zombie*);
     void DoSplashDamage(Zombie*);
     void Hit(Zombie* theZombie) {
         assert(!mDead);
@@ -167,6 +173,7 @@ struct Projectile {
 };
 """ + "\n".join(block(projectile, marker) for marker in (
     "Zombie* Projectile::FindCollisionTarget()", "bool Projectile::IsSplashDamage(",
+    "unsigned int Projectile::GetDamageFlags(", "bool Projectile::IsZombieHitBySplash(",
     "const ProjectileDefinition& Projectile::GetProjectileDef()", "void Projectile::DoSplashDamage(")) + r"""
 struct Plant {
     static constexpr uint32_t ATTACK_RATE_SCALE = 200;
@@ -305,7 +312,7 @@ int main() {
         Projectile pea = gun.shots.front();
         pea.mScaredyPulseStacks = stacks;
         if (fireball) pea.mProjectileType = PROJECTILE_FIREBALL;
-        assert(!pea.IsSplashDamage(&first));
+        assert(pea.IsSplashDamage(&first) == fireball);
         assert(pea.FindCollisionTarget() == &first);
         PortableSaveContext savedPea; savedPea.mReading = false;
         SyncProjectileExtras(savedPea, pea);
@@ -316,11 +323,14 @@ int main() {
         loadedPea.Hit(&first);
         assert(loadedPea.mDead);
         const int expected = fireball ? 60 : 30;
-        assert(first.health == 1000 - expected && second.health == 1000 && third.health == 1000);
-        assert(first.hits == 1 && second.hits == 0 && third.hits == 0 && fourth.hits == 0 && immune.hits == 0);
+        const int splash = fireball ? 20 : 0;
+        assert(first.health == 1000 - expected && second.health == 1000 - splash && third.health == 1000 - splash);
+        assert(fourth.health == 1000 - splash);
+        assert(first.hits == 1 && second.hits == (fireball ? 1 : 0) &&
+               third.hits == (fireball ? 1 : 0) && fourth.hits == (fireball ? 1 : 0) && immune.hits == 0);
         if (fireball) assert(!first.cold && second.cold && third.cold);
     }
-    third.health = 1000;
+    first.health = second.health = third.health = fourth.health = 1000;
     Projectile ordinary{&board,&app};
     ordinary.Hit(&third); assert(ordinary.mDead && third.health == 980);
     board.world = 1;
@@ -424,9 +434,39 @@ int main() {
     board.mZombies = {&first,&second,&third,&fourth};
     Projectile firePea = repeater.shots.front();
     firePea.mProjectileType = PROJECTILE_FIREBALL;
-    assert(firePea.GetProjectileDef().mDamage == 60 && !firePea.IsSplashDamage(&first));
+    assert(firePea.GetProjectileDef().mDamage == 60 && firePea.IsSplashDamage(&first));
     firePea.Hit(&first);
-    assert(firePea.mDead && first.health == 940 && second.health == 1000 && third.health == 1000 && fourth.health == 1000 && !first.cold);
+    assert(firePea.mDead && first.health == 940 && second.health == 980 && third.health == 980 && fourth.health == 980 && !first.cold);
+    for (int marker : {Projectile::CATACLYSM_THREEPEATER,Projectile::CATACLYSM_GATLING,Projectile::CATACLYSM_REPEATER}) {
+        Zombie direct, edge, outside, differentLane, resistant, dead;
+        edge.mX = 100; outside.mX = 101; differentLane.mRow = 1;
+        resistant.fireResistant = true; dead.mDead = true;
+        board.mZombies = {&direct,&edge,&outside,&differentLane,&resistant,&dead};
+        Projectile fire{&board,&app}; fire.mProjectileType = PROJECTILE_FIREBALL;
+        fire.mDamageRangeFlags = marker;
+        assert(fire.GetProjectileDef().mDamage == 60 && fire.IsSplashDamage(&direct));
+        fire.Hit(&direct);
+        assert(fire.mDead && direct.health == 940 && edge.health == 980);
+        assert(outside.health == 1000 && differentLane.health == 1000 && resistant.health == 1000 && dead.health == 1000);
+        const unsigned normalFireFlags = 1U << static_cast<int>(DamageFlags::DAMAGE_HITS_SHIELD_AND_BODY);
+        assert(direct.lastDamageFlags == normalFireFlags && edge.lastDamageFlags == normalFireFlags);
+        assert(!direct.cold && edge.cold);
+        Projectile againstResistant{&board,&app};
+        againstResistant.mProjectileType = PROJECTILE_FIREBALL; againstResistant.mDamageRangeFlags = marker;
+        assert(!againstResistant.IsSplashDamage(&resistant));
+        againstResistant.Hit(&resistant);
+        assert(resistant.health == 940 && resistant.lastDamageFlags == 0);
+        assert(direct.health == 940 && edge.health == 980);
+        std::vector<Zombie> crowd(100);
+        board.mZombies.clear();
+        for (auto& zombie : crowd) board.mZombies.push_back(&zombie);
+        Projectile crowdedFire{&board,&app};
+        crowdedFire.mProjectileType = PROJECTILE_FIREBALL; crowdedFire.mDamageRangeFlags = marker;
+        crowdedFire.Hit(&crowd[0]);
+        assert(crowd[0].health == 940);
+        for (size_t i=1; i<crowd.size(); ++i) assert(crowd[i].health == 999);
+    }
+    board.mZombies = {&first,&second,&third,&fourth};
     snowPea = snow.shots.front(); snowPea.mProjectileType = PROJECTILE_SNOWPEA;
     for (const Projectile& templatePea : {repeater.shots.front(),gun.shots.front(),snowPea}) for (int previousHits : {0, 1, 2}) {
         Projectile olderRepeater = templatePea;
@@ -477,7 +517,7 @@ int main() {
     gun.onBoard = true; gun.mSquished = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     std::cout << "Passed: six-shot Gatling and two-shot Repeater deal 30 damage per pea without piercing; "
-                 "60 Torchwood damage without splash; single-hit Snow Peas; Peashooter piercing preserved; "
+                 "60 Torchwood damage with normal fire splash, radius, armor flags, resistance and crowd cap for all three shooters; single-hit Snow Peas; Peashooter piercing preserved; "
                  "vanilla Gatling speed with or without a Twin Sunflower; "
                  "complete Repeater pairs across target loss, planting phases and save/reload; "
                  "original shooting animations, 25-tick spacing and 136-150-tick cycles; "

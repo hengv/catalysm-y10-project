@@ -17,7 +17,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_POTATOMINE: return "Armed immediately in Adventure. Detonates twice before disappearing; survivors can trigger the second blast on the next tick.";
     case SEED_SNOWPEA: return "Each pea hits one zombie without piercing and chills eligible zombies centered on its hit tile. Normal chill immunities apply.";
     case SEED_CHOMPER: return "Repeatedly bites targets on its tile or anywhere ahead in its lane. Can hit vaulting Pole Vaulters; other airborne immunities remain.";
-    case SEED_REPEATER: return "Fires complete pairs of two 30-damage peas without piercing, about 0.25 seconds apart. Finishes the pair even if its target disappears. Can be upgraded to Gatling Pea.";
+    case SEED_REPEATER: return "Fires complete pairs of two 30-damage peas without piercing, about 0.25 seconds apart. Finishes the pair even if its target disappears. Torchwood peas retain 60 direct damage and use normal fire-pea splash. Can be upgraded to Gatling Pea.";
     case SEED_PUFFSHROOM: return "Short-range spore shooter. Planting a regular seed packet adds 25 sun to your bank.";
     case SEED_SUNSHROOM: return "Produces 25 sun while small and 50 when grown. Grows after 120 seconds awake.";
     case SEED_FUMESHROOM: return "Damages eligible zombies to the far end of its lane and bypasses screen doors. Cannot hit flying Balloons, tunneling Diggers or submerged Snorkels.";
@@ -28,11 +28,11 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_DOOMSHROOM: return "Single-use blast across the lawn using Jalapeno-style burn behavior. Leaves no crater, but destroys plants sharing its tile. Normal target restrictions apply.";
     case SEED_LILYPAD: return "Water-only platform for a land plant. Required to upgrade to Cattail.";
     case SEED_SQUASH: return "Tracks its chosen target through a 1.79-second wind-up, then strikes in one tick. Deals damage only in its main slam; its 3x3 area still freezes eligible zombies for 4 seconds.";
-    case SEED_THREEPEATER: return "Fires one 30-damage pea into every active lane, regardless of planting row: five peas on land and six on Pool/Fog lawns. Inactive rows are skipped, not redirected. No splash; normal projectile targeting restrictions apply.";
+    case SEED_THREEPEATER: return "Fires one 30-damage pea into every active lane, regardless of planting row: five peas on land and six on Pool/Fog lawns. Inactive rows are skipped, not redirected. Ordinary peas have no splash; Torchwood peas retain 60 direct damage and use normal fire-pea splash. Normal projectile targeting restrictions apply.";
     case SEED_TANGLEKELP: return "Captures one zombie on land or in water, including submerged Snorkels. Sacrifices itself; roofs need a Flower Pot.";
     case SEED_JALAPENO: return "Single-use fire across its lane. Clears the lane's ice and ladders; normal targeting and fire-resistance rules apply.";
     case SEED_SPIKEWEED: return "Damages grounded enemies walking over it and punctures vehicles. Cannot be eaten; is sacrificed when destroying a vehicle.";
-    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Repeater and Gatling fire peas deal 60 damage; Threepeater fire peas deal 80 damage to one target without splash or piercing. Other fire peas splash but lose piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
+    case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Threepeater, Gatling and Repeater fire peas retain 60 direct damage and use normal fire-pea splash, without piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
     case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Protect it from crushing and attacks that bypass barriers.";
     case SEED_SEASHROOM: return "Water-only short-range spore shooter. Sleeps during the day.";
     case SEED_PLANTERN: return "Clears nearby fog, protecting plants in the cleared area from its 100 damage per second. Fog covers the entire screen, including the seed bank and menu. Support plant with no attack.";
@@ -50,7 +50,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_UMBRELLA: return "Protects its tile and the eight surrounding tiles against Bungees and basketballs.";
     case SEED_MARIGOLD: return "Produces a coin each cycle: 90% silver, 10% gold. Generates money, not sun.";
     case SEED_MELONPULT: return "Lobs melons with full direct damage and reduced splash to nearby eligible zombies in up to three lanes.";
-    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 30-damage peas per burst at vanilla attack speed, with no ramp or idle reset. Each pea hits one zombie without piercing. Side meter shows current speed.";
+    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 30-damage peas per burst at vanilla attack speed, with no ramp or idle reset. Ordinary peas hit one zombie without piercing. Torchwood peas retain 60 direct damage and use normal fire-pea splash. Side meter shows current speed.";
     case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a rainbow sun worth 100 sun. Rainbow suns are collected automatically and deal no damage. Does not grant attack-speed, damage or production buffs.";
     case SEED_GLOOMSHROOM: return "Upgrade for Fume-shroom. Fires four close-range fumes per cycle around itself, hitting multiple eligible zombies and bypassing screen doors.";
     case SEED_CATTAIL: return "Upgrade for Lily Pad. Fires two homing spikes per cycle at eligible zombies across the lawn, including flying Balloons.";

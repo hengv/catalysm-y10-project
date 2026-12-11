@@ -90,6 +90,7 @@ struct Board {
 namespace Cataclysm {
 """ + block(tuning, "int ScaredyPulseDamage(") + r"""
 }
+struct ProjectileDefinition { int mDamage = 20; };
 struct Projectile {
     static constexpr int CATACLYSM_THREEPEATER = 1 << 19;
     static constexpr int CATACLYSM_GATLING = 1 << 20;
@@ -103,10 +104,10 @@ struct Projectile {
     float mPosX = 0, mPosY = 0, mVelY = 0, mShadowY = 0;
     bool IsSplashDamage(Zombie*);
     void DoThreepeaterDamage(Zombie*);
-    struct Definition { int mDamage = 20; };
-    Definition GetProjectileDef() { return {}; }
+    ProjectileDefinition GetProjectileDef() { return {mProjectileType == PROJECTILE_FIREBALL ? 60 : 20}; }
     unsigned GetDamageFlags(Zombie*) { return 0; }
-    void DoSplashDamage(Zombie*) { assert(false); }
+    bool IsZombieHitBySplash(Zombie* zombie) { return !zombie->mDead && zombie->eligible && zombie->mRow == mRow; }
+    void DoSplashDamage(Zombie*);
     void Impact(Zombie* theZombie) {
 """ + damage_dispatch + r"""
     }
@@ -150,6 +151,7 @@ struct Plant {
 harness += block(plant, "void Plant::LaunchThreepeater()") + "\n"
 harness += block(projectile, "bool Projectile::IsSplashDamage(") + "\n"
 harness += block(projectile, "void Projectile::DoThreepeaterDamage(")
+harness += block(projectile, "void Projectile::DoSplashDamage(")
 harness += r"""
 int main() {
     for (bool pool : {false, true}) {
@@ -227,10 +229,11 @@ int main() {
     Projectile fire{&crowd};
     fire.mDamageRangeFlags = 1 | Projectile::CATACLYSM_THREEPEATER;
     fire.mProjectileType = PROJECTILE_FIREBALL;
-    assert(!fire.IsSplashDamage(&zombies[0]));
+    fire.mRow = 2;
+    assert(fire.IsSplashDamage(&zombies[0]));
     fire.Impact(&zombies[0]);
     assert((zombies[0].damages == std::vector<int>{60}));
-    for (int i = 1; i < 100; ++i) assert(zombies[i].damages.empty() && zombies[i].cold);
+    for (int i = 1; i < 100; ++i) assert((zombies[i].damages == std::vector<int>{1}) && zombies[i].cold);
     assert(!zombies[0].cold);
     Projectile ordinary{&crowd};
     Zombie normalTarget;
@@ -240,8 +243,8 @@ int main() {
     assert(ordinary.IsSplashDamage(&normalTarget));
     std::cout << "Passed: every active lane receives one shot from every planting row without redirection, "
                  "five/six shots per volley and uniform full-column distributions, all-lane target acquisition, inactive-lane guards and fan trajectories; single 30-damage direct hits, "
-                 "no splash against neighboring or overlapping zombies, "
-                 "legacy Scaredy bonuses ignored and Torchwood behavior; other peas unchanged.\n";
+                 "ordinary peas have no splash, Torchwood peas retain 60 damage with normal crowd-limited fire splash, "
+                 "legacy Scaredy bonuses ignored; other peas unchanged.\n";
 }
 """
 

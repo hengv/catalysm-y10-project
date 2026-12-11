@@ -435,9 +435,6 @@ void Projectile::CheckForHighGround()
 
 bool Projectile::IsSplashDamage(Zombie* theZombie)
 {
-	if ((mDamageRangeFlags & (CATACLYSM_THREEPEATER | CATACLYSM_GATLING | CATACLYSM_REPEATER)) != 0)
-		return false;
-
 	if (mProjectileType == ProjectileType::PROJECTILE_FIREBALL && theZombie && theZombie->IsFireResistant())
 		return false;
 
@@ -890,10 +887,7 @@ void Projectile::DoThreepeaterDamage(Zombie* theZombie)
 	if (!theZombie)
 		return;
 
-	const int aDirectDamage = mProjectileType == PROJECTILE_FIREBALL ? 60 : 30;
-	if (mProjectileType == PROJECTILE_FIREBALL)
-		theZombie->RemoveColdEffects();
-	theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(aDirectDamage, mScaredyPulseStacks), 0U);
+	theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(30, mScaredyPulseStacks), 0U);
 }
 
 void Projectile::DoImpact(Zombie* theZombie)
@@ -930,15 +924,14 @@ void Projectile::DoImpact(Zombie* theZombie)
 		}
 	}
 
-	if ((mDamageRangeFlags & CATACLYSM_THREEPEATER) != 0)
+	if ((mDamageRangeFlags & CATACLYSM_THREEPEATER) != 0 && mProjectileType != PROJECTILE_FIREBALL)
 	{
 		DoThreepeaterDamage(theZombie);
 	}
-	else if (theZombie && (mDamageRangeFlags & (CATACLYSM_GATLING | CATACLYSM_REPEATER)) != 0)
+	else if (theZombie && (mDamageRangeFlags & (CATACLYSM_GATLING | CATACLYSM_REPEATER)) != 0 &&
+		mProjectileType != PROJECTILE_FIREBALL)
 	{
 		const int aDamage = GetProjectileDef().mDamage;
-		if (mProjectileType == PROJECTILE_FIREBALL)
-			theZombie->RemoveColdEffects();
 		theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(aDamage, mScaredyPulseStacks), GetDamageFlags(theZombie));
 	}
 	else if (IsSplashDamage(theZombie))
@@ -1399,6 +1392,12 @@ const ProjectileDefinition& Projectile::GetProjectileDef()
 	{
 		static constexpr ProjectileDefinition aScaredyPea{PROJECTILE_PEA, 0, 10};
 		return aScaredyPea;
+	}
+
+	if ((mDamageRangeFlags & CATACLYSM_THREEPEATER) != 0 && mProjectileType == PROJECTILE_FIREBALL)
+	{
+		static constexpr ProjectileDefinition aThreepeaterFireball{PROJECTILE_FIREBALL, 0, 60};
+		return aThreepeaterFireball;
 	}
 
 	if ((mDamageRangeFlags & CATACLYSM_GATLING) != 0)
