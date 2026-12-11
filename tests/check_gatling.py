@@ -475,16 +475,18 @@ int main() {
     assert(firePea.GetProjectileDef().mDamage == 60 && firePea.IsSplashDamage(&first));
     firePea.Hit(&first);
     assert(firePea.mDead && first.health == 940 && second.health == 980 && third.health == 980 && fourth.health == 980 && !first.cold);
-    for (int marker : {Projectile::CATACLYSM_THREEPEATER,Projectile::CATACLYSM_GATLING,Projectile::CATACLYSM_REPEATER}) {
+    for (int marker : {Projectile::CATACLYSM_THREEPEATER,Projectile::CATACLYSM_GATLING,Projectile::CATACLYSM_REPEATER,
+                       Projectile::CATACLYSM_GATLING | Projectile::CATACLYSM_GATLING_SIDE}) {
+        const int damage = (marker & Projectile::CATACLYSM_GATLING_SIDE) ? 30 : 60;
         Zombie direct, edge, outside, differentLane, resistant, dead;
         edge.mX = 100; outside.mX = 101; differentLane.mRow = 1;
         resistant.fireResistant = true; dead.mDead = true;
         board.mZombies = {&direct,&edge,&outside,&differentLane,&resistant,&dead};
         Projectile fire{&board,&app}; fire.mProjectileType = PROJECTILE_FIREBALL;
         fire.mDamageRangeFlags = marker;
-        assert(fire.GetProjectileDef().mDamage == 60 && fire.IsSplashDamage(&direct));
+        assert(fire.GetProjectileDef().mDamage == damage && fire.IsSplashDamage(&direct));
         fire.Hit(&direct);
-        assert(fire.mDead && direct.health == 940 && edge.health == 980);
+        assert(fire.mDead && direct.health == 1000 - damage && edge.health == 1000 - damage / 3);
         assert(outside.health == 1000 && differentLane.health == 1000 && resistant.health == 1000 && dead.health == 1000);
         const unsigned normalFireFlags = 1U << static_cast<int>(DamageFlags::DAMAGE_HITS_SHIELD_AND_BODY);
         assert(direct.lastDamageFlags == normalFireFlags && edge.lastDamageFlags == normalFireFlags);
@@ -493,15 +495,15 @@ int main() {
         againstResistant.mProjectileType = PROJECTILE_FIREBALL; againstResistant.mDamageRangeFlags = marker;
         assert(!againstResistant.IsSplashDamage(&resistant));
         againstResistant.Hit(&resistant);
-        assert(resistant.health == 940 && resistant.lastDamageFlags == 0);
-        assert(direct.health == 940 && edge.health == 980);
+        assert(resistant.health == 1000 - damage && resistant.lastDamageFlags == 0);
+        assert(direct.health == 1000 - damage && edge.health == 1000 - damage / 3);
         std::vector<Zombie> crowd(100);
         board.mZombies.clear();
         for (auto& zombie : crowd) board.mZombies.push_back(&zombie);
         Projectile crowdedFire{&board,&app};
         crowdedFire.mProjectileType = PROJECTILE_FIREBALL; crowdedFire.mDamageRangeFlags = marker;
         crowdedFire.Hit(&crowd[0]);
-        assert(crowd[0].health == 940);
+        assert(crowd[0].health == 1000 - damage);
         for (size_t i=1; i<crowd.size(); ++i) assert(crowd[i].health == 999);
     }
     board.mZombies = {&first,&second,&third,&fourth};
@@ -545,10 +547,10 @@ int main() {
             board.mZombies = {&missed, &crossed};
             assert(diagonal.FindCollisionTarget() == &crossed);
             diagonal.Hit(&crossed);
-            assert(crossed.health == 970 && missed.health == 1000);
+            assert(crossed.health == 985 && missed.health == 1000);
             diagonal.mDead = false; diagonal.mProjectileType = PROJECTILE_FIREBALL;
             crossed.health = 1000; diagonal.Hit(&crossed);
-            assert(crossed.health == 940 && missed.health == 1000);
+            assert(crossed.health == 970 && missed.health == 1000);
         }
     }
     board.roof = false; board.pool = false; board.rowHeight = 100;
@@ -561,6 +563,11 @@ int main() {
     amplified.Hit(&boosted); assert(boosted.health == 940 && splash.health == 1000);
     amplified = gun.shots.front(); amplified.mProjectileType = PROJECTILE_FIREBALL;
     amplified.Hit(&boosted); assert(boosted.health == 820 && splash.health == 960);
+    amplified = gun.shots.front();
+    amplified.mDamageRangeFlags |= Projectile::CATACLYSM_GATLING_SIDE;
+    amplified.Hit(&boosted); assert(boosted.health == 790 && splash.health == 960);
+    amplified.mDead = false; amplified.mProjectileType = PROJECTILE_FIREBALL;
+    amplified.Hit(&boosted); assert(boosted.health == 730 && splash.health == 940);
     board.mCoins.clear();
 
     PortableSaveContext writing; writing.mReading = false;
@@ -593,7 +600,7 @@ int main() {
     draws.clear(); gun.onBoard = false; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.onBoard = true; gun.mSquished = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
-    std::cout << "Passed: Gatling fires six straight and six angled peas per burst, crosses lanes on five/six-lane lawns, leaves lawn edges, and keeps 30 damage / 60 fire damage and normal fire splash; diamond doubles direct and splash damage once; two-shot Repeater unchanged; "
+    std::cout << "Passed: Gatling fires six straight 30-damage and six angled 15-damage peas per burst, crosses lanes on five/six-lane lawns, leaves lawn edges; Torchwood deals 60 straight / 30 angled damage with normal fire splash; diamond doubles direct and splash damage once; two-shot Repeater unchanged; "
                  "60 Torchwood damage with normal fire splash, radius, armor flags, resistance and crowd cap for all three shooters; single-hit Snow Peas; Peashooter piercing preserved; "
                  "vanilla Gatling speed with or without a Twin Sunflower; "
                  "complete Repeater pairs across target loss, planting phases and save/reload; "

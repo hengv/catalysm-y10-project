@@ -1421,10 +1421,13 @@ const ProjectileDefinition& Projectile::GetProjectileDef()
 	{
 		static constexpr ProjectileDefinition aGatlingPea{PROJECTILE_PEA, 0, 30};
 		static constexpr ProjectileDefinition aGatlingFireball{PROJECTILE_FIREBALL, 0, 60};
+		static constexpr ProjectileDefinition aGatlingSidePea{PROJECTILE_PEA, 0, 15};
+		static constexpr ProjectileDefinition aGatlingSideFireball{PROJECTILE_FIREBALL, 0, 30};
+		const bool aSidePea = (mDamageRangeFlags & CATACLYSM_GATLING_SIDE) != 0;
 		if (mProjectileType == PROJECTILE_PEA)
-			return aGatlingPea;
+			return aSidePea ? aGatlingSidePea : aGatlingPea;
 		if (mProjectileType == PROJECTILE_FIREBALL)
-			return aGatlingFireball;
+			return aSidePea ? aGatlingSideFireball : aGatlingFireball;
 	}
 	else if ((mDamageRangeFlags & CATACLYSM_REPEATER) != 0)
 	{
