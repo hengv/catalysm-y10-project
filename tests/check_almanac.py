@@ -186,7 +186,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "first production counts as cycle six");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_LADDER), "without stopping to place ladders or eat plants");
     auto dolphin = Cataclysm::ZombieAlmanacDescription(ZOMBIE_DOLPHIN_RIDER);
-    Has(dolphin, "Health: 1000 HP total"); Has(dolphin, "Immune only until entering the pool");
+    Has(dolphin, "Health: 750 HP total"); Has(dolphin, "Immune only until entering the pool");
     Has(dolphin, "2x vanilla before and after jumping"); Has(dolphin, "200 plant HP/s");
     Has(dolphin, "every other living zombie");
     Has(dolphin, "exactly four tiles (320 pixels) from takeoff");

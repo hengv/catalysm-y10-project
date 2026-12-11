@@ -401,21 +401,21 @@ int main() {
     for (bool golden : {false, true}) {
         LawnApp app; Board board{&app}; Zombie z{&app, &board};
         z.golden = golden; z.TestStats();
-        assert(z.mBodyHealth == 1000 && z.mBodyMaxHealth == 1000);
+        assert(z.mBodyHealth == 750 && z.mBodyMaxHealth == 750);
         z.mInPool = false;
         for (auto phase : {PHASE_DOLPHIN_WALKING, PHASE_DOLPHIN_INTO_POOL}) {
             z.mZombiePhase = phase;
             assert(z.CataclysmDamageReductionPercent() == 100);
             assert(!z.EffectedByDamage(damageFlags));
             z.TakeDamage(9000, 0U); z.ApplyBurn(9000);
-            assert(z.mBodyHealth == 1000 && z.burns == 0);
+            assert(z.mBodyHealth == 750 && z.burns == 0);
         }
         for (auto phase : {PHASE_DOLPHIN_RIDING, PHASE_DOLPHIN_IN_JUMP, PHASE_DOLPHIN_WALKING_IN_POOL,
                            PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN}) {
             z.mZombiePhase = phase;
             assert(z.CataclysmDamageReductionPercent() == 0 && z.EffectedByDamage(damageFlags));
-            z.mBodyHealth = 1000; z.TakeDamage(100, 0U);
-            assert(z.mBodyHealth == 900);
+            z.mBodyHealth = 750; z.TakeDamage(100, 0U);
+            assert(z.mBodyHealth == 650);
         }
         z.mZombiePhase = PHASE_DOLPHIN_INTO_POOL; app.body.mLoopCount = 1;
         z.UpdateZombieDolphinRider();
@@ -445,12 +445,12 @@ int main() {
                 z.mIsEating = false;
             }
         }
-        for (int oldMax : {500, 640, 1000, 2500}) {
+        for (int oldMax : {500, 640, 750, 1000, 2500}) {
             z.mBodyMaxHealth = oldMax; z.mBodyHealth = oldMax / 2;
             Migrate(&z, &board);
-            assert(z.mBodyMaxHealth == 1000 && z.mBodyHealth == 500);
+            assert(z.mBodyMaxHealth == 750 && z.mBodyHealth == 375);
             z.mBodyHealth -= 100; Migrate(&z, &board);
-            assert(z.mBodyHealth == 400);
+            assert(z.mBodyHealth == 275);
         }
         board.adventure = false; z.mZombiePhase = PHASE_DOLPHIN_RIDING;
         z.mBodyHealth = 500; z.TestStats();
@@ -631,7 +631,7 @@ int main() {
     assert(z.mZombieHeight == HEIGHT_FALLING && z.crushed.empty());
     assert(z.mPosX == z.target.mX + 25 && z.mCataclysmJumpStart == -1);
     assert(passenger.mPosX <= z.mPosX && passenger.mPosX >= 295);
-    std::cout << "Passed: exactly 320-pixel full jumps and passenger travel from varied takeoffs and lawn edges, no walking/swimming transport, visual-only sprite correction, 1000-HP regular and Golden Dolphins, pool-entry immunity cutoff, permanent 2x movement and bites, non-compounding overlapping jumps in both update orders, airborne mower clearance, save compatibility, 50% opening slowdown, chill/freeze, Tall-nut and Golden crushing.\n";
+    std::cout << "Passed: exactly 320-pixel full jumps and passenger travel from varied takeoffs and lawn edges, no walking/swimming transport, visual-only sprite correction, 750-HP regular and Golden Dolphins, pool-entry immunity cutoff, permanent 2x movement and bites, non-compounding overlapping jumps in both update orders, airborne mower clearance, save compatibility, 50% opening slowdown, chill/freeze, Tall-nut and Golden crushing.\n";
 }
 """
 
