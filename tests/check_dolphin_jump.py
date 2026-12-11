@@ -402,7 +402,7 @@ int main() {
     for (bool golden : {false, true}) {
         LawnApp app; Board board{&app}; Zombie z{&app, &board};
         z.golden = golden; z.TestStats();
-        const int expectedHealth = golden ? 1500 : 900;
+        const int expectedHealth = golden ? 1000 : 800;
         assert(z.mBodyHealth == expectedHealth && z.mBodyMaxHealth == expectedHealth);
         z.mInPool = false;
         for (auto phase : {PHASE_DOLPHIN_WALKING, PHASE_DOLPHIN_INTO_POOL}) {
@@ -430,24 +430,24 @@ int main() {
         for (auto phase : {PHASE_DOLPHIN_WALKING, PHASE_DOLPHIN_INTO_POOL, PHASE_DOLPHIN_RIDING,
                            PHASE_DOLPHIN_WALKING_IN_POOL, PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN}) {
             z.mZombiePhase = phase;
-            assert(Cataclysm::WalkMultiplier(z) == 1.5f && Cataclysm::ChewSpeedPercent(z) == 200);
+            assert(Cataclysm::WalkMultiplier(z) == 1.2f && Cataclysm::ChewSpeedPercent(z) == 120);
             for (bool opening : {false, true}) for (bool chilled : {false, true}) {
                 z.opening = opening; z.chilled = chilled;
                 z.mPosX = 600; z.mVelX = 0.5f;
                 z.UpdateZombieWalking();
-                const float expectedDistance = 0.75f * (opening ? 0.5f : 1.0f) / (chilled ? 2 : 1);
+                const float expectedDistance = 0.6f * (opening ? 0.5f : 1.0f) / (chilled ? 2 : 1);
                 assert(std::abs(600 - z.mPosX - expectedDistance) < 0.0001f);
                 int bites = 0;
                 for (z.mZombieAge = 1; z.mZombieAge <= 200; ++z.mZombieAge) bites += BitesThisTick(z);
-                assert(bites == (opening ? 50 : 100) / (chilled ? 2 : 1));
+                assert(bites == (opening ? 30 : 60) / (chilled ? 2 : 1));
                 z.mIsEating = true;
                 z.UpdateAnimSpeed();
-                const float expectedRate = 36.0f * 2 * (opening ? 0.5f : 1.0f) / (chilled ? 2 : 1);
+                const float expectedRate = 36.0f * 1.2f * (opening ? 0.5f : 1.0f) / (chilled ? 2 : 1);
                 assert(std::abs(app.body.mAnimRate - expectedRate) < 0.0001f);
                 z.mIsEating = false;
             }
         }
-        for (int oldMax : {500, 640, 750, 900, 1000, 1500, 2500}) {
+        for (int oldMax : {500, 640, 750, 800, 900, 1000, 1500, 2500}) {
             z.mBodyMaxHealth = oldMax; z.mBodyHealth = oldMax / 2;
             Migrate(&z, &board);
             assert(z.mBodyMaxHealth == expectedHealth && z.mBodyHealth == expectedHealth / 2);
@@ -633,7 +633,7 @@ int main() {
     assert(z.mZombieHeight == HEIGHT_FALLING && z.crushed.empty());
     assert(z.mPosX == z.target.mX + 25 && z.mCataclysmJumpStart == -1);
     assert(passenger.mPosX <= z.mPosX && passenger.mPosX >= 295);
-    std::cout << "Passed: exactly 320-pixel full jumps and passenger travel from varied takeoffs and lawn edges, no walking/swimming transport, visual-only sprite correction, 900-HP regular and 1500-HP Golden Dolphins, pool-entry immunity cutoff, 1.5x movement speed and unchanged 2x bites, non-compounding overlapping jumps in both update orders, airborne mower clearance, proportional variant-aware save migration, 50% opening slowdown, chill/freeze, Tall-nut and Golden crushing.\n";
+    std::cout << "Passed: exactly 320-pixel full jumps and passenger travel from varied takeoffs and lawn edges, no walking/swimming transport, visual-only sprite correction, 800-HP regular and 1000-HP Golden Dolphins, pool-entry immunity cutoff, 1.2x movement and fractional bite rate, non-compounding overlapping jumps in both update orders, airborne mower clearance, proportional variant-aware save migration, 50% opening slowdown, chill/freeze, Tall-nut and Golden crushing.\n";
 }
 """
 
