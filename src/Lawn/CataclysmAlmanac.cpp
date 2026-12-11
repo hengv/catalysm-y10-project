@@ -50,8 +50,8 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_UMBRELLA: return "Protects its tile and the eight surrounding tiles against Bungees and basketballs.";
     case SEED_MARIGOLD: return "Produces a coin each cycle: 90% silver, 10% gold. Generates money, not sun.";
     case SEED_MELONPULT: return "Lobs melons with full direct damage and reduced splash to nearby eligible zombies in up to three lanes.";
-    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires six 30-damage peas per burst at vanilla attack speed, with no ramp or idle reset. Ordinary peas hit one zombie without piercing. Torchwood peas retain 60 direct damage and use normal fire-pea splash. Side meter shows current speed.";
-    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Produces two 50-sun pickups; every third cycle adds a rainbow sun worth 100 sun. Rainbow suns are collected automatically and deal no damage. Does not grant attack-speed, damage or production buffs.";
+    case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires 12 peas per burst: six straight, three angled upward and three downward, at vanilla attack speed with no ramp or idle reset. Angled peas travel about 8.5 degrees across lanes and leave the lawn at its edges. All ordinary peas deal 30 damage without piercing. Torchwood peas retain 60 direct damage and use normal fire-pea splash. Side meter shows attack speed, not damage amplification.";
+    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Each cycle produces two 50-sun pickups and an uncollectable purple sun. Every third cycle adds a rainbow sun worth 100 sun; every sixth adds an uncollectable red diamond. Its first production counts as cycle six, including both extras. Purple suns pulse boardwide for 15 damage per second for 10 seconds. Red diamonds immediately double all plant damage boardwide for 12 seconds without stacking. No attack-speed or production buffs.";
     case SEED_GLOOMSHROOM: return "Upgrade for Fume-shroom. Fires four close-range fumes per cycle around itself, hitting multiple eligible zombies and bypassing screen doors.";
     case SEED_CATTAIL: return "Upgrade for Lily Pad. Fires two homing spikes per cycle at eligible zombies across the lawn, including flying Balloons.";
     case SEED_WINTERMELON: return "Upgrade for Melon-pult. Adds chill to direct hits and splash; normal chill immunities remain.";
@@ -100,7 +100,8 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     case SEED_KERNELPULT: aDamage = "20 kernel / 40 butter"; aVolleyDamage = 25; break;
     case SEED_MELONPULT: case SEED_WINTERMELON:
         aDamage = "80 direct; 26 base splash"; aVolleyDamage = 80; break;
-    case SEED_GATLINGPEA: aDamage = "30 per pea; 6 peas / burst"; aVolleyDamage = 180; break;
+    case SEED_GATLINGPEA: aDamage = "30 per pea; 12 peas / burst"; aVolleyDamage = 360; break;
+    case SEED_TWINSUNFLOWER: aDamage = "15 per purple-sun pulse"; aDPS = "15 per target / active purple sun (unboosted)"; break;
     case SEED_GLOOMSHROOM: aDamage = "20 per fume; 4 / cycle"; aVolleyDamage = 80; break;
     case SEED_CATTAIL: aDamage = "20 per spike; 2 / cycle"; aVolleyDamage = 40; break;
     case SEED_CHOMPER:
@@ -139,7 +140,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
         aDPS = std::format("~{:.1f}", aBaseDPS);
         aCadence = std::format("Cycle: {:.2f}-{:.2f} s\n", (aRate - 14) / 100.0, aRate / 100.0);
         if (theSeed == SEED_GATLINGPEA)
-            aDPS += " direct (vanilla speed)";
+            aDPS += std::format(" total across all streams; {:.1f} straight, {:.1f} per angled stream (vanilla speed)", aBaseDPS / 2, aBaseDPS / 4);
         else if (theSeed == SEED_THREEPEATER) aDPS += " per shot stream; one stream per active lane";
         else if (theSeed == SEED_SPLITPEA) aDPS += std::format(" front / {:.1f} rear", aBaseDPS * 2);
         else if (theSeed == SEED_STARFRUIT) aDPS += " per star direction";
@@ -155,10 +156,10 @@ std::string PlantAlmanacDescription(SeedType theSeed)
         aResult += "Production cycle: 23.5-25 s\n";
     aResult += std::format("\nABILITY\n{}\n", anAbility);
     if (theSeed == SEED_TWINSUNFLOWER)
-        aResult += "\nRAINBOW SUN\nEvery third production cycle adds one automatically collected 100-sun rainbow pickup alongside the two normal suns. No zombie damage.\n";
+        aResult += "\nSPECIAL DROPS\nPurple sun: uncollectable, no sun value; ten 15-damage pulses once per second. Hits hostile on-board flying, submerged and underground enemies; armor applies and multiple purple suns stack.\nRainbow sun: automatically collected for 100 sun every third cycle; no damage.\nRed diamond: uncollectable, no sun or money value; 2x plant damage for 12 active seconds, including projectiles, explosions and purple suns. Multiple diamonds do not multiply the boost; it lasts while any diamond remains active. Does not change instant kills. Saving preserves cycle progress and remaining effect durations.\n";
     if (Plant::IsNocturnal(theSeed))
         aResult += "\nDAYTIME\nSleeps until awakened with Coffee Bean.\n";
-    aResult += "\nDPS GUIDE\nUnbuffed sustained damage before armor, with targets continuously available. Excludes Torchwood, extra piercing targets, and splash beyond the stated main target. Actual burst timing and target state matter.";
+    aResult += "\nDPS GUIDE\nUnbuffed sustained damage before armor, with targets continuously available. Excludes Torchwood, red-diamond damage amplification, extra piercing targets, and splash beyond the stated main target. Actual burst timing and target state matter.";
     return aResult;
 }
 

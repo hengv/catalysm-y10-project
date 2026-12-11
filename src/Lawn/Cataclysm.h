@@ -42,6 +42,7 @@ struct PlantTuning
 
 // Legacy stack fields remain readable but no longer modify damage.
 int ScaredyPulseDamage(int theDamage, uint32_t theStacks);
+int PlantDamage(const Board* theBoard, int theDamage);
 
 const PlantTuning* FindPlantTuning(SeedType theSeed);
 const PlantTuning* PlantTuningFor(const Board* theBoard, SeedType theSeed);

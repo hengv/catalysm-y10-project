@@ -64,6 +64,7 @@ harness = r"""
 #include <string>
 #include <vector>
 #define PVZP_ASSERT(condition) assert(condition)
+constexpr int MAX_GRID_SIZE_Y = 6;
 """ + block(header, "enum PlantOnBungeeState :") + ";\n" + block(header, "enum PlantState :") + ";\n" + block(header, "enum PlantWeapon :") + r""";
 struct Rect { int mX, mY, mWidth, mHeight; };
 int GetRectOverlap(Rect a, Rect b) {
@@ -87,6 +88,12 @@ std::string meterText;
 constexpr int FONT_TINYBOLD = 0;
 void PvzpDrawString(Graphics*, std::string text, int, int, int, Color, int) { meterText = text; }
 struct Plant;
+struct Projectile;
+struct Coin {
+    CoinType mType = COIN_RED_DIAMOND;
+    bool mDead = false, mIsBeingCollected = false;
+    int mCoinAge = 0;
+};
 struct Zombie {
     bool mDead = false, eligible = true, cold = true, fireResistant = false;
     int mX = 0, mRow = 2, health = 1000, hits = 0;
@@ -106,6 +113,15 @@ struct Board {
     bool target = true;
     std::vector<Plant*> mPlants;
     std::vector<Zombie*> mZombies;
+    std::vector<Coin*> mCoins;
+    std::vector<Projectile> sidePeas;
+    bool pool = false, roof = false;
+    int rowHeight = 100;
+    float GetPosYBasedOnRow(float x, int row) {
+        return 80 + row * rowHeight + (roof && x < 440 ? (440 - x) * 0.25f : 0);
+    }
+    bool RowCanHaveZombies(int row) { return row >= 0 && row < (pool ? 6 : 5); }
+    Projectile* AddProjectile(int, int, int, int, ProjectileType);
     int ZombieGetID(Zombie* zombie) {
         return static_cast<int>(std::find(mZombies.begin(), mZombies.end(), zombie) - mZombies.begin()) + 1;
     }
@@ -143,7 +159,7 @@ const PlantTuning* PlantTuningFor(const Board* board, SeedType seed) {
     return board->world != 0 && seed == SEED_REPEATER ? &repeater : nullptr;
 }
 bool IsDay(const Board*) { return false; }
-""" + block(tuning, "int ScaredyPulseDamage(") + r"""
+""" + block(tuning, "int ScaredyPulseDamage(") + block(tuning, "int PlantDamage(") + r"""
 }
 """ + block(projectile_header, "class ProjectileDefinition") + ";\n" + block(projectile, "constinit const ProjectileDefinition gProjectileDefinition[]") + r""";
 struct Projectile {
@@ -151,11 +167,17 @@ struct Projectile {
     Board* mBoard;
     App* mApp;
     int mDamageRangeFlags = 0, mTargetZombieID = 0, mFirstPiercedZombieID = 0, mRow = 2, mRenderOrder = 0, mProjectileAge = 0;
-    float mPosX = 0, mPosY = 0, mPosZ = 0, mVelX = 1;
+    float mPosX = 0, mPosY = 0, mPosZ = 0, mVelX = 1, mVelY = 0, mShadowY = 0;
     uint32_t mScaredyPulseStacks = 0;
     ProjectileType mProjectileType = PROJECTILE_PEA;
     ProjectileMotion mMotionType = MOTION_STRAIGHT;
     bool mDead = false;
+    void Die() { mDead = true; }
+    void StepSidePea() {
+        if (false) {}
+""" + block(block(projectile, "void Projectile::UpdateNormalMotion()"),
+            "else if ((mDamageRangeFlags & CATACLYSM_GATLING_SIDE)") + r"""
+    }
     bool PeaAboutToHitTorchwood() { return false; }
     Rect GetProjectileRect() { return {static_cast<int>(mPosX),0,100,20}; }
     Zombie* FindCollisionTarget();
@@ -171,6 +193,14 @@ struct Projectile {
         mDead = true;
     }
 };
+Projectile* Board::AddProjectile(int x, int y, int order, int row, ProjectileType type) {
+    sidePeas.push_back(Projectile{this, nullptr});
+    auto& pea = sidePeas.back();
+    pea.mPosX = x; pea.mPosY = y; pea.mRow = row;
+    pea.mShadowY = GetPosYBasedOnRow(x, row) + 67;
+    pea.mRenderOrder = order; pea.mProjectileType = type;
+    return &pea;
+}
 """ + "\n".join(block(projectile, marker) for marker in (
     "Zombie* Projectile::FindCollisionTarget()", "bool Projectile::IsSplashDamage(",
     "unsigned int Projectile::GetDamageFlags(", "bool Projectile::IsZombieHitBySplash(",
@@ -207,6 +237,7 @@ struct Plant {
     void EndBlink() {}
     void PlayBodyReanim(const char*, ReanimLoopType, int, float) {}
     unsigned GetDamageRangeFlags(PlantWeapon) { return 1; }
+    void FireGatlingSidePeas(const Projectile&);
     void Fire(Zombie*, int, PlantWeapon thePlantWeapon) {
         shots.push_back(Projectile{mBoard, mApp});
         shotTicks.push_back(realTicks);
@@ -232,7 +263,7 @@ struct Plant {
         for (int i=0; i<ticks; ++i) UpdateShooter();
     }
 };
-""" + block(plant, "bool Plant::FindTargetAndFire(").replace(
+""" + block(plant, "void Plant::FireGatlingSidePeas(") + block(plant, "bool Plant::FindTargetAndFire(").replace(
     "\treturn true;", "\t++mLaunches;\n\treturn true;") + \
     "\n".join(block(plant, marker) for marker in (
     "uint32_t Plant::AttackSpeedUnits() const",
@@ -266,6 +297,13 @@ int main() {
     gun.mShootingCounter = 100;
     for (int i=0; i<100; ++i) gun.UpdateShooting();
     assert(gun.shots.size() == 6);
+    assert(board.sidePeas.size() == 6);
+    for (int i = 0; i < 6; ++i) {
+        const auto& side = board.sidePeas[i];
+        assert(side.mVelY == (i % 2 == 0 ? -0.5f : 0.5f));
+        assert(side.mDamageRangeFlags & Projectile::CATACLYSM_GATLING_SIDE);
+        assert(side.mDamageRangeFlags & Projectile::CATACLYSM_GATLING);
+    }
     assert(gun.mShootingCounter == 0);
     assert(gun.mGatlingIdleTicks == 500);
     for (const auto& shot : gun.shots) {
@@ -486,6 +524,45 @@ int main() {
     legacyPea.mProjectileType = PROJECTILE_FIREBALL;
     assert(legacyPea.GetProjectileDef().mDamage == 40);
 
+    for (int height : {85, 100}) for (bool roof : {false, true}) {
+        board.rowHeight = height; board.roof = roof; board.pool = height == 85 && !roof;
+        for (int row = 0; row < (board.pool ? 6 : 5); ++row) for (int direction : {-1, 1}) {
+            Projectile diagonal{&board, &app};
+            diagonal.mDamageRangeFlags = Projectile::CATACLYSM_GATLING | Projectile::CATACLYSM_GATLING_SIDE | 1;
+            diagonal.mRow = row; diagonal.mPosX = 440; diagonal.mPosY = 80 + row * height;
+            diagonal.mShadowY = board.GetPosYBasedOnRow(440, row) + 67;
+            diagonal.mVelY = direction * 0.5f;
+            for (int tick = 0; tick < height * 2; ++tick) diagonal.StepSidePea();
+            const int expectedRow = row + direction;
+            if (expectedRow < 0 || !board.RowCanHaveZombies(expectedRow)) {
+                assert(diagonal.mDead); continue;
+            }
+            assert(!diagonal.mDead && diagonal.mRow == expectedRow);
+            assert(std::abs(diagonal.mPosY - (80 + row * height + direction * height)) < 0.01f);
+            Zombie crossed, missed;
+            crossed.mRow = expectedRow; crossed.mX = diagonal.mPosX;
+            missed.mRow = row; missed.mX = diagonal.mPosX;
+            board.mZombies = {&missed, &crossed};
+            assert(diagonal.FindCollisionTarget() == &crossed);
+            diagonal.Hit(&crossed);
+            assert(crossed.health == 970 && missed.health == 1000);
+            diagonal.mDead = false; diagonal.mProjectileType = PROJECTILE_FIREBALL;
+            crossed.health = 1000; diagonal.Hit(&crossed);
+            assert(crossed.health == 940 && missed.health == 1000);
+        }
+    }
+    board.roof = false; board.pool = false; board.rowHeight = 100;
+    Coin diamond;
+    board.mCoins = {&diamond};
+    Zombie boosted, splash;
+    boosted.mX = 0; splash.mX = 10;
+    board.mZombies = {&boosted, &splash};
+    Projectile amplified = gun.shots.front();
+    amplified.Hit(&boosted); assert(boosted.health == 940 && splash.health == 1000);
+    amplified = gun.shots.front(); amplified.mProjectileType = PROJECTILE_FIREBALL;
+    amplified.Hit(&boosted); assert(boosted.health == 820 && splash.health == 960);
+    board.mCoins.clear();
+
     PortableSaveContext writing; writing.mReading = false;
     gun.mGatlingFireTicks = 999; gun.mGatlingIdleTicks = 123;
     SyncGatling(writing,gun);
@@ -516,7 +593,7 @@ int main() {
     draws.clear(); gun.onBoard = false; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.onBoard = true; gun.mSquished = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
-    std::cout << "Passed: six-shot Gatling and two-shot Repeater deal 30 damage per pea without piercing; "
+    std::cout << "Passed: Gatling fires six straight and six angled peas per burst, crosses lanes on five/six-lane lawns, leaves lawn edges, and keeps 30 damage / 60 fire damage and normal fire splash; diamond doubles direct and splash damage once; two-shot Repeater unchanged; "
                  "60 Torchwood damage with normal fire splash, radius, armor flags, resistance and crowd cap for all three shooters; single-hit Snow Peas; Peashooter piercing preserved; "
                  "vanilla Gatling speed with or without a Twin Sunflower; "
                  "complete Repeater pairs across target loss, planting phases and save/reload; "

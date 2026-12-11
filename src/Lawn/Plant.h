@@ -26,6 +26,8 @@
 #include <vector>
 #include "GameObject.h"
 
+class Projectile;
+
 constexpr const int MAX_MAGNET_ITEMS = 5;
 
 enum PlantSubClass : int32_t
@@ -228,7 +230,7 @@ public:
 	};
 	std::vector<ScaredyPulseSource> mScaredyPulseSources;
 	ZombieID                mKelpExtraTargetIDs[2] = {ZOMBIEID_NULL, ZOMBIEID_NULL};
-	uint32_t                mTwinSunProductionCount = 0;
+	uint32_t                mTwinSunProductionCount = 5;
 	// Retained for compatibility with saved plants from the acceleration version.
 	uint32_t                mGatlingFireTicks = 0;
 	uint32_t                mGatlingIdleTicks = GATLING_IDLE_RESET_TICKS;
@@ -289,6 +291,7 @@ public:
 	void                    UpdateGraveBuster();
 	PvzpParticleSystem*      AddAttachedParticle(int thePosX, int thePosY, int theRenderPosition, ParticleEffect theEffect);
 	void                    GetPeaHeadOffset(int& theOffsetX, int& theOffsetY);
+	void                    FireGatlingSidePeas(const Projectile& theProjectile);
 	bool         MakesSun() const;
 	static void             DrawSeedType(Graphics* g, SeedType theSeedType, SeedType theImitaterType, DrawVariation theDrawVariation, float thePosX, float thePosY);
 	void                    KillAllPlantsNearDoom();

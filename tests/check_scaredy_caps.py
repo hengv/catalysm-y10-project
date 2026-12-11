@@ -139,6 +139,7 @@ Plant* Plants::DataArrayTryToGet(uint32_t id) {
 }
 uint32_t Plants::DataArrayGetID(Plant* plant) { return plant->id; }
 namespace Cataclysm {
+int PlantDamage(const Board*, int damage) { return damage; }
 const World& ForBoard(const Board*) {
     static const World world{1, 100, 100, 100, 150, 15};
     return world;
@@ -200,6 +201,7 @@ void SetBit(unsigned& flags, int bit, bool set) {
 struct Projectile {
 """ + "\n".join(line for line in projectile_header.splitlines() if "static constexpr int CATACLYSM_" in line) + r"""
     LawnApp* mApp;
+    Board* mBoard = nullptr;
     int mDamageRangeFlags = 1, mRenderOrder = 0, mHitTorchwoodGridX = -1;
     uint32_t mScaredyPulseStacks = 0;
     float mPosX = 0, mPosY = 0, mVelX = 3.33f;

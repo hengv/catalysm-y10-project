@@ -2,6 +2,7 @@
 #include "Board.h"
 #include "LawnApp.h"
 #include "Zombie.h"
+#include "Coin.h"
 #include "Common.h"
 
 #include <algorithm>
@@ -13,6 +14,20 @@ namespace Cataclysm
 {
 int ScaredyPulseDamage(int theDamage, uint32_t)
 {
+    return theDamage;
+}
+
+int PlantDamage(const Board* theBoard, int theDamage)
+{
+    if (theBoard && theDamage > 0)
+    {
+        for (const Coin* aCoin : theBoard->mCoins)
+        {
+            if (aCoin->mType == COIN_RED_DIAMOND && !aCoin->mDead &&
+                aCoin->mCoinAge < 1200 && !aCoin->mIsBeingCollected)
+                return static_cast<int>(std::min<int64_t>(static_cast<int64_t>(theDamage) * 2, std::numeric_limits<int>::max()));
+        }
+    }
     return theDamage;
 }
 
@@ -78,7 +93,7 @@ constexpr auto PLANTS = [] {
     aPlants[SEED_MARIGOLD]       = { 50, 1350,  425, 1875};
     aPlants[SEED_MELONPULT]      = {275,  675,  550, 230};
     aPlants[SEED_GATLINGPEA]     = {225, 2850,  625, 135, 5};
-    aPlants[SEED_TWINSUNFLOWER]  = {125, 2800,  550, 1850, 0, "Produces 100 sun per drop."};
+    aPlants[SEED_TWINSUNFLOWER]  = {250, 2800,  550, 1850, 0, "Produces two normal suns and one purple sun per cycle; every third adds rainbow sun, every sixth a red damage diamond. Starts on cycle six."};
     aPlants[SEED_GLOOMSHROOM]    = {150, 2800,  650, 200, 0, "Each fume hits for 28 damage."};
     aPlants[SEED_CATTAIL]        = {200, 2750,  550, 130};
     aPlants[SEED_WINTERMELON]    = {175, 3000,  650, 220};

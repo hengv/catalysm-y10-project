@@ -167,8 +167,8 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUFFSHROOM), "gain 25 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TANGLEKELP), "Recharge: 20 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "Recharge: 50 s");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "125.9 direct (vanilla speed)");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "30 per pea; 6 peas / burst");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "251.7 total across all streams; 125.9 straight, 62.9 per angled stream");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "30 per pea; 12 peas / burst");
     Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "Cost: 550 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "every active lane, regardless of planting row");
     Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "Inactive rows are skipped, not redirected");
@@ -180,9 +180,10 @@ int main() {
     }
     assert(std::abs(DPS(SEED_THREEPEATER) - 30 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "rainbow sun worth 100 sun");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Damage: None (support)");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 125 sun");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Does not grant attack-speed, damage or production buffs");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "15 per purple-sun pulse");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 250 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "12 seconds without stacking");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "first production counts as cycle six");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_LADDER), "without stopping to place ladders or eat plants");
     auto dolphin = Cataclysm::ZombieAlmanacDescription(ZOMBIE_DOLPHIN_RIDER);
     Has(dolphin, "Health: 1000 HP total"); Has(dolphin, "Immune only until entering the pool");

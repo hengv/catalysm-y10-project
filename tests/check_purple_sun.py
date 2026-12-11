@@ -10,6 +10,8 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = (root / "src/Lawn/Coin.cpp").read_text()
 save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
+tuning = (root / "src/Lawn/Cataclysm.cpp").read_text()
+plant = (root / "src/Lawn/Plant.cpp").read_text()
 
 
 def block(text, marker):
@@ -26,6 +28,7 @@ def block(text, marker):
 collect = block(source, "void Coin::Collect()")
 collect_guard = collect[collect.index("\tif ("):collect.index("\tmCollectX =")]
 score = block(source, "void Coin::ScoreCoin()")
+score_guard = score[score.index("\tif (IsTimedEffect())"):score.index("\tDie();")]
 score_sun = block(score, "if (IsSun())")
 harness = r"""
 #include "ConstEnums.h"
@@ -33,6 +36,7 @@ harness = r"""
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <vector>
 constexpr int BOARD_WIDTH = 800, BOARD_HEIGHT = 600;
 struct Rect {
@@ -64,7 +68,11 @@ struct Zombie {
     bool IsDeadOrDying() { return dying || mDead; }
     bool IsOnBoard() { return onBoard; }
     void TakeDamage(int damage, unsigned flags) {
-        assert(false);
+        assert(flags == 0);
+        ++hits;
+        const int absorbed = std::min(armor, damage);
+        armor -= absorbed;
+        health -= damage - absorbed;
     }
 };
 struct CutScene { bool ShouldRunUpsellBoard() { return false; } };
@@ -102,6 +110,7 @@ struct App {
 namespace Cataclysm {
     struct World { int number = 1; };
     World ForBoard(Board*) { return {}; }
+    int PlantDamage(const Board*, int);
 }
 struct HitResult {
     void* mObject = nullptr;
@@ -118,6 +127,8 @@ struct Coin {
     float mPosX = 400, mPosY = 200, mVelX = 0, mVelY = -2, mScale = 1, mCollectionDistance = 0;
     AttachmentID mAttachmentID = ATTACHMENTID_NULL;
     bool IsSun();
+    bool IsTimedEffect() const;
+    void UpdateTimedEffect();
     bool IsMoney() { return mType == COIN_SILVER || mType == COIN_GOLD || mType == COIN_DIAMOND; }
     bool IsLevelAward() { return false; }
     bool IsPresentWithAdvice() { return false; }
@@ -141,14 +152,23 @@ struct Coin {
         ++collects; mIsBeingCollected = true; mFadeCount = 0;
     }
     void ScoreCoin() {
+""" + score_guard + r"""
         Die();
 """ + score_sun + r"""
         ++scores;
     }
 };
+struct Plant {
+    Board* mBoard;
+    uint32_t mScaredyPulseStacks = 0;
+    int DamageWithScaredyPulse(int) const;
+};
 """
+harness += "\nnamespace Cataclysm {\n" + block(tuning, "int PlantDamage(") + \
+    block(tuning, "int ScaredyPulseDamage(") + "\n}\n" + block(plant, "int Plant::DamageWithScaredyPulse(")
 harness += "\n".join(block(source, marker) for marker in (
-    "bool Coin::IsSun()", "void Coin::Update()", "int Coin::GetSunValue()",
+    "bool Coin::IsSun()", "bool Coin::IsTimedEffect() const", "void Coin::UpdateTimedEffect()",
+    "void Coin::Update()", "int Coin::GetSunValue()",
     "void Coin::UpdateFall()", "int Coin::GetDisappearTime()", "Color Coin::GetColor()",
     "void Coin::TryAutoCollectAfterLevelAward()", "void Coin::MouseDown(",
     "bool Coin::MouseHitTest(",
@@ -198,14 +218,85 @@ int main() {
     rainbow.mIsBeingCollected = true; rainbow.mCoinAge = 250;
     board.mCoins = {&legacy, &rainbow};
     RestoreCoins(&board);
-    assert(legacy.mType == COIN_RAINBOW_SUN && legacy.mCoinAge == 137 && !legacy.mDead);
+    assert(legacy.mType == COIN_PURPLE_SUN && legacy.mCoinAge == 137 && !legacy.mDead);
     assert(legacy.mApp == &app && legacy.mBoard == &board);
     assert(!rainbow.mDead && rainbow.mIsBeingCollected && rainbow.mCoinAge == 250);
     legacy.Update();
-    assert(legacy.collects == 1 && zombie.hits == 0);
+    assert(legacy.collects == 0 && zombie.hits == 0);
     legacy.ScoreCoin();
     rainbow.ScoreCoin();
-    assert(board.sun == 300);
+    assert(board.sun == 200 && !legacy.mDead);
+    board.mCoins.clear();
+
+    for (bool boosted : {false,true}) {
+        Zombie normal, flying, submerged, underground, dead, dying, friendly, outside, cutscene;
+        dead.mDead = true; dying.dying = true; friendly.mMindControlled = true;
+        outside.x = 900; cutscene.onBoard = false;
+        flying.type = ZOMBIE_BALLOON; submerged.type = ZOMBIE_SNORKEL; underground.type = ZOMBIE_DIGGER;
+        board.mZombies = {&normal,&flying,&submerged,&underground,&dead,&dying,&friendly,&outside,&cutscene};
+        Coin purple{&app,&board}, diamond{&app,&board};
+        purple.mType = COIN_PURPLE_SUN; diamond.mType = COIN_RED_DIAMOND;
+        board.mCoins = boosted ? std::vector<Coin*>{&diamond,&purple} : std::vector<Coin*>{&purple};
+        assert(purple.GetSunValue() == 0 && !purple.MouseHitTest(420,220,&hit));
+        purple.MouseDown(400,200,1); purple.Collect(); purple.ScoreCoin(); purple.TryAutoCollectAfterLevelAward();
+        assert(!purple.mDead && purple.collects == 0 && purple.scores == 0);
+        const auto color = purple.GetColor();
+        assert(color.mBlue > color.mRed && color.mRed > color.mGreen);
+        for (int tick = 1; tick <= 1000; ++tick) {
+            purple.Update();
+            const int pulses = tick / 100;
+            for (Zombie* target : {&normal,&flying,&submerged,&underground}) {
+                assert(target->hits == pulses && target->armor == 1000 - pulses * (boosted ? 30 : 15));
+                assert(target->health == 1000);
+            }
+            assert(purple.mDead == (tick == 1000) && purple.collects == 0);
+        }
+        purple.Update();
+        assert(purple.mCoinAge == 1000 && normal.hits == 10);
+        for (Zombie* excluded : {&dead,&dying,&friendly,&outside,&cutscene}) assert(excluded->hits == 0);
+    }
+
+    Coin diamond{&app,&board}, overlap{&app,&board};
+    diamond.mType = overlap.mType = COIN_RED_DIAMOND;
+    board.mCoins = {&diamond,&overlap};
+    Plant attacker{&board};
+    assert(attacker.DamageWithScaredyPulse(1800) == 3600);
+    assert(attacker.DamageWithScaredyPulse(30) == 60);
+    assert(Cataclysm::PlantDamage(&board,0) == 0 && Cataclysm::PlantDamage(&board,-1) == -1);
+    assert(Cataclysm::PlantDamage(nullptr,30) == 30);
+    assert(Cataclysm::PlantDamage(&board,std::numeric_limits<int>::max()) == std::numeric_limits<int>::max());
+    diamond.MouseDown(400,200,1); diamond.Collect(); diamond.ScoreCoin(); diamond.TryAutoCollectAfterLevelAward();
+    assert(!diamond.mDead && diamond.collects == 0 && diamond.scores == 0 && diamond.GetSunValue() == 0);
+    assert(!diamond.IsMoney() && !diamond.IsSun() && !diamond.MouseHitTest(420,220,&hit));
+    const Color red = diamond.GetColor(); assert(red.mRed == 255 && red.mGreen < 100 && red.mBlue < 100);
+    for (Coin* effect : {&diamond,&legacy}) {
+        const int age = effect->mCoinAge;
+        board.mPaused = true; effect->Update(); board.mPaused = false;
+        board.award = true; effect->Update(); board.award = false;
+        for (GameScenes scene : {SCENE_AWARD, SCENE_MENU}) {
+            app.mGameScene = scene; effect->Update();
+        }
+        app.mGameScene = SCENE_PLAYING;
+        assert(effect->mCoinAge == age && !effect->mDead);
+    }
+    // Both restored effects keep their remaining duration instead of restarting.
+    diamond.mCoinAge = 600; legacy.mCoinAge = 999;
+    board.mCoins = {&diamond,&legacy}; RestoreCoins(&board);
+    assert(diamond.mCoinAge == 600 && legacy.mCoinAge == 999);
+    board.mZombies.clear();
+    legacy.Update(); assert(legacy.mDead && legacy.mCoinAge == 1000);
+    for (int tick = 601; tick < 1200; ++tick) {
+        diamond.Update();
+        assert(!diamond.mDead && diamond.mCoinAge == tick);
+        assert(Cataclysm::PlantDamage(&board,30) == 60);
+    }
+    diamond.Update();
+    assert(diamond.mDead && diamond.mCoinAge == 1200 && Cataclysm::PlantDamage(&board,30) == 30);
+    diamond.Update(); assert(diamond.mCoinAge == 1200);
+    overlap.mCoinAge = 1199; board.mCoins.push_back(&overlap);
+    assert(Cataclysm::PlantDamage(&board,30) == 60);
+    overlap.mCoinAge = 1200; assert(Cataclysm::PlantDamage(&board,30) == 30);
+    board.mCoins.clear();
     app.mGameMode = GAMEMODE_VASEBREAKER_VERSUS;
     for (int row = 0; row < 6; ++row) {
         Coin owned{&app, &board}; owned.mRow = row;
@@ -214,11 +305,11 @@ int main() {
         owned.ScoreCoin();
         assert(board.challenge.sun[row / 3] == before + 100);
         assert(board.challenge.sun[1 - row / 3] == otherBefore);
-        assert(board.sun == 300);
+        assert(board.sun == 200);
     }
     std::cout << "Passed: rainbow suns auto-collect once, support clicks and end-level collection, "
                  "cycle colors, grant 100 sun without damaging zombies, credit the owning versus player, "
-                 "and survive save restoration while replacing legacy purple suns.\n";
+                 "and survive save restoration; purple suns pulse for 15 damage once/second for 10 seconds, honor armor and target eligibility; uncollectable red diamonds double plant damage without stacking for exactly 12 active seconds, pause and resume correctly.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="purple-sun-test-") as directory:

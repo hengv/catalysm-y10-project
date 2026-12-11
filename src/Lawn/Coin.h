@@ -70,6 +70,8 @@ public:
 	void                    Die();
 	void                    StartFade();
 	void                    Update();
+	void                    UpdateTimedEffect();
+	bool                    IsTimedEffect() const;
 	void                    Draw(Graphics* g);
 	void                    Collect();
 	int          GetSunValue();

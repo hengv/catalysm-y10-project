@@ -2405,7 +2405,7 @@ void Zombie::UpdateZombieGargantuar()
 				{
 					if (aPlant->mSeedType == SeedType::SEED_SPIKEROCK)
 					{
-						TakeDamage(20, 32U);
+						TakeDamage(Cataclysm::PlantDamage(mBoard, 20), 32U);
 						aPlant->SpikeRockTakeDamage();
 						if (aPlant->mPlantHealth <= 0)
 						{

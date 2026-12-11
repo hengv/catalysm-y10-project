@@ -88,6 +88,7 @@ struct Board {
     float GetPosYBasedOnRow(int, int row) { return row * rowHeight; }
 };
 namespace Cataclysm {
+int PlantDamage(const Board*, int damage) { return damage; }
 """ + block(tuning, "int ScaredyPulseDamage(") + r"""
 }
 struct ProjectileDefinition { int mDamage = 20; };
@@ -132,6 +133,7 @@ struct Plant {
         return mBoard->target[row] ? &zombie : nullptr;
     }
     unsigned GetDamageRangeFlags(PlantWeapon) { return 1; }
+    void FireGatlingSidePeas(const Projectile&) { assert(false); }
     void Fire(Zombie*, int theRow, PlantWeapon thePlantWeapon) {
         fired.push_back(Projectile{mBoard});
         Projectile* aProjectile = &fired.back();

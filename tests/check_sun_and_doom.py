@@ -39,7 +39,7 @@ harness = r"""
 #include <vector>
 
 enum CoinType { COIN_SUN, COIN_SMALLSUN, COIN_LARGESUN, COIN_RAINBOW_SUN,
-                COIN_SILVER, COIN_GOLD, COIN_DIAMOND, COIN_USABLE_SEED_PACKET, COIN_PURPLE_SUN };
+                COIN_SILVER, COIN_GOLD, COIN_DIAMOND, COIN_USABLE_SEED_PACKET, COIN_PURPLE_SUN, COIN_RED_DIAMOND };
 enum class GameScenes { SCENE_PLAYING, SCENE_AWARD, SCENE_MENU };
 enum class AttachmentID { ATTACHMENTID_NULL };
 enum class SeedType { SEED_DOOMSHROOM, SEED_CHERRYBOMB };
@@ -96,6 +96,8 @@ struct Coin {
     float mPosX = 0, mPosY = 0, mScale = 1;
     AttachmentID mAttachmentID = AttachmentID::ATTACHMENTID_NULL;
     bool IsSun();
+    bool IsTimedEffect() const;
+    void UpdateTimedEffect() { assert(false); }
     void Update();
     int GetColor() { return 0; }
     void PlayCollectSound() { ++sounds; }

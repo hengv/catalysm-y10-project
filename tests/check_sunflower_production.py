@@ -24,6 +24,8 @@ def block(text, marker):
     return text[start:end]
 
 
+twin_default = next(line for line in header.splitlines() if "uint32_t" in line and "mTwinSunProductionCount =" in line)
+twin_initialize = next(line for line in source.splitlines() if "mTwinSunProductionCount =" in line)
 harness = r"""
 #include "Lawn/Cataclysm.h"
 #include <algorithm>
@@ -70,11 +72,15 @@ struct Plant {
     PlantState mState = STATE_READY;
     int mStateCountdown = 0, mLaunchCounter = 2500, mLaunchRate = 2500;
     int mEatenFlashCountdown = 0, mX = 0, mY = 0;
-   uint32_t mTwinSunProductionCount = 0, mScaredyPulseStacks = 0;
+""" + twin_default + r"""
+   uint32_t mScaredyPulseStacks = 0;
    bool mIsOnBoard = true, mDead = false, mSquished = false;
    int mPlantHealth = 300;
    PlantOnBungeeState mOnBungeeState = NOT_ON_BUNGEE;
     bool inPlay = true;
+    void InitializeProductionState() {
+""" + twin_initialize + r"""
+    }
     bool IsInPlay() { return inPlay; }
    bool MakesSun() const;
    uint32_t AttackSpeedUnits() const;
@@ -130,24 +136,39 @@ int main() {
         assert(board.drops.size() == 2002);
     }
     Plant twin{&app, &board}; twin.mSeedType = SEED_TWINSUNFLOWER;
+    twin.InitializeProductionState();
     board.drops.clear(); twin.UpdateProductionPlant(2500);
-    assert(board.drops.size() == 2 && board.drops[0] == COIN_SUN && board.drops[1] == COIN_SUN);
+    assert((board.drops == std::vector<CoinType>{COIN_SUN, COIN_SUN, COIN_PURPLE_SUN, COIN_RAINBOW_SUN, COIN_RED_DIAMOND}));
+    assert(twin.mTwinSunProductionCount == 0);
     twin.UpdateProductionPlant(2500);
-    assert(board.drops.size() == 4 && twin.mTwinSunProductionCount == 2);
+    assert(board.drops.size() == 8 && twin.mTwinSunProductionCount == 1 && board.drops.back() == COIN_PURPLE_SUN);
     PortableSaveContext writer; writer.mReading = false; SyncTwin(writer, twin);
     Plant resumed{&app, &board}; resumed.mSeedType = SEED_TWINSUNFLOWER;
     PortableSaveContext reader; reader.reader.values = writer.output; SyncTwin(reader, resumed);
     resumed.UpdateProductionPlant(2500);
-    assert(board.drops.size() == 7 && board.drops[6] == COIN_RAINBOW_SUN);
-    assert(resumed.mTwinSunProductionCount == 0);
+    assert(board.drops.size() == 11 && board.drops.back() == COIN_PURPLE_SUN);
+    assert(resumed.mTwinSunProductionCount == 2);
     resumed.UpdateProductionPlant(7500);
-    assert(board.drops.size() == 14 && board.drops[13] == COIN_RAINBOW_SUN);
+    assert(board.drops.size() == 21 && resumed.mTwinSunProductionCount == 5);
+    resumed.UpdateProductionPlant(2500);
+    assert(board.drops.size() == 26 && board.drops.back() == COIN_RED_DIAMOND);
     Plant fresh{&app, &board}; fresh.mSeedType = SEED_TWINSUNFLOWER;
     fresh.UpdateProductionPlant(2500);
-    assert(board.drops.size() == 16 && fresh.mTwinSunProductionCount == 1);
+    assert(board.drops.size() == 31 && fresh.mTwinSunProductionCount == 0);
     PortableSaveContext old; SyncTwin(old, fresh);
-    assert(!old.mFailed && fresh.mTwinSunProductionCount == 1);
-    PortableSaveContext invalid; invalid.reader.values = {3};
+    assert(!old.mFailed && fresh.mTwinSunProductionCount == 0);
+    for (uint32_t count = 0; count < 6; ++count) {
+        Plant saved{&app,&board}; saved.mSeedType = SEED_TWINSUNFLOWER;
+        saved.mTwinSunProductionCount = count;
+        PortableSaveContext out; out.mReading = false; SyncTwin(out,saved);
+        Plant restored{&app,&board}; restored.mSeedType = SEED_TWINSUNFLOWER;
+        PortableSaveContext in; in.reader.values = out.output; SyncTwin(in,restored);
+        board.drops.clear(); restored.UpdateProductionPlant(2500);
+        const uint32_t next = (count + 1) % 6;
+        assert(!in.mFailed && restored.mTwinSunProductionCount == next);
+        assert(board.drops.size() == 3 + (next % 3 == 0) + (next == 0));
+    }
+    PortableSaveContext invalid; invalid.reader.values = {6};
     SyncTwin(invalid, fresh); assert(invalid.mFailed);
     Plant attacker{&app, &board}; attacker.mSeedType = SEED_PEASHOOTER;
     board.mPlants = {&twin, &resumed};
@@ -160,8 +181,8 @@ int main() {
         assert(attacker.AttackSpeedUnits() == 200);
     }
     std::cout << "Passed: normal/Imitater Sunflower production and stop guards; "
-                 "Twins keep two normal suns, add rainbow every third cycle per plant, "
-                 "persist cycle progress, and do not boost attacks or sun production.\n";
+                 "Twins produce two normal suns and one purple, add rainbow every third cycle and red diamond every sixth, start on cycle six, "
+                 "persist cycle progress, and do not boost attack or production speed.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="sunflower-production-test-") as directory:

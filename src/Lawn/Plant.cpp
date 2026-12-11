@@ -90,7 +90,7 @@ constinit const PlantDefinition gPlantDefs[SeedType::NUM_SEED_TYPES] = {
 	{ .mSeedType = SeedType::SEED_MARIGOLD,          .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_MARIGOLD,      .mPacketIndex = 24, .mSeedCost = 50,  .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 2500, .mPlantName = "MARIGOLD" },
 	{ .mSeedType = SeedType::SEED_MELONPULT,         .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_MELONPULT,     .mPacketIndex = 14, .mSeedCost = 300, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 300,  .mPlantName = "MELON_PULT" },
 	{ .mSeedType = SeedType::SEED_GATLINGPEA,        .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_GATLINGPEA,    .mPacketIndex = 5,  .mSeedCost = 275, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "GATLING_PEA" },
-	{ .mSeedType = SeedType::SEED_TWINSUNFLOWER,     .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_TWIN_SUNFLOWER,.mPacketIndex = 1,  .mSeedCost = 125, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 2500, .mPlantName = "TWIN_SUNFLOWER" },
+	{ .mSeedType = SeedType::SEED_TWINSUNFLOWER,     .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_TWIN_SUNFLOWER,.mPacketIndex = 1,  .mSeedCost = 250, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 2500, .mPlantName = "TWIN_SUNFLOWER" },
 	{ .mSeedType = SeedType::SEED_GLOOMSHROOM,       .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_GLOOMSHROOM,   .mPacketIndex = 27, .mSeedCost = 150, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 200,  .mPlantName = "GLOOM_SHROOM" },
 	{ .mSeedType = SeedType::SEED_CATTAIL,           .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_CATTAIL,       .mPacketIndex = 27, .mSeedCost = 225, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "CATTAIL" },
 	{ .mSeedType = SeedType::SEED_WINTERMELON,       .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_WINTER_MELON,  .mPacketIndex = 27, .mSeedCost = 200, .mRefreshTime = 5000,   .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 300,  .mPlantName = "WINTER_MELON" },
@@ -138,7 +138,7 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 	mAttackAnimationRate = ATTACK_RATE_SCALE;
 	mScaredyPulseStacks = 0;
 	mScaredyPulseSources.clear();
-	mTwinSunProductionCount = 0;
+	mTwinSunProductionCount = 5;
 	mGatlingFireTicks = 0;
 	mGatlingIdleTicks = GATLING_IDLE_RESET_TICKS;
 	mRepeaterFollowupCounter = 0;
@@ -1083,9 +1083,12 @@ void Plant::UpdateProductionPlant(int theProductionTicks)
 		{
 			mBoard->AddCoin(mX, mY, CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
 			mBoard->AddCoin(mX, mY, CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
-			mTwinSunProductionCount = (mTwinSunProductionCount + 1) % 3;
-			if (mTwinSunProductionCount == 0)
+			mBoard->AddCoin(mX, mY, COIN_PURPLE_SUN, COIN_MOTION_FROM_PLANT);
+			mTwinSunProductionCount = (mTwinSunProductionCount + 1) % 6;
+			if (mTwinSunProductionCount % 3 == 0)
 				mBoard->AddCoin(mX, mY, COIN_RAINBOW_SUN, COIN_MOTION_FROM_PLANT);
+			if (mTwinSunProductionCount == 0)
+				mBoard->AddCoin(mX, mY, COIN_RED_DIAMOND, COIN_MOTION_FROM_PLANT);
 		}
 		else if (mSeedType == SeedType::SEED_MARIGOLD)
 		{
@@ -2683,7 +2686,7 @@ bool Plant::IsScaredySupport() const
 
 int Plant::DamageWithScaredyPulse(int theDamage) const
 {
-	return Cataclysm::ScaredyPulseDamage(theDamage, mScaredyPulseStacks);
+	return Cataclysm::PlantDamage(mBoard, Cataclysm::ScaredyPulseDamage(theDamage, mScaredyPulseStacks));
 }
 
 uint32_t Plant::AttackSpeedUnits() const
@@ -4792,6 +4795,21 @@ void Plant::CobCannonFire(int theTargetX, int theTargetY)
 	aTrackInstance->mTrackColor = Color::White;
 }
 
+void Plant::FireGatlingSidePeas(const Projectile& theProjectile)
+{
+	if (mShootingCounter != 68 && mShootingCounter != 48 && mShootingCounter != 28)
+		return;
+
+	for (int aDirection : {-1, 1})
+	{
+		Projectile* aSidePea = mBoard->AddProjectile(theProjectile.mPosX, theProjectile.mPosY,
+			theProjectile.mRenderOrder, theProjectile.mRow, theProjectile.mProjectileType);
+		aSidePea->mDamageRangeFlags = theProjectile.mDamageRangeFlags | Projectile::CATACLYSM_GATLING_SIDE;
+		aSidePea->mScaredyPulseStacks = theProjectile.mScaredyPulseStacks;
+		aSidePea->mVelY = aDirection * 0.5f;
+	}
+}
+
 void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon)
 {
 	if (mSeedType == SeedType::SEED_FUMESHROOM)
@@ -4997,6 +5015,7 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 	if (mSeedType == SEED_GATLINGPEA)
 	{
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_GATLING;
+		FireGatlingSidePeas(*aProjectile);
 	}
 	if (mSeedType == SEED_REPEATER && Cataclysm::PlantTuningFor(mBoard, mSeedType))
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_REPEATER;

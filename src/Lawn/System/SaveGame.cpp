@@ -1033,7 +1033,7 @@ static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePla
 	if (!theContext.mReading || !theContext.mReader->AtEnd())
 	{
 		theContext.SyncUInt32(thePlant.mTwinSunProductionCount);
-		if (thePlant.mTwinSunProductionCount >= 3)
+		if (thePlant.mTwinSunProductionCount >= 6)
 			theContext.mFailed = true;
 	}
 	if (!theContext.mReading || !theContext.mReader->AtEnd())
@@ -2582,8 +2582,6 @@ static void FixBoardAfterLoad(Board* theBoard)
 		{
 			aCoin->mApp = theBoard->mApp;
 			aCoin->mBoard = theBoard;
-			if (aCoin->mType == COIN_PURPLE_SUN)
-				aCoin->mType = COIN_RAINBOW_SUN;
 		}
 	}
 	{

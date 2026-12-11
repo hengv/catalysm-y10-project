@@ -22,6 +22,7 @@
 #include "Coin.h"
 #include "Board.h"
 #include "Cataclysm.h"
+#include "Zombie.h"
 #include <algorithm>
 #include <iterator>
 #include "Cutscene.h"
@@ -53,7 +54,7 @@ void Coin::CoinInitialize(int theX, int theY, CoinType theCoinType, CoinMotion t
 {
 	mPosX = theX;
 	mPosY = theY;
-	mType = theCoinType == COIN_PURPLE_SUN ? COIN_RAINBOW_SUN : theCoinType;
+	mType = theCoinType;
 	mCollectionDistance = 0.0f;
 	mDead = false;
 	mWidth = 60;
@@ -113,7 +114,7 @@ void Coin::CoinInitialize(int theX, int theY, CoinType theCoinType, CoinMotion t
 		aCoinReanim->mAnimRate *= RandRangeFloat(0.6f, 1.0f);
 		AttachReanim(mAttachmentID, aCoinReanim, aPosX, aPosY);
 	}
-	else if (mType == CoinType::COIN_DIAMOND)
+	else if (mType == CoinType::COIN_DIAMOND || mType == COIN_RED_DIAMOND)
 	{
 		mPosX -= 15.0f;
 		mPosY -= 15.0f;
@@ -427,7 +428,12 @@ bool Coin::IsMoney()
 bool Coin::IsSun()
 {
 	return mType == COIN_SUN || mType == COIN_SMALLSUN || mType == COIN_LARGESUN ||
-		mType == COIN_RAINBOW_SUN;
+		mType == COIN_RAINBOW_SUN || mType == COIN_PURPLE_SUN;
+}
+
+bool Coin::IsTimedEffect() const
+{
+	return mType == COIN_PURPLE_SUN || mType == COIN_RED_DIAMOND;
 }
 
 bool Coin::IsPresentWithAdvice()
@@ -437,6 +443,9 @@ bool Coin::IsPresentWithAdvice()
 
 void Coin::ScoreCoin()
 {
+	if (IsTimedEffect())
+		return;
+
 	Die();
 
 	if (IsSun())
@@ -585,7 +594,7 @@ void Coin::UpdateFall()
 		if (mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_LAST_STAND || mBoard == nullptr ||
 			mBoard->mChallenge->mChallengeState == ChallengeState::STATECHALLENGE_LAST_STAND_ONSLAUGHT)
 		{
-			if (!IsLevelAward() && !IsPresentWithAdvice())
+			if (!IsTimedEffect() && !IsLevelAward() && !IsPresentWithAdvice())
 			{
 				mDisappearCounter++;
 				if (mDisappearCounter >= GetDisappearTime())
@@ -735,8 +744,29 @@ void Coin::UpdateCollected()
 	}
 }
 
+void Coin::UpdateTimedEffect()
+{
+	if (mType == COIN_PURPLE_SUN && mCoinAge <= 1000 && mCoinAge % 100 == 0)
+	{
+		const Rect aScreen(0, 0, BOARD_WIDTH, BOARD_HEIGHT);
+		const int aDamage = Cataclysm::PlantDamage(mBoard, 15);
+		for (Zombie* aZombie : mBoard->mZombies)
+		{
+			if (!aZombie->mDead && !aZombie->IsDeadOrDying() && !aZombie->mMindControlled &&
+				aZombie->IsOnBoard() && aScreen.Intersects(aZombie->GetZombieRect()))
+				aZombie->TakeDamage(aDamage, 0U);
+		}
+	}
+	if (mCoinAge >= (mType == COIN_PURPLE_SUN ? 1000 : 1200))
+		Die();
+}
+
 void Coin::Update()
 {
+	if (IsTimedEffect() && (mDead || !mBoard || mBoard->mPaused ||
+		mApp->mGameScene != GameScenes::SCENE_PLAYING || mBoard->HasLevelAwardDropped()))
+		return;
+
 	mCoinAge++;
 	if (mApp->mGameScene != GameScenes::SCENE_PLAYING && mApp->mGameScene != GameScenes::SCENE_AWARD && mBoard && !mBoard->mCutScene->ShouldRunUpsellBoard())
 	{
@@ -744,10 +774,17 @@ void Coin::Update()
 	}
 
 	if (mApp->mGameScene == GameScenes::SCENE_PLAYING && mBoard && !mBoard->mPaused &&
-		!mDead && !mIsBeingCollected && IsSun())
+		!mDead && !mIsBeingCollected && IsSun() && !IsTimedEffect())
 	{
 		PlayCollectSound();
 		Collect();
+	}
+
+	if (IsTimedEffect())
+	{
+		UpdateTimedEffect();
+		if (mDead)
+			return;
 	}
 
 	if (mFadeCount != 0)
@@ -767,7 +804,7 @@ void Coin::Update()
 	{
 		float aOffsetX = 0.0f;
 		float aOffsetY = 0.0f;
-		if (mType == CoinType::COIN_DIAMOND)
+		if (mType == CoinType::COIN_DIAMOND || mType == COIN_RED_DIAMOND)
 		{
 			aOffsetX = 18.0f - 18.0f * mScale;
 			aOffsetY = 13.0f - 13.0f * mScale;
@@ -786,6 +823,11 @@ void Coin::Update()
 
 Color Coin::GetColor()
 {
+	if (mType == COIN_PURPLE_SUN)
+		return Color(190, 80, 255);
+	if (mType == COIN_RED_DIAMOND)
+		return Color(255, 50, 50);
+
 	if (mType == COIN_RAINBOW_SUN)
 	{
 		static const Color COLORS[] = {
@@ -826,7 +868,7 @@ SeedType Coin::GetFinalSeedPacketType()
 void Coin::Draw(Graphics* g)
 {
 	g->SetColor(GetColor());
-	if (mType == CoinType::COIN_DIAMOND)
+	if (mType == CoinType::COIN_DIAMOND || mType == COIN_RED_DIAMOND)
 	{
 		g->SetColorizeImages(true);
 		g->DrawImage(IMAGE_AWARDPICKUPGLOW, mPosX - 56.0f, mPosY - 66.0f);
@@ -863,7 +905,7 @@ void Coin::Draw(Graphics* g)
 		return;
 	}
 
-	if (mType == CoinType::COIN_DIAMOND)
+	if (mType == CoinType::COIN_DIAMOND || mType == COIN_RED_DIAMOND)
 	{
 		return;
 	}
@@ -1047,6 +1089,9 @@ void Coin::FanOutCoins(CoinType theCoinType, int theNumCoins)
 
 void Coin::TryAutoCollectAfterLevelAward()
 {
+	if (IsTimedEffect())
+		return;
+
 	bool aCanBeAutoCollected = false;
 	if (IsMoney() && mCoinMotion != CoinMotion::COIN_MOTION_FROM_PRESENT)
 	{
@@ -1070,7 +1115,7 @@ void Coin::TryAutoCollectAfterLevelAward()
 
 void Coin::Collect()
 {
-	if (mDead)
+	if (mDead || IsTimedEffect())
 		return;
 
 	mCollectX = mPosX;
@@ -1419,7 +1464,7 @@ void Coin::DroppedUsableSeed()
 void Coin::MouseDown([[maybe_unused]] int x, [[maybe_unused]] int y, int theClickCount)
 {
 	if (mBoard == nullptr || mBoard->mPaused || mApp->mGameScene != GameScenes::SCENE_PLAYING ||
-		mDead)
+		mDead || IsTimedEffect())
 	{
 		return;
 	}
@@ -1464,7 +1509,7 @@ bool Coin::MouseHitTest(int theX, int theY, HitResult* theHitResult)
 		aExtraClickSize = 15;
 	}
 
-	bool aCanHitCoin = !mDead && !mIsBeingCollected;
+	bool aCanHitCoin = !mDead && !mIsBeingCollected && !IsTimedEffect();
 	if (mType == CoinType::COIN_USABLE_SEED_PACKET && mBoard)
 	{
 		if (mBoard->mCursorObject->mCursorType != CursorType::CURSOR_TYPE_NORMAL && !mApp->IsWhackAZombieLevel())

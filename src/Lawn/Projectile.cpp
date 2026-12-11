@@ -542,11 +542,11 @@ void Projectile::DoSplashDamage(Zombie* theZombie)
 			unsigned int aDamageFlags = GetDamageFlags(aZombie);
 			if (aZombie == theZombie)
 			{
-				aZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(aOriginalDamage, mScaredyPulseStacks), aDamageFlags);
+				aZombie->TakeDamage(Cataclysm::PlantDamage(mBoard, Cataclysm::ScaredyPulseDamage(aOriginalDamage, mScaredyPulseStacks)), aDamageFlags);
 			}
 			else
 			{
-				aZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(aSplashDamage, mScaredyPulseStacks), aDamageFlags);
+				aZombie->TakeDamage(Cataclysm::PlantDamage(mBoard, Cataclysm::ScaredyPulseDamage(aSplashDamage, mScaredyPulseStacks)), aDamageFlags);
 			}
 		}
 	}
@@ -669,7 +669,7 @@ void Projectile::UpdateLobMotion()
 	else if (mProjectileType == ProjectileType::PROJECTILE_COBBIG)
 	{
 		int aBeforeGargantuarCount = mBoard->GetLiveGargantuarCount();
-		const int aDamage = Cataclysm::ScaredyPulseDamage(1800, mScaredyPulseStacks);
+		const int aDamage = Cataclysm::PlantDamage(mBoard, Cataclysm::ScaredyPulseDamage(1800, mScaredyPulseStacks));
 		mBoard->KillAllZombiesInRadius(mRow, mPosX + 80, mPosY + 40, 115, 1, true, mDamageRangeFlags, 18U, aDamage);
 		int aAfterGargantuarCount = mBoard->GetLiveGargantuarCount();
 		mBoard->mGargantuarsKillsByCornCob += aBeforeGargantuarCount - aAfterGargantuarCount;
@@ -700,6 +700,22 @@ void Projectile::UpdateNormalMotion()
 		mPosX -= CONE_SPEED;
 		const int aHopAge = std::min(mProjectileAge, CONE_HOP_TIME);
 		mPosZ = -0.07f * aHopAge * (CONE_HOP_TIME - aHopAge);
+	}
+	else if ((mDamageRangeFlags & CATACLYSM_GATLING_SIDE) != 0)
+	{
+		mPosX += 3.33f;
+		mPosY += mVelY;
+		mShadowY += mVelY;
+		const float aLawnTop = mBoard->GetPosYBasedOnRow(mPosX, 0);
+		const float aRowHeight = mBoard->GetPosYBasedOnRow(mPosX, 1) - aLawnTop;
+		// Track the shot's ground lane, not its raised muzzle position.
+		const int aRow = static_cast<int>(std::floor((mShadowY - 17.0f - aLawnTop) / aRowHeight));
+		if (aRow < 0 || aRow >= MAX_GRID_SIZE_Y || !mBoard->RowCanHaveZombies(aRow))
+		{
+			Die();
+			return;
+		}
+		mRow = aRow;
 	}
 	else if (mMotionType == ProjectileMotion::MOTION_BACKWARDS)
 	{
@@ -822,7 +838,8 @@ void Projectile::UpdateMotion()
 	{
 		aSlopeHeightChange = 0.0f;  // Fix The Roof Offset Bug of Corn Cob
 	}
-	if (mMotionType == ProjectileMotion::MOTION_FLOAT_OVER || mProjectileType == PROJECTILE_ZOMBIE_CONE)
+	if (mMotionType == ProjectileMotion::MOTION_FLOAT_OVER || mProjectileType == PROJECTILE_ZOMBIE_CONE ||
+		(mDamageRangeFlags & CATACLYSM_GATLING_SIDE) != 0)
 	{
 		mPosY += aSlopeHeightChange;
 	}
@@ -887,7 +904,7 @@ void Projectile::DoThreepeaterDamage(Zombie* theZombie)
 	if (!theZombie)
 		return;
 
-	theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(30, mScaredyPulseStacks), 0U);
+	theZombie->TakeDamage(Cataclysm::PlantDamage(mBoard, Cataclysm::ScaredyPulseDamage(30, mScaredyPulseStacks)), 0U);
 }
 
 void Projectile::DoImpact(Zombie* theZombie)
@@ -896,7 +913,7 @@ void Projectile::DoImpact(Zombie* theZombie)
 
 	if (theZombie && (mDamageRangeFlags & CATACLYSM_SCAREDY) != 0)
 	{
-		theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(GetProjectileDef().mDamage, mScaredyPulseStacks), GetDamageFlags(theZombie));
+		theZombie->TakeDamage(Cataclysm::PlantDamage(mBoard, Cataclysm::ScaredyPulseDamage(GetProjectileDef().mDamage, mScaredyPulseStacks)), GetDamageFlags(theZombie));
 		if (!theZombie->IsDeadOrDying() && theZombie->EffectedByDamage(mDamageRangeFlags))
 		{
 			theZombie->HitIceTrap(70);
@@ -932,7 +949,7 @@ void Projectile::DoImpact(Zombie* theZombie)
 		mProjectileType != PROJECTILE_FIREBALL)
 	{
 		const int aDamage = GetProjectileDef().mDamage;
-		theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(aDamage, mScaredyPulseStacks), GetDamageFlags(theZombie));
+		theZombie->TakeDamage(Cataclysm::PlantDamage(mBoard, Cataclysm::ScaredyPulseDamage(aDamage, mScaredyPulseStacks)), GetDamageFlags(theZombie));
 	}
 	else if (IsSplashDamage(theZombie))
 	{
@@ -946,7 +963,7 @@ void Projectile::DoImpact(Zombie* theZombie)
 	else if (theZombie)
 	{
 		unsigned int aDamageFlags = GetDamageFlags(theZombie);
-		theZombie->TakeDamage(Cataclysm::ScaredyPulseDamage(GetProjectileDef().mDamage, mScaredyPulseStacks), aDamageFlags);
+		theZombie->TakeDamage(Cataclysm::PlantDamage(mBoard, Cataclysm::ScaredyPulseDamage(GetProjectileDef().mDamage, mScaredyPulseStacks)), aDamageFlags);
 	}
 
 	if (theZombie && mProjectileType == PROJECTILE_PEA &&
