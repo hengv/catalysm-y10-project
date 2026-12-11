@@ -1,0 +1,214 @@
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--compile-only", action="store_true")
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+source = (root / "src/Lawn/Plant.cpp").read_text()
+header = (root / "src/Lawn/Plant.h").read_text()
+zombie = (root / "src/Lawn/Zombie.cpp").read_text()
+board = (root / "src/Lawn/Board.cpp").read_text()
+instant_bite = zombie.index("\tconst bool aInstantBite = mZombieType == ZOMBIE_SNORKEL")
+bite_damage = zombie[instant_bite:zombie.index("\tthePlant->mRecentlyEatenCountdown", instant_bite)]
+
+
+def block(text, marker):
+    start = text.index(marker)
+    opening = text.index("{", start)
+    depth = 1
+    end = opening + 1
+    while depth:
+        depth += (text[end] == "{") - (text[end] == "}")
+        end += 1
+    return text[start:end]
+
+
+harness = r"""
+#include "Lawn/Cataclysm.h"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <iostream>
+#include <vector>
+""" + block(header, "enum PlantOnBungeeState :") + ";\n" + block(header, "enum PlantWeapon :") + r""";
+constexpr int MAX_GRID_SIZE_X = 9;
+constexpr float PI = 3.14159265358979323846f;
+struct Rect { int mX, mY, mWidth, mHeight; };
+struct Graphics { float mScaleX = 1, mScaleY = 1; };
+struct SeedDraw { float x, y, scaleX, scaleY; };
+struct Zombie {
+    int mRow = 2, mY = 200, mFromWave = 1, col = 4;
+    int health = 1000000, damage = 0, hits = 0;
+    bool mDead = false, dying = false, mMindControlled = false, damageable = true;
+    Rect GetZombieRect() { return {80 + col * 80 + 20,mY,40,100}; }
+    bool IsDeadOrDying() { return dying || mDead; }
+    bool EffectedByDamage(unsigned flags) { assert(flags == 127); return damageable; }
+    void TakeDamage(int value, unsigned flags) {
+        assert(flags == 0);
+        damage += value; health -= value; ++hits;
+    }
+};
+struct Plant;
+struct Board {
+    bool tuned = true, amplified = false;
+    int mMainCounter = 0, mPlantsEaten = 0;
+    std::vector<Plant*> mPlants;
+    std::vector<Zombie*> mZombies;
+    int GridToPixelX(int col, int) { return 80 + col * 80; }
+    int PixelToGridX(int x, int) { return x < 80 ? -1 : std::clamp((x - 80) / 80,0,8); }
+    void KillAllPlantsInRadius(int,int,int);
+};
+namespace Cataclysm {
+bool HasZombieAbilities(const Board* board) { return board->tuned; }
+const PlantTuning* PlantTuningFor(const Board* board, SeedType) {
+    static const PlantTuning tuning{};
+    return board && board->tuned ? &tuning : nullptr;
+}
+}
+struct Definition { int mLaunchRate = 150; };
+struct Plant {
+    Board* mBoard;
+    SeedType mSeedType = SEED_TALLNUT;
+    int mPlantCol = 4, mRow = 2, mPlantHealth = 13500;
+    int mLaunchCounter = 0, mRecentlyEatenCountdown = 0, mEatenFlashCountdown = 0, deaths = 0;
+    PlantOnBungeeState mOnBungeeState = NOT_ON_BUNGEE;
+    bool mDead = false, mIsAsleep = false, airborne = false, onBoard = true;
+    static inline std::vector<SeedDraw> draws;
+    bool IsOnBoard() { return onBoard; }
+    bool IsInPlay() { return onBoard; }
+    bool NotOnGround() { return mDead || airborne; }
+    Rect GetPlantRect() { return {80 + mPlantCol*80,mRow*100,80,100}; }
+    void Die() { mDead = true; ++deaths; }
+    int DamageWithScaredyPulse(int damage) const { return damage * (mBoard->amplified ? 2 : 1); }
+    static Definition GetPlantDefinition(SeedType type) { assert(type == SEED_PEASHOOTER); return {}; }
+    static void DrawSeedType(Graphics* g, SeedType seed, SeedType imitater, DrawVariation variation, float x, float y) {
+        assert(seed == SEED_WALLNUT && imitater == SEED_NONE && variation == DrawVariation::VARIATION_NORMAL);
+        draws.push_back({x,y,g->mScaleX,g->mScaleY});
+    }
+    void TakeDamage(int);
+    int GetDamageRangeFlags(PlantWeapon);
+    void UpdateTallnut(int);
+    void DrawTallnutOrbit(Graphics*, float);
+};
+"""
+harness += "\n".join(block(source, marker) for marker in (
+    "void Plant::TakeDamage(", "int Plant::GetDamageRangeFlags(", "void Plant::UpdateTallnut(", "void Plant::DrawTallnutOrbit(",
+))
+harness += "\n" + block(board, "bool GetCircleRectOverlap(") + "\n" + block(board, "void Board::KillAllPlantsInRadius(")
+harness += r"""
+void Bite(Plant* thePlant, ZombieType mZombieType) {
+    constexpr int DAMAGE_PER_EAT = 4;
+    const int mFromWave = 1;
+    const bool mMindControlled = false;
+    Board* mBoard = thePlant->mBoard;
+""" + bite_damage + "\n}\n"
+harness += r"""
+int main() {
+    for (int dr = -2; dr <= 2; ++dr) for (int dc = -2; dc <= 2; ++dc) {
+        Board board; Plant guard{&board}, target{&board};
+        target.mSeedType = SEED_PEASHOOTER; target.mPlantHealth = 300;
+        target.mRow += dr; target.mPlantCol += dc; board.mPlants = {&guard,&target};
+        target.TakeDamage(40);
+        const bool covered = std::abs(dr) <= 1 && std::abs(dc) <= 1;
+        assert(target.mPlantHealth == (covered ? 300 : 260));
+        assert(guard.mPlantHealth == (covered ? 13460 : 13500));
+    }
+    Board board; Plant guard{&board}, target{&board}, farther{&board};
+    target.mSeedType = SEED_PEASHOOTER; target.mPlantHealth = 300;
+    farther.mPlantCol = 3; board.mPlants = {&farther,&guard,&target};
+    target.TakeDamage(40);
+    assert(guard.mPlantHealth == 13460 && farther.mPlantHealth == 13500);
+    guard.mPlantHealth = 15;
+    target.TakeDamage(40);
+    assert(guard.mDead && guard.deaths == 1 && target.mPlantHealth == 275);
+    assert(farther.mPlantHealth == 13500);
+    target.TakeDamage(40);
+    assert(farther.mPlantHealth == 13460 && target.mPlantHealth == 275);
+    farther.TakeDamage(40);
+    assert(farther.mPlantHealth == 13420);
+    Board bites; Plant shield{&bites}, food{&bites};
+    food.mSeedType = SEED_SUNFLOWER; food.mPlantHealth = 300; bites.mPlants = {&shield,&food};
+    Bite(&food,ZOMBIE_NORMAL);
+    assert(food.mPlantHealth == 300 && shield.mPlantHealth == 13496);
+    Bite(&food,ZOMBIE_SNORKEL);
+    assert(food.mPlantHealth == 0 && shield.mPlantHealth == 13496);
+    food.mPlantHealth = 300;
+    bites.KillAllPlantsInRadius(440,250,100);
+    assert(shield.mDead && food.mDead && bites.mPlantsEaten == 2);
+    for (int invalid = 0; invalid < 7; ++invalid) {
+        Board lawn; Plant protector{&lawn}, recipient{&lawn};
+        recipient.mSeedType = SEED_SUNFLOWER; recipient.mPlantHealth = 300;
+        lawn.mPlants = {&protector,&recipient};
+        if (invalid == 0) protector.mDead = true;
+        if (invalid == 1) protector.mPlantHealth = 0;
+        if (invalid == 2) protector.airborne = true;
+        if (invalid == 3) protector.mIsAsleep = true;
+        if (invalid == 4) protector.mOnBungeeState = GETTING_GRABBED_BY_BUNGEE;
+        if (invalid == 5) protector.onBoard = false;
+        if (invalid == 6) lawn.tuned = false;
+        recipient.TakeDamage(40);
+        assert(recipient.mPlantHealth == 260);
+    }
+    for (bool boosted : {false,true}) {
+        Board lawn; lawn.amplified = boosted; Plant attacker{&lawn};
+        std::vector<Zombie> targets;
+        targets.reserve(25);
+        for (int row = 0; row < 5; ++row) for (int col = 2; col < 7; ++col) {
+            Zombie z; z.mRow = row; z.col = col;
+            targets.push_back(z);
+        }
+        for (auto& z : targets) lawn.mZombies.push_back(&z);
+        for (int tick = 0; tick < 14300; ++tick) attacker.UpdateTallnut(1);
+        for (auto& z : targets) {
+            const bool inRange = z.mRow >= 1 && z.mRow <= 3 && z.col >= 3 && z.col <= 5;
+            const bool melee = z.mRow == 2 && (z.col == 4 || z.col == 5);
+            assert(z.hits == (inRange ? 100 : 0));
+            assert(z.damage == (inRange ? (melee ? 4000 : 2000) * (boosted ? 2 : 1) : 0));
+        }
+    }
+    for (int invalid = 0; invalid < 8; ++invalid) {
+        Board lawn; Plant attacker{&lawn}; Zombie z; lawn.mZombies = {&z};
+        if (invalid == 0) z.mDead = true;
+        if (invalid == 1) z.dying = true;
+        if (invalid == 2) z.mMindControlled = true;
+        if (invalid == 3) z.mFromWave = -1;
+        if (invalid == 4) lawn.tuned = false;
+        if (invalid == 5) attacker.mPlantHealth = 0;
+        if (invalid == 6) attacker.mOnBungeeState = GETTING_GRABBED_BY_BUNGEE;
+        if (invalid == 7) z.damageable = false;
+        attacker.UpdateTallnut(1);
+        assert(z.hits == 0);
+    }
+    for (int col : {0,8}) {
+        Board lawn; Plant attacker{&lawn}; attacker.mPlantCol = col;
+        Zombie outside; outside.col = col == 0 ? -1 : 9; lawn.mZombies = {&outside};
+        attacker.UpdateTallnut(1); assert(outside.hits == 0);
+    }
+    Board resumed; Plant saved{&resumed}; Zombie z; resumed.mZombies = {&z};
+    saved.mLaunchCounter = 2;
+    saved.UpdateTallnut(1); assert(z.hits == 0);
+    saved.UpdateTallnut(1); assert(z.hits == 1 && saved.mLaunchCounter == 143);
+    Graphics graphics; saved.DrawTallnutOrbit(&graphics,7);
+    assert(Plant::draws.size() == 3 && graphics.mScaleX == 1 && graphics.mScaleY == 1);
+    const auto first = Plant::draws;
+    for (auto draw : first) assert(draw.scaleX == 0.5f && draw.scaleY == 0.5f);
+    Plant::draws.clear(); resumed.mMainCounter = 90; saved.DrawTallnutOrbit(&graphics,7);
+    assert(Plant::draws.size() == 3 && std::abs(Plant::draws[0].x - first[0].x) > 10);
+    Plant::draws.clear(); saved.mDead = true; saved.DrawTallnutOrbit(&graphics,7);
+    assert(Plant::draws.empty());
+    std::cout << "Passed: centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; Peashooter DPS to every nearby target, doubled only on own/front tiles, amplification, saved cooldown and three rotating normal Wall-nuts.\n";
+}
+"""
+
+with tempfile.TemporaryDirectory(prefix="tallnut-guard-test-") as directory:
+    executable = str(Path(directory) / "tallnut-test")
+    subprocess.run(
+        ["c++", "-std=c++20", "-x", "c++", "-I", str(root / "src"), "-", "-o", executable],
+        input=harness, text=True, check=True,
+    )
+    if not args.compile_only:
+        subprocess.run([executable], check=True)

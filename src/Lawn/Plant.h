@@ -271,6 +271,9 @@ public:
 	bool                    IsInPotatoMineRange(Zombie* theZombie);
 	bool                    IsScaredySupport() const;
 	int                     DamageWithScaredyPulse(int theDamage) const;
+	void                    TakeDamage(int theDamage);
+	void                    UpdateTallnut(int theAttackTicks);
+	void                    DrawTallnutOrbit(Graphics* g, float theHeightOffset);
 	uint32_t                AttackSpeedUnits() const;
 	float                   AttackAnimationSpeedMultiplier() const;
 	void                    UpdateAttackAnimationSpeed(uint32_t theRate);

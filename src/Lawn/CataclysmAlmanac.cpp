@@ -33,7 +33,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_JALAPENO: return "Single-use fire across its lane. Clears the lane's ice and ladders; normal targeting and fire-resistance rules apply.";
     case SEED_SPIKEWEED: return "Damages grounded enemies walking over it and punctures vehicles. Cannot be eaten; is sacrificed when destroying a vehicle.";
     case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Threepeater, Repeater and straight Gatling fire peas deal 60 direct damage; angled Gatling fire peas deal 30. All use normal fire-pea splash without piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
-    case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Protect it from crushing and attacks that bypass barriers.";
+    case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Absorbs normal HP damage for plants in its centered 3x3 area. Overlapping protection uses only the nearest Tall-nut; excess damage spills through when it dies. Crushing, instant removal and self-costs bypass protection. Three normal Wall-nuts orbit it, damaging every hostile zombie in the centered 3x3 at Peashooter DPS, including flying, submerged and underground enemies. Damage doubles on its own tile and the tile directly ahead in its lane. Armor and immunity still apply.";
     case SEED_SEASHROOM: return "Water-only short-range spore shooter. Sleeps during the day.";
     case SEED_PLANTERN: return "Clears nearby fog, protecting plants in the cleared area from its 100 damage per second. Fog covers the entire screen, including the seed bank and menu. Support plant with no attack.";
     case SEED_CACTUS: return "Shoots spikes down its lane and extends to target flying Balloons.";
@@ -51,7 +51,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_MARIGOLD: return "Produces a coin each cycle: 90% silver, 10% gold. Generates money, not sun.";
     case SEED_MELONPULT: return "Lobs melons with full direct damage and reduced splash to nearby eligible zombies in up to three lanes.";
     case SEED_GATLINGPEA: return "Upgrade for Repeater. Fires 12 peas per burst: six straight, three angled upward and three downward, at vanilla attack speed with no ramp or idle reset. Angled peas travel about 8.5 degrees across lanes and leave the lawn at its edges. Straight peas deal 30 damage; angled peas deal 15, without piercing. Torchwood gives straight peas 60 direct damage and angled peas 30; both use normal fire-pea splash. Side meter shows attack speed, not damage amplification.";
-    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Each cycle produces two 50-sun pickups and an uncollectable purple sun. Every third cycle adds a rainbow sun worth 100 sun; every sixth adds an uncollectable red diamond. Its first production counts as cycle six, including both extras. Purple suns pulse boardwide for 15 damage per second for 10 seconds. Red diamonds immediately double all plant damage boardwide for 12 seconds without stacking. No attack-speed or production buffs.";
+    case SEED_TWINSUNFLOWER: return "Upgrade for Sunflower. Each cycle produces two 50-sun pickups and an uncollectable purple sun. Every third cycle adds a rainbow sun worth 100 sun; every sixth adds an uncollectable red diamond. Its first production counts as cycle six, including both extras. Purple suns pulse boardwide for 15 damage per second for 10 seconds. They damage Balloon Zombies without damaging or popping their balloons; armor still applies. Red diamonds immediately double all plant damage boardwide for 12 seconds without stacking. No attack-speed or production buffs.";
     case SEED_GLOOMSHROOM: return "Upgrade for Fume-shroom. Fires four close-range fumes per cycle around itself, hitting multiple eligible zombies and bypassing screen doors.";
     case SEED_CATTAIL: return "Upgrade for Lily Pad. Fires two homing spikes per cycle at eligible zombies across the lawn, including flying Balloons.";
     case SEED_WINTERMELON: return "Upgrade for Melon-pult. Adds chill to direct hits and splash; normal chill immunities remain.";
@@ -102,6 +102,14 @@ std::string PlantAlmanacDescription(SeedType theSeed)
         aDamage = "80 direct; 26 base splash"; aVolleyDamage = 80; break;
     case SEED_GATLINGPEA: aDamage = "30 straight / 15 angled; 12 peas / burst"; aVolleyDamage = 270; break;
     case SEED_TWINSUNFLOWER: aDamage = "15 per purple-sun pulse"; aDPS = "15 per target / active purple sun (unboosted)"; break;
+    case SEED_TALLNUT:
+    {
+        const double aPeriod = GetPlantDefinition(SEED_PEASHOOTER).mLaunchRate - 7.0;
+        aDamage = "20 per target; 40 on own/front tiles";
+        aDPS = std::format("~{:.1f} per target; ~{:.1f} in melee", 2000 / aPeriod, 4000 / aPeriod);
+        aCadence = std::format("Orbit pulse: {:.2f} s\n", aPeriod / 100);
+        break;
+    }
     case SEED_GLOOMSHROOM: aDamage = "20 per fume; 4 / cycle"; aVolleyDamage = 80; break;
     case SEED_CATTAIL: aDamage = "20 per spike; 2 / cycle"; aVolleyDamage = 40; break;
     case SEED_CHOMPER:

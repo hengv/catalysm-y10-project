@@ -754,7 +754,7 @@ void Coin::UpdateTimedEffect()
 		{
 			if (!aZombie->mDead && !aZombie->IsDeadOrDying() && !aZombie->mMindControlled &&
 				aZombie->IsOnBoard() && aScreen.Intersects(aZombie->GetZombieRect()))
-				aZombie->TakeDamage(aDamage, 0U);
+				aZombie->TakeDamage(aDamage, 1U << DAMAGE_BYPASSES_BALLOON);
 		}
 	}
 	if (mCoinAge >= (mType == COIN_PURPLE_SUN ? 1000 : 1200))

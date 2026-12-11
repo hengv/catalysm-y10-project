@@ -7717,7 +7717,7 @@ void Board::UpdateFogDamage()
 			aPlant->mRow >= MAX_GRID_SIZE_Y || mGridCelFog[aFogCol][aPlant->mRow] == 0)
 			continue;
 
-		aPlant->mPlantHealth -= 100;
+		aPlant->TakeDamage(100);
 		aPlant->mRecentlyEatenCountdown = std::max(aPlant->mRecentlyEatenCountdown, 50);
 		if (aPlant->mPlantHealth <= 0)
 			aPlant->Die();

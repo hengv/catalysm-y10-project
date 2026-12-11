@@ -7911,13 +7911,13 @@ void Zombie::EatPlant(Plant* thePlant)
 	if (aInstantBite)
 		thePlant->mPlantHealth = 0;
 	else
-		thePlant->mPlantHealth -= DAMAGE_PER_EAT;
+		thePlant->TakeDamage(DAMAGE_PER_EAT);
 	thePlant->mRecentlyEatenCountdown = 50;
 	if (mApp->IsIZombieLevel() && mJustGotShotCounter < -500)
 	{
 		if (thePlant->mSeedType == SeedType::SEED_WALLNUT || thePlant->mSeedType == SeedType::SEED_TALLNUT || thePlant->mSeedType == SeedType::SEED_PUMPKINSHELL)
 		{
-			thePlant->mPlantHealth -= DAMAGE_PER_EAT;
+			thePlant->TakeDamage(DAMAGE_PER_EAT);
 		}
 	}
 
@@ -8816,7 +8816,7 @@ void Zombie::TakeDamage(int theDamage, unsigned int theDamageFlags)
 
 	int aDamageRemaining = theDamage;
 
-	if (IsFlying())
+	if (IsFlying() && !TestBit(theDamageFlags, DAMAGE_BYPASSES_BALLOON))
 	{
 		aDamageRemaining = TakeFlyingDamage(aDamageRemaining, theDamageFlags);
 	}

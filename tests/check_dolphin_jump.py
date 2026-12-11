@@ -123,7 +123,7 @@ struct Zombie {
     ShieldType mShieldType = SHIELDTYPE_NONE;
     HelmType mHelmType = HELMTYPE_NONE;
     int mBodyHealth = 500, mBodyMaxHealth = 500, mZombieAge = 0, mCataclysmGrantedDoorHealth = 0;
-    int burns = 0;
+    int burns = 0, mFlyingHealth = 20, mJustGotShotCounter = 0;
     int mFromWave = 1, mCataclysmJumpStart = -1, mTargetCol = -1, mPhaseCounter = 0;
     int mRow = 3, mX = 615, mY = 335, mRenderOrder = 0, mBodyReanimID = 0, mYuckyFaceCounter = 0;
     float mPosX = 615, mAltitude = 0, mVelX = 0.5f, mOriginalAnimRate = 10, mScaleZombie = 1;
@@ -140,7 +140,7 @@ struct Zombie {
     bool IsOnBoard() { return mFromWave != ZOMBIE_WAVE_CUTSCENE && mFromWave != ZOMBIE_WAVE_UI; }
     bool IsDeadOrDying() { return mDead || mZombiePhase == PHASE_ZOMBIE_DYING; }
     bool IsChilled() const { return chilled; }
-    bool IsFlying() { return false; }
+    bool IsFlying();
     int GetBobsledPosition() { return 0; }
     Rect GetZombieRect() { return Rect(300, 0, 42, 115); }
     bool HasCataclysmDoorProtection() { return false; }
@@ -148,7 +148,8 @@ struct Zombie {
     void GetGrantedDoorCenter(float&, float&) {}
     void TryEnderTeleport() {}
     void ThrowCataclysmGargantuar(bool) {}
-    int TakeFlyingDamage(int damage, unsigned) { return damage; }
+    int TakeFlyingDamage(int, unsigned);
+    void LandFlyer(unsigned) { mZombiePhase = PHASE_BALLOON_POPPING; }
     int TakeShieldDamage(int damage, unsigned) { return damage; }
     int TakeHelmDamage(int damage, unsigned) { return damage; }
     void TakeBodyDamage(int damage, unsigned) { mBodyHealth -= damage; }
@@ -205,6 +206,8 @@ bool UsesLongPoleVault(const Zombie& z) { return z.mZombieType == ZOMBIE_POLEVAU
     block(abilities, "bool Zombie::UpdateCataclysmFlight()") + \
     block(source, "void Zombie::UpdateZombieDolphinRider()") + \
     block(abilities, "int Zombie::CataclysmDamageReductionPercent()") + \
+    block(source, "bool Zombie::IsFlying()") + \
+    block(source, "int Zombie::TakeFlyingDamage(") + \
     block(source, "void Zombie::TakeDamage(") + \
     block(source, "bool Zombie::EffectedByDamage(") + \
     block(source, "static int BitesThisTick(") + burn + r"""
@@ -459,6 +462,18 @@ int main() {
         assert(z.mBodyHealth == 500 && z.CataclysmDamageReductionPercent() == 0);
         z.mZombiePhase = PHASE_DOLPHIN_WALKING_IN_POOL;
         assert(Cataclysm::WalkMultiplier(z) == 1 && Cataclysm::ChewSpeedPercent(z) == 100);
+    }
+    for (bool bodyOnly : {false,true}) {
+        LawnApp app; Board board{&app}; Zombie balloon{&app,&board};
+        balloon.mZombieType = ZOMBIE_BALLOON;
+        balloon.mZombiePhase = PHASE_BALLOON_FLYING;
+        balloon.TakeDamage(15,bodyOnly ? 1U << DAMAGE_BYPASSES_BALLOON : 0U);
+        assert(balloon.mFlyingHealth == (bodyOnly ? 20 : 5));
+        assert(balloon.mBodyHealth == (bodyOnly ? 485 : 500));
+        balloon.TakeDamage(15,bodyOnly ? 1U << DAMAGE_BYPASSES_BALLOON : 0U);
+        assert(balloon.mFlyingHealth == (bodyOnly ? 20 : 0));
+        assert(balloon.mZombiePhase == (bodyOnly ? PHASE_BALLOON_FLYING : PHASE_BALLOON_POPPING));
+        assert(balloon.mBodyHealth == (bodyOnly ? 470 : 490));
     }
     for (ZombieType type : {ZOMBIE_NORMAL, ZOMBIE_SNORKEL, ZOMBIE_FLAG}) {
         for (bool opening : {false, true}) for (bool chilled : {false, true}) {

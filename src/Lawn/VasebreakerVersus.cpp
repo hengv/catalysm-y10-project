@@ -313,7 +313,7 @@ void Challenge::VersusUpdate()
 			{
 				if (aPlant->mDead || !aPlant->IsOnBoard() || aPlant->mRow != aZombie->mRow)
 					continue;
-				aPlant->mPlantHealth -= 40;
+				aPlant->TakeDamage(40);
 				aPlant->mRecentlyEatenCountdown = 50;
 				if (aPlant->mPlantHealth <= 0)
 					aPlant->Die();

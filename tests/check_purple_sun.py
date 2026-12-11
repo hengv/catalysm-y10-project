@@ -68,7 +68,7 @@ struct Zombie {
     bool IsDeadOrDying() { return dying || mDead; }
     bool IsOnBoard() { return onBoard; }
     void TakeDamage(int damage, unsigned flags) {
-        assert(flags == 0);
+        assert(flags == (1U << DAMAGE_BYPASSES_BALLOON));
         ++hits;
         const int absorbed = std::min(armor, damage);
         armor -= absorbed;

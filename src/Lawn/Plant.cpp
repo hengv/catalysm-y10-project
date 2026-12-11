@@ -45,6 +45,7 @@
 #include "../PvzpLib/PvzpStringFile.h"
 #include "Widget/AchievementsScreen.h"
 #include <algorithm>
+#include <cmath>
 #include <format>
 
 
@@ -636,6 +637,7 @@ int Plant::GetDamageRangeFlags(PlantWeapon thePlantWeapon)
 	case SeedType::SEED_JALAPENO:
 	case SeedType::SEED_COBCANNON:
 	case SeedType::SEED_DOOMSHROOM:
+	case SEED_TALLNUT:
 		return 127;
 	case SeedType::SEED_MELONPULT:
 	case SeedType::SEED_CABBAGEPULT:
@@ -2689,6 +2691,71 @@ int Plant::DamageWithScaredyPulse(int theDamage) const
 	return Cataclysm::PlantDamage(mBoard, Cataclysm::ScaredyPulseDamage(theDamage, mScaredyPulseStacks));
 }
 
+void Plant::TakeDamage(int theDamage)
+{
+	if (theDamage > 0 && !mDead && mSeedType != SEED_TALLNUT && IsOnBoard() &&
+		Cataclysm::PlantTuningFor(mBoard, SEED_TALLNUT))
+	{
+		Plant* aGuard = nullptr;
+		int aNearest = 3;
+		for (Plant* aPlant : mBoard->mPlants)
+		{
+			if (aPlant->mSeedType != SEED_TALLNUT || aPlant->mDead || aPlant->mPlantHealth <= 0 ||
+				!aPlant->IsInPlay() || aPlant->NotOnGround() || aPlant->mIsAsleep ||
+				aPlant->mOnBungeeState != NOT_ON_BUNGEE)
+				continue;
+			const int aColDistance = std::abs(aPlant->mPlantCol - mPlantCol);
+			const int aRowDistance = std::abs(aPlant->mRow - mRow);
+			if (aColDistance <= 1 && aRowDistance <= 1 && aColDistance + aRowDistance < aNearest)
+			{
+				aGuard = aPlant;
+				aNearest = aColDistance + aRowDistance;
+			}
+		}
+		if (aGuard)
+		{
+			const int anAbsorbed = std::min(theDamage, aGuard->mPlantHealth);
+			aGuard->mPlantHealth -= anAbsorbed;
+			aGuard->mRecentlyEatenCountdown = 50;
+			aGuard->mEatenFlashCountdown = 25;
+			theDamage -= anAbsorbed;
+			if (aGuard->mPlantHealth == 0)
+				aGuard->Die();
+		}
+	}
+	mPlantHealth -= theDamage;
+}
+
+void Plant::UpdateTallnut(int theAttackTicks)
+{
+	if (mDead || mPlantHealth <= 0 || !IsInPlay() || NotOnGround() || mIsAsleep ||
+		mOnBungeeState != NOT_ON_BUNGEE || !Cataclysm::PlantTuningFor(mBoard, SEED_TALLNUT) ||
+		theAttackTicks == 0)
+		return;
+
+	mLaunchCounter = std::max(0, mLaunchCounter - theAttackTicks);
+	if (mLaunchCounter > 0)
+		return;
+	mLaunchCounter = GetPlantDefinition(SEED_PEASHOOTER).mLaunchRate - 7;
+	for (Zombie* aZombie : mBoard->mZombies)
+	{
+		if (aZombie->mDead || aZombie->IsDeadOrDying() || aZombie->mMindControlled ||
+			aZombie->mFromWave < 0 || std::abs(aZombie->mRow - mRow) > 1 ||
+			!aZombie->EffectedByDamage(GetDamageRangeFlags(WEAPON_PRIMARY)))
+			continue;
+		const Rect aRect = aZombie->GetZombieRect();
+		const int aCenterX = aRect.mX + aRect.mWidth / 2;
+		if (aCenterX < mBoard->GridToPixelX(0, aZombie->mRow) ||
+			aCenterX >= mBoard->GridToPixelX(MAX_GRID_SIZE_X - 1, aZombie->mRow) + 80)
+			continue;
+		const int aCol = mBoard->PixelToGridX(aCenterX, aZombie->mY);
+		if (aCol < 0 || aCol >= MAX_GRID_SIZE_X || std::abs(aCol - mPlantCol) > 1)
+			continue;
+		const bool aMelee = aZombie->mRow == mRow && (aCol == mPlantCol || aCol == mPlantCol + 1);
+		aZombie->TakeDamage(DamageWithScaredyPulse(aMelee ? 40 : 20), 0U);
+	}
+}
+
 uint32_t Plant::AttackSpeedUnits() const
 {
 	return ATTACK_RATE_SCALE;
@@ -2816,6 +2883,7 @@ void Plant::UpdateAbilities()
 	else if (mSeedType == SeedType::SEED_COBCANNON)                                             UpdateCobCannon();
 	else if (mSeedType == SeedType::SEED_CACTUS)                                                UpdateCactus();
 	else if (mSeedType == SeedType::SEED_MAGNETSHROOM)                                          UpdateMagnetShroom();
+	else if (mSeedType == SEED_TALLNUT)                                                       UpdateTallnut(anAttackTicks);
 	else if (mSeedType == SeedType::SEED_GOLD_MAGNET)                                           UpdateGoldMagnetShroom();
 	else if (mSeedType == SeedType::SEED_SUNSHROOM)                                             UpdateSunShroom(anAttackTicks);
 	else if (MakesSun())                                                                     UpdateProductionPlant(anAttackTicks);
@@ -4221,6 +4289,23 @@ void Plant::DrawGatlingSpeedMeter(Graphics* g, float theHeightOffset)
 		74, aY + 53, FONT_TINYBOLD, Color::White, DS_ALIGN_CENTER);
 }
 
+void Plant::DrawTallnutOrbit(Graphics* g, float theHeightOffset)
+{
+	if (mSeedType != SEED_TALLNUT || mDead || mPlantHealth <= 0 || !IsInPlay() ||
+		NotOnGround() || mIsAsleep || mOnBungeeState != NOT_ON_BUNGEE ||
+		!Cataclysm::PlantTuningFor(mBoard, SEED_TALLNUT))
+		return;
+	for (int i = 0; i < 3; ++i)
+	{
+		const float anAngle = (mBoard->mMainCounter % 360 + i * 120) * (2.0f * PI / 360.0f);
+		Graphics aNut(*g);
+		aNut.mScaleX *= 0.5f;
+		aNut.mScaleY *= 0.5f;
+		DrawSeedType(&aNut, SEED_WALLNUT, SEED_NONE, DrawVariation::VARIATION_NORMAL,
+			20.0f + 90.0f * std::cos(anAngle), 20.0f + theHeightOffset + 65.0f * std::sin(anAngle));
+	}
+}
+
 void Plant::Draw(Graphics* g)
 {
 	float aOffsetX = 0.0f;
@@ -4385,6 +4470,7 @@ void Plant::Draw(Graphics* g)
 	}
 
 	DrawGatlingSpeedMeter(g, aOffsetY);
+	DrawTallnutOrbit(g, aOffsetY);
 }
 
 void Plant::DrawSeedType(Graphics* g, SeedType theSeedType, SeedType theImitaterType, DrawVariation theDrawVariation, float thePosX, float thePosY)

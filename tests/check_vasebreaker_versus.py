@@ -158,6 +158,7 @@ public:
     int mRow = 0, mPlantCol = 0, mPlantHealth = 300, mRecentlyEatenCountdown = 0, mX = 0, mY = 0;
     SeedType mSeedType = SEED_PEASHOOTER;
     bool IsOnBoard() { return onBoard; }
+    void TakeDamage(int damage) { mPlantHealth -= damage; }
     void SetSleeping(bool value) { sleeping = value; }
     void Die() { mDead = true; }
     static int GetCost(SeedType, SeedType = SEED_NONE);

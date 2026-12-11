@@ -68,6 +68,7 @@ struct Plant {
     bool mDead = false, mSquished = false, onBoard = true, airborne = false;
     bool IsOnBoard() { return onBoard; }
     bool NotOnGround() { return airborne; }
+    void TakeDamage(int damage) { mPlantHealth -= damage; }
     void Die() { mDead = true; ++deaths; }
 };
 struct RenderItem { RenderObjectType type; int order; };

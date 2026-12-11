@@ -354,7 +354,7 @@ void Projectile::CheckForCollision()
 		{
 			if (aThrownCone)
 				mDamageRangeFlags |= 1 << aPlant->mPlantCol;
-			aPlant->mPlantHealth -= GetProjectileDef().mDamage;
+			aPlant->TakeDamage(GetProjectileDef().mDamage);
 			aPlant->mEatenFlashCountdown = std::max(aPlant->mEatenFlashCountdown, 25);
 			if (aThrownCone && aPlant->mPlantHealth <= 0)
 				aPlant->Die();
@@ -660,7 +660,7 @@ void Projectile::UpdateLobMotion()
 		}
 		else
 		{
-			aPlant->mPlantHealth -= GetProjectileDef().mDamage;
+			aPlant->TakeDamage(GetProjectileDef().mDamage);
 			aPlant->mEatenFlashCountdown = std::max(aPlant->mEatenFlashCountdown, 25);
 			mApp->PlayFoley(FoleyType::FOLEY_SPLAT);
 			Die();
