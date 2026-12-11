@@ -2647,9 +2647,9 @@ static void FixBoardAfterLoad(Board* theBoard)
 					aZombie->mTargetCol >= 0 && aZombie->mTargetCol < MAX_GRID_SIZE_X &&
 					aBody && aBody->mFrameCount > 0 && aBody->mAnimTime < 1.0f && aZombie->mOriginalAnimRate > 0.0f)
 				{
-					// Include the final pose's position shift when resuming older leap saves.
+					// Pole vaults retain a final pose shift; Dolphin endpoints are physical positions.
 					const float aEndX = theBoard->GridToPixelX(aZombie->mTargetCol, aZombie->mRow) +
-						(aLongPoleVault ? 130.0f + aZombie->mCataclysmJumpOffsetX : 89.0f);
+						(aLongPoleVault ? 130.0f : -5.0f) + aZombie->mCataclysmJumpOffsetX;
 					const float aRemainingTicks = (1.0f - aBody->mAnimTime) * aBody->mFrameCount /
 						aZombie->mOriginalAnimRate * 100.0f;
 					aZombie->mVelX = std::max(0.0f, aZombie->mPosX - aEndX) / aRemainingTicks;

@@ -2029,7 +2029,8 @@ bool Zombie::IsTanglekelpTarget()
 
 void Zombie::CarryZombiesWithDolphin(float theDeltaX)
 {
-	if (theDeltaX == 0.0f || mZombieType != ZOMBIE_DOLPHIN_RIDER || mFromWave < 0 ||
+	if (theDeltaX >= 0.0f || mZombieType != ZOMBIE_DOLPHIN_RIDER ||
+		mZombiePhase != PHASE_DOLPHIN_IN_JUMP || mFromWave < 0 ||
 		IsDeadOrDying() || !Cataclysm::HasZombieAbilities(mBoard))
 		return;
 
@@ -2044,7 +2045,8 @@ void Zombie::CarryZombiesWithDolphin(float theDeltaX)
 			aZombie->mZombiePhase == PHASE_DOLPHIN_IN_JUMP && aZombie->mCataclysmJumpStart >= 0 &&
 			!aZombie->IsWalkingBackwards() && aDeltaX < 0.0f)
 		{
-			const float anEndX = mBoard->GridToPixelX(aZombie->mTargetCol, aZombie->mRow) + 89.0f;
+			const float anEndX = mBoard->GridToPixelX(aZombie->mTargetCol, aZombie->mRow) - 5.0f +
+				aZombie->mCataclysmJumpOffsetX;
 			aDeltaX = std::max(aDeltaX, std::min(0.0f, anEndX - aZombie->mPosX));
 		}
 		aZombie->mPosX += aDeltaX;
@@ -2126,10 +2128,11 @@ void Zombie::UpdateZombieDolphinRider()
 				{
 					mCataclysmJumpStart = aPlant->mPlantCol;
 					mTargetCol = std::max(0, mCataclysmJumpStart - 4);
-					const float aLanding = mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f;
+					const float aLanding = mPosX - 4.0f * 80.0f;
+					mCataclysmJumpOffsetX = aLanding - (mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f);
 					const auto* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
 					const float aDuration = aBodyReanim->mFrameCount / mOriginalAnimRate * 100.0f;
-					mVelX = std::max(0.0f, mPosX - aLanding - 94.0f) / aDuration;
+					mVelX = (mPosX - aLanding) / aDuration;
 				}
 			}
 		}
@@ -2168,18 +2171,20 @@ void Zombie::UpdateZombieDolphinRider()
 		else if (aBodyReanim->mLoopCount > 0)
 		{
 			aJumpEnds = true;
-			mPosX -= 94.0f;
 			if (mCataclysmJumpStart >= 0)
 			{
-				mPosX = std::min(mPosX, mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f);
+				mPosX = std::min(mPosX, mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f +
+					mCataclysmJumpOffsetX);
 				aCrushPath = !mMindControlled && mHasHead && Cataclysm::ActiveVariant(*this);
 			}
+			else
+				mPosX -= 94.0f;
 			mAltitude = 0.0f;
 		}
 
 		if (aJumpEnds)
 		{
-			// The landing pose's 94-pixel origin change is not physical travel.
+			// The full jump already moved passengers; landing must not broadcast another step.
 			if (aBodyReanim->mLoopCount == 0)
 				CarryZombiesWithDolphin(mPosX - anOldX);
 			if (aCrushPath)
@@ -4503,7 +4508,7 @@ void Zombie::UpdateZombieWalking()
 			const float aDuration = aBodyReanim->mFrameCount / mOriginalAnimRate * 100.0f;
 			const float aNextProgress = std::min(1.0f, aBodyReanim->mAnimTime +
 				(aBodyReanim->mAnimRate / mOriginalAnimRate) / aDuration);
-			const float anEndX = mBoard->GridToPixelX(mTargetCol, mRow) + 89.0f;
+			const float anEndX = mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f + mCataclysmJumpOffsetX;
 			const float aPlannedX = anEndX + mVelX * aDuration * (1.0f - aNextProgress);
 			// Another Dolphin's carry already counts toward this animation's travel.
 			aSpeed = std::max(0.0f, mPosX - aPlannedX);
@@ -6804,6 +6809,9 @@ void Zombie::GetDrawPos(ZombieDrawPosition& theDrawPos)
 			theDrawPos.mImageOffsetX += 70.0f + mAltitude;
 
 			Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
+			// Keep the animation's origin shift visual instead of adding it to jump distance.
+			if (mCataclysmJumpStart >= 0)
+				theDrawPos.mImageOffsetX += 94.0f * aBodyReanim->mAnimTime;
 			if (aBodyReanim->mAnimTime <= 0.06f)  // before jumping out of the water
 			{
 				theDrawPos.mClipHeight = -mAltitude - 10.0f;
