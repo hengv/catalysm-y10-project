@@ -398,6 +398,8 @@ public:
 	void                            DrawCataclysmVariantAccessory(Graphics* g, Reanimation& theBody, int theAlpha);
 	void                            ReleaseCataclysmReinforcements(bool theAllowBucketSplit = false);
 	void                            SpawnElitePassengers();
+	Zombie*                         SpawnRosterPassenger(ZombieType theType, int theRow, int theCol = -1);
+	bool                            UpdateZamboniDeployment(bool theCheckCrush = false);
 	void                            ApplyDayVariantArt();
 	void                            UpdateFlagGraveTrail();
 	void                            TryEnderTeleport();

@@ -213,6 +213,9 @@ int main() {
         assert((text.find("\nVARIANT - ") != std::string::npos) == (Cataclysm::FindVariant(type) != nullptr));
     }
     auto ice = Cataclysm::ZombieAlmanacDescription(ZOMBIE_ZAMBONI);
+    Has(ice, "After its crushing check in column 3 from the left");
+    Has(ice, "keeping four total");
+    Has(ice, "Killing it earlier releases no cargo");
     Has(ice, "Health: 1350 HP total"); Has(ice, "2000 HP"); Has(ice, "cosmetic only");
     Has(ice, "8x vanilla driving speed"); Has(ice, "Keeps 8x driving speed");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_REDEYE_GARGANTUAR), "Health: 6000 HP total");

@@ -6,6 +6,7 @@
 #include "LawnApp.h"
 #include "Resources.h"
 #include "PvzpLib/PvzpParticle.h"
+#include "PvzpLib/PvzpDebug.h"
 #include "graphics/Graphics.h"
 #include "misc/ResourceManager.h"
 #include "PvzpLib/Reanimator.h"
@@ -223,6 +224,134 @@ void Zombie::ReleaseCataclysmReinforcements(bool theAllowBucketSplit)
 
 }
 
+Zombie* Zombie::SpawnRosterPassenger(ZombieType theType, int theRow, int theCol)
+{
+    Zombie* aPassenger = nullptr;
+    if (theType == ZOMBIE_BOBSLED && mBoard->HasRoomForZombies(1))
+    {
+        // A passenger is one bobsledder on foot, not another four-zombie team.
+        aPassenger = mBoard->mZombies.DataArrayAlloc();
+        aPassenger->ZombieInitialize(theRow, theType, false, nullptr, mFromWave);
+        aPassenger->mZombiePhase = PHASE_ZOMBIE_NORMAL;
+        aPassenger->mZombieRect = Rect(36, 0, 42, 115);
+        aPassenger->mHelmType = HELMTYPE_NONE;
+        aPassenger->mHelmHealth = aPassenger->mHelmMaxHealth = 0;
+        aPassenger->mAltitude = 0;
+        aPassenger->StartWalkAnim(0);
+    }
+    else
+    {
+        aPassenger = mBoard->AddZombieInRow(theType, theRow, mFromWave, false, theCol);
+    }
+    return aPassenger;
+}
+
+bool Zombie::UpdateZamboniDeployment(bool theCheckCrush)
+{
+    if (mZombieType != ZOMBIE_ZAMBONI || mDead || IsDeadOrDying() || IsImmobilizied() || mMindControlled ||
+        mFromWave < 0 || mCataclysmReinforcementsReleased || !Cataclysm::HasZombieAbilities(mBoard) ||
+        mBoard->HasLevelAwardDropped() || !mBoard->RowCanHaveZombies(mRow))
+        return false;
+
+    constexpr int aDropCol = 2;
+    if (mPosX + 60.0f > mBoard->GridToPixelX(aDropCol, mRow) + 40.0f)
+        return false;
+    if (theCheckCrush)
+    {
+        CheckForZombieStep();
+        if (mDead || IsDeadOrDying())
+            return true;
+    }
+    if (!mBoard->HasRoomForZombies(4))
+    {
+        PvzpTraceWithoutSpamming("Zomboni cargo is waiting for four free zombie slots.");
+        return true;
+    }
+
+    const std::array<std::pair<int, int>, 4> aTiles{{
+        {aDropCol, mRow - 1}, {aDropCol, mRow + 1},
+        {aDropCol - 1, mRow}, {aDropCol + 1, mRow}}};
+    std::array<std::array<ZombieType, NUM_ZOMBIE_TYPES>, 4> aRosters{};
+    std::array<int, 4> aCounts{};
+    int aTotal = 0;
+    for (int i = 0; i < 4; ++i)
+    {
+        const int aRow = aTiles[i].second;
+        if (!mBoard->RowCanHaveZombies(aRow))
+            continue;
+        for (int aType = ZOMBIE_NORMAL; aType < NUM_ZOMBIE_TYPES; ++aType)
+        {
+            if (mBoard->mZombieAllowed[aType] && aType != ZOMBIE_ZAMBONI && aType != ZOMBIE_BOSS &&
+                mBoard->RowCanHaveZombieType(aRow, static_cast<ZombieType>(aType)))
+                aRosters[i][aCounts[i]++] = static_cast<ZombieType>(aType);
+        }
+        aTotal += aCounts[i];
+    }
+    if (aTotal == 0)
+    {
+        PvzpLogLn("Zomboni cargo roster has no eligible passengers; using basic zombies.");
+        for (int i = 0; i < 4; ++i)
+            if (mBoard->RowCanHaveZombies(aTiles[i].second))
+                aRosters[i][aCounts[i]++] = ZOMBIE_NORMAL;
+    }
+
+    std::array<Zombie*, 4> aPassengers{};
+    for (int i = 0; i < 4; ++i)
+    {
+        int aTile = i;
+        if (aCounts[aTile] == 0)
+        {
+            int aDistance = MAX_GRID_SIZE_X + MAX_GRID_SIZE_Y;
+            for (int j = 0; j < 4; ++j)
+            {
+                const int aCandidateDistance = std::abs(aTiles[j].first - aTiles[i].first) +
+                    std::abs(aTiles[j].second - aTiles[i].second);
+                if (aCounts[j] > 0 && aCandidateDistance < aDistance)
+                {
+                    aTile = j;
+                    aDistance = aCandidateDistance;
+                }
+            }
+        }
+        const auto [aCol, aRow] = aTiles[aTile];
+        const auto aType = aRosters[aTile][Rand(aCounts[aTile])];
+        Zombie* aPassenger = SpawnRosterPassenger(aType, aRow, aCol);
+        aPassengers[i] = aPassenger;
+        if (!aPassenger || aPassenger->mDead)
+        {
+            PvzpLogLn("Zomboni cargo allocation failed; rolling back and retrying the complete group.");
+            for (Zombie* aSpawned : aPassengers)
+                if (aSpawned && !aSpawned->mDead)
+                    aSpawned->DieNoLoot();
+            return true;
+        }
+        const float aX = mBoard->GridToPixelX(aCol, aRow);
+        PlaceReinforcement(*aPassenger, aType == ZOMBIE_BUNGEE ? aX :
+            aX + 40.0f - aPassenger->mZombieRect.mX - aPassenger->mZombieRect.mWidth * 0.5f);
+        if (aType == ZOMBIE_DOLPHIN_RIDER)
+        {
+            aPassenger->mInPool = true;
+            aPassenger->mCataclysmDolphinEnteredPool = true;
+            aPassenger->mZombiePhase = PHASE_DOLPHIN_RIDING;
+            aPassenger->mZombieAttackRect = Rect(-29, 0, 70, 115);
+            aPassenger->PlayZombieReanim("anim_ride", REANIM_LOOP_FULL_LAST_FRAME, 0, 12.0f);
+        }
+        else if (aType == ZOMBIE_SNORKEL)
+        {
+            aPassenger->mInPool = true;
+            aPassenger->mZombiePhase = PHASE_SNORKEL_WALKING_IN_POOL;
+            aPassenger->StartWalkAnim(0);
+        }
+        else
+        {
+            aPassenger->CheckForPool();
+        }
+    }
+    mCataclysmReinforcementsReleased = true;
+    ZamboniDeath(0U);
+    return true;
+}
+
 void Zombie::SpawnElitePassengers()
 {
     if (mCataclysmReinforcementsReleased)
@@ -240,23 +369,7 @@ void Zombie::SpawnElitePassengers()
     for (int i = 0; i < 4; ++i)
     {
         auto aType = aCount > 0 ? aRoster[Rand(aCount)] : ZOMBIE_NORMAL;
-        Zombie* aPassenger = nullptr;
-        if (aType == ZOMBIE_BOBSLED && mBoard->HasRoomForZombies(1))
-        {
-            // A bobsledder in the passenger pool is one zombie on foot.
-            aPassenger = mBoard->mZombies.DataArrayAlloc();
-            aPassenger->ZombieInitialize(mRow, aType, false, nullptr, mFromWave);
-            aPassenger->mZombiePhase = PHASE_ZOMBIE_NORMAL;
-            aPassenger->mZombieRect = Rect(36, 0, 42, 115);
-            aPassenger->mHelmType = HELMTYPE_NONE;
-            aPassenger->mHelmHealth = aPassenger->mHelmMaxHealth = 0;
-            aPassenger->mAltitude = 0;
-            aPassenger->StartWalkAnim(0);
-        }
-        else
-        {
-            aPassenger = mBoard->AddZombieInRow(aType, mRow, mFromWave, false);
-        }
+        Zombie* aPassenger = SpawnRosterPassenger(aType, mRow);
 
         if (aPassenger && !aPassenger->mDead)
             PlaceReinforcement(*aPassenger, mPosX + i * 23.0f);

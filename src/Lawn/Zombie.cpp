@@ -5264,12 +5264,17 @@ void Zombie::UpdatePlaying()
 		return;
 	}
 
+	if (UpdateZamboniDeployment(true))
+		return;
+
 	if (!IsImmobilizied())
 	{
 		UpdateActions();
 		if (mDead || mCataclysmFlightDuration > 0)
 			return;
 		UpdateZombiePosition();
+		if (UpdateZamboniDeployment())
+			return;
 		CheckIfPreyCaught();
 		CheckForPool();
 		CheckForHighGround();

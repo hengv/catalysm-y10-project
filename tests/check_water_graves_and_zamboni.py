@@ -51,12 +51,35 @@ harness = r"""
 #include <vector>
 #define PVZP_ASSERT(condition) assert(condition)
 constexpr int MAX_GRID_SIZE_X = 9, MAX_GRID_SIZE_Y = 6;
-constexpr int ATTACKTYPE_CHEW = 0;
+enum ZombieAttackType { ATTACKTYPE_CHEW, ATTACKTYPE_DRIVE_OVER };
 int choice = 0;
 int Rand(int count) { assert(count > 0); return choice % count; }
 namespace Sexy { int Rand(int count) { return ::Rand(count); } }
-struct Plant {};
+struct Rect {
+    int mX, mY, mWidth, mHeight;
+    Rect(int x = 0, int y = 0, int width = 42, int height = 115)
+        : mX(x), mY(y), mWidth(width), mHeight(height) {}
+};
+int GetRectOverlap(const Rect& a, const Rect& b) {
+    return std::min(a.mX+a.mWidth,b.mX+b.mWidth)-std::max(a.mX,b.mX);
+}
+int logs = 0;
+void PvzpLogLn(const char*) { ++logs; }
+void PvzpTraceWithoutSpamming(const char*) { ++logs; }
+struct Plant {
+    bool mDead = false;
+    int mPlantCol = 2, mRow = 2;
+    Rect GetPlantRect() { return {mPlantCol * 80 + 10, mRow * 100, 60, 80}; }
+    bool IsSpiky() { return false; }
+};
 struct Zombie;
+struct Board;
+struct Zombies : std::vector<Zombie*> {
+    Board* board = nullptr;
+    std::vector<Zombie> storage;
+    Zombies();
+    Zombie* DataArrayAlloc();
+};
 struct GridItem {
     bool mDead = false;
     int mGridX = 0, mGridY = 0;
@@ -86,13 +109,25 @@ struct LawnApp {
     bool IsAdventureMode() { return mGameMode == GAMEMODE_ADVENTURE; }
     bool IsWhackAZombieLevel() { return whack; }
     bool IsSurvivalMode() { return false; }
+    bool IsIZombieLevel() { return false; }
 };
-struct Challenge { int mSurvivalStage = 0; };
+struct Challenge {
+    int mSurvivalStage = 0;
+    GridItem* IZombieGetBrainTarget(Zombie*) { return nullptr; }
+    void IZombieSquishBrain(GridItem*) { assert(false); }
+};
 struct Board {
     LawnApp app;
     LawnApp* mApp = &app;
     int mLevel = 21, mCurrentWave = 10, mNumWaves = 20;
     int spawnedZombies = 0;
+    int addAttempts = 0, failAt = -1;
+    bool room = true;
+    bool mZombieAllowed[NUM_ZOMBIE_TYPES]{};
+    Zombies mZombies;
+    std::vector<Plant*> mPlants;
+    Board();
+    bool HasRoomForZombies(unsigned count) { return room && mZombies.size() + count <= 64; }
     bool mLevelComplete = false, mEnableGraveStones = false, award = false;
     Items mGridItems;
     GridSquareType mGridSquareType[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y]{};
@@ -109,7 +144,7 @@ struct Board {
     int GetNumWavesPerSurvivalStage() { return 10; }
     int PixelToGridX(int x, int) { return x / 80; }
     int PixelToGridXKeepOnBoard(int x, int y) { return std::clamp(PixelToGridX(x, y), 0, 8); }
-    Zombie* AddZombieInRow(ZombieType, int, int, bool) { ++spawnedZombies; return nullptr; }
+    Zombie* AddZombieInRow(ZombieType, int, int, bool = false, int = -1);
     int GridToPixelX(int col, int) { return col * 80; }
     int GridToPixelY(int, int row) { return row * 100; }
     Plant* GetTopPlantAt(int col, int row, int) {
@@ -146,18 +181,47 @@ struct Zombie {
     bool dead = false, immobilized = false;
     bool mDead = false, mCataclysmReinforcementsReleased = false;
     int mCataclysmBucketDepth = -1, eliteReleases = 0;
-    int mFromWave = 1, mZombieAge = 1, mRow = 2, mY = 230, mRenderOrder = 0;
+    int mFromWave = 1, mZombieAge = 1, mRow = 2, mX = 0, mY = 230, mRenderOrder = 0;
     int mCataclysmGraveCounter = 0, mBodyHealth = 1350, mBodyMaxHealth = 1350;
     int mHelmMaxHealth = 0, mShieldMaxHealth = 0;
     int mCataclysmBalanceRevision = 1;
     int mTargetCol = -1, animUpdates = 0;
     float mPosX = 500, mPosY = 230, mAltitude = 0;
+    Rect mZombieRect{36,0,42,115}, mZombieAttackRect{10,-13,133,140};
+    HelmType mHelmType = HELMTYPE_NONE;
+    int mHelmHealth = 0, deaths = 0;
+    bool mInPool = false, mCataclysmDolphinEnteredPool = false, plantAliveAtDeath = false;
+    void ZombieInitialize(int row, ZombieType type, bool variant, Zombie*, int wave) {
+        mRow = row; mZombieType = type; mVariant = variant; mFromWave = wave;
+        if (type == ZOMBIE_BOBSLED) mZombiePhase = PHASE_BOBSLED_SLIDING;
+    }
+    void StartWalkAnim(int) {}
+    void PlayZombieReanim(const char*, ReanimLoopType, int, float) {}
+    void CheckForPool() { mInPool = mBoard->mPlantRow[mRow] == PLANTROW_POOL && mZombieType != ZOMBIE_BALLOON; }
+    bool CanTargetPlant(Plant*, ZombieAttackType) { return true; }
+    Rect GetZombieAttackRect() { return {static_cast<int>(mPosX)+10,0,133,140}; }
+    void CheckSquish(ZombieAttackType);
+    void CheckForZombieStep();
+    bool UpdateZamboniDeployment(bool = false);
+    Zombie* SpawnRosterPassenger(ZombieType, int, int = -1);
+    void ZamboniDeath(unsigned flags) {
+        assert(flags == 0);
+        for (auto* p : mBoard->mPlants)
+            if (p->mPlantCol == 2 && p->mRow == mRow && !p->mDead) plantAliveAtDeath = true;
+        ++deaths; DieNoLoot();
+    }
+    void UpdateZombiePosition() { mPosX -= 3.2f; CheckForZombieStep(); }
+    void CheckIfPreyCaught() {}
+    void MoveAndDeploy();
     bool IsDeadOrDying() { return dead; }
     bool IsImmobilizied() { return immobilized; }
     bool IsBouncingPogo() { return false; }
     bool ZombieNotWalking() { return immobilized; }
     void UpdateAnimSpeed() { ++animUpdates; }
-    void SquishAllInSquare(int, int, int, bool) {}
+    void SquishAllInSquare(int col, int row, int, bool = false) {
+        for (auto* p : mBoard->mPlants)
+            if (p->mPlantCol == col && p->mRow == row) p->mDead = true;
+    }
     bool RaiseCataclysmGrave(int) { return false; }
     void ApplyDayVariantArt() {}
     void SetRow(int);
@@ -169,10 +233,26 @@ struct Zombie {
     void FinishCataclysmRetreat();
     void DieNoLoot() { dead = mDead = true; }
     int GetBobsledPosition() { return 0; }
-    void SpawnElitePassengers() { ++eliteReleases; }
+    void SpawnElitePassengers();
     static bool ZombieTypeCanGoInPool(ZombieType);
     static bool ZombieTypeCanGoOnHighGround(ZombieType);
 };
+Zombies::Zombies() { storage.reserve(128); }
+Board::Board() { mZombieAllowed[ZOMBIE_NORMAL] = true; mZombies.board = this; }
+Zombie* Zombies::DataArrayAlloc() {
+    assert(storage.size() < storage.capacity());
+    storage.emplace_back();
+    auto* value = &storage.back();
+    value->mBoard = board; value->mApp = board->mApp;
+    push_back(value); return value;
+}
+Zombie* Board::AddZombieInRow(ZombieType type, int row, int wave, bool variant, int col) {
+    if (++addAttempts == failAt) return nullptr;
+    ++spawnedZombies;
+    auto* value = mZombies.DataArrayAlloc();
+    value->ZombieInitialize(row,type,variant,nullptr,wave); value->mTargetCol = col;
+    return value;
+}
 """
 harness += "\n".join(
     block(board, marker)
@@ -192,6 +272,8 @@ harness += "\n".join(
         "bool Zombie::ZombieTypeCanGoOnHighGround(",
         "void Zombie::SetRow(",
         "void Zombie::UpdateFlagGraveTrail()",
+        "void Zombie::CheckSquish(",
+        "void Zombie::CheckForZombieStep()",
     )
 )
 harness += "\nnamespace Cataclysm {\n" + active_roster + variants + "\n"
@@ -213,6 +295,14 @@ harness += "\n".join(
 harness += "\n}\n" + block(abilities, "void Zombie::UpdateCataclysmAbilities()")
 harness += "\n" + block(abilities, "void Zombie::ReleaseCataclysmReinforcements(")
 harness += "\n" + block(abilities, "void Zombie::FinishCataclysmRetreat()")
+harness += "\n".join(block(abilities, marker) for marker in (
+    "void PlaceReinforcement(", "Zombie* Zombie::SpawnRosterPassenger(",
+    "bool Zombie::UpdateZamboniDeployment(", "void Zombie::SpawnElitePassengers()",
+))
+playing = block(zombie, "void Zombie::UpdatePlaying()")
+harness += "\nvoid Zombie::MoveAndDeploy() {\n" + playing[
+    playing.index("\t\tUpdateZombiePosition();"):playing.index("\t\tCheckForPool();")
+] + "\n}\n"
 harness += r"""
 void Board::TestFlagSpawn(ZombieType theZombieType, int theFromWave) {
     Zombie value{mApp, this};
@@ -234,6 +324,109 @@ void MigrateZamboni(Board* theBoard, Zombie* aZombie) {
 }
 
 int main() {
+    for (GameMode mode : {GAMEMODE_ADVENTURE,GAMEMODE_CHALLENGE_WAR_AND_PEAS,GAMEMODE_VASEBREAKER_VERSUS}) {
+        for (bool variant : {false,true}) for (int row = 0; row < 5; ++row) {
+            Board cargo; cargo.app.mGameMode = mode;
+            Plant target; target.mRow = row; cargo.mPlants = {&target};
+            cargo.mZombieAllowed[ZOMBIE_TRAFFIC_CONE] = true;
+            cargo.mZombieAllowed[ZOMBIE_PAIL] = true;
+            cargo.mZombieAllowed[ZOMBIE_ZAMBONI] = cargo.mZombieAllowed[ZOMBIE_BOSS] = true;
+            Zombie vehicle{cargo.mApp,&cargo}; vehicle.mVariant = variant; vehicle.mRow = row;
+            const float trigger = cargo.GridToPixelX(2,row) + 40.0f - 60.0f;
+            vehicle.mPosX = trigger + 0.01f;
+            assert(!vehicle.UpdateZamboniDeployment(true) && !target.mDead && cargo.mZombies.empty());
+            vehicle.mPosX = trigger;
+            assert(vehicle.UpdateZamboniDeployment(true));
+            assert(vehicle.mDead && vehicle.deaths == 1 && vehicle.mCataclysmReinforcementsReleased);
+            assert(target.mDead && !vehicle.plantAliveAtDeath && cargo.mZombies.size() == 4);
+            const std::array<std::pair<int,int>,4> expected{{
+                {2,row > 0 ? row-1 : row+1}, {2,row < 4 ? row+1 : row-1},
+                {1,row}, {3,row}}};
+            for (int i = 0; i < 4; ++i) {
+                auto* passenger = cargo.mZombies[i];
+                assert(passenger->mZombieType == ZOMBIE_NORMAL || passenger->mZombieType == ZOMBIE_TRAFFIC_CONE ||
+                       passenger->mZombieType == ZOMBIE_PAIL);
+                assert(!passenger->mVariant && passenger->mFromWave == vehicle.mFromWave);
+                assert(passenger->mRow == expected[i].second);
+                const float center = passenger->mPosX + passenger->mZombieRect.mX + passenger->mZombieRect.mWidth / 2.0f;
+                assert(center == cargo.GridToPixelX(expected[i].first,passenger->mRow) + 40);
+                assert(passenger->mX == static_cast<int>(passenger->mPosX) && passenger->mY == passenger->mPosY);
+            }
+            assert(!vehicle.UpdateZamboniDeployment(true) && cargo.mZombies.size() == 4 && vehicle.deaths == 1);
+        }
+    }
+    for (int roll = 0; roll < 3; ++roll) {
+        Board cargo; cargo.mZombieAllowed[ZOMBIE_TRAFFIC_CONE] = cargo.mZombieAllowed[ZOMBIE_PAIL] = true;
+        choice = roll;
+        Zombie vehicle{cargo.mApp,&cargo}; vehicle.mPosX = 140;
+        assert(vehicle.UpdateZamboniDeployment(true));
+        const auto expected = roll == 0 ? ZOMBIE_NORMAL : roll == 1 ? ZOMBIE_TRAFFIC_CONE : ZOMBIE_PAIL;
+        for (auto* passenger : cargo.mZombies) assert(passenger->mZombieType == expected);
+    }
+    choice = 0;
+    for (ZombieType type : {ZOMBIE_SNORKEL,ZOMBIE_DOLPHIN_RIDER}) {
+        Board cargo; cargo.mZombieAllowed[ZOMBIE_NORMAL] = false; cargo.mZombieAllowed[type] = true;
+        cargo.mPlantRow[2] = cargo.mPlantRow[3] = PLANTROW_POOL;
+        cargo.mPlantRow[5] = PLANTROW_NORMAL;
+        Zombie vehicle{cargo.mApp,&cargo}; vehicle.mRow = 1; vehicle.mPosX = 140;
+        assert(vehicle.UpdateZamboniDeployment(true) && cargo.mZombies.size() == 4);
+        for (auto* passenger : cargo.mZombies) {
+            assert(passenger->mZombieType == type && passenger->mRow == 2 && passenger->mInPool);
+            if (type == ZOMBIE_DOLPHIN_RIDER)
+                assert(passenger->mCataclysmDolphinEnteredPool && passenger->mZombiePhase == PHASE_DOLPHIN_RIDING);
+            else assert(passenger->mZombiePhase == PHASE_SNORKEL_WALKING_IN_POOL);
+        }
+    }
+    for (bool elite : {false,true}) {
+        Board cargo; cargo.mZombieAllowed[ZOMBIE_NORMAL] = false; cargo.mZombieAllowed[ZOMBIE_BOBSLED] = true;
+        std::fill(std::begin(cargo.mIceTimer),std::end(cargo.mIceTimer),3000);
+        Zombie vehicle{cargo.mApp,&cargo}; vehicle.mPosX = 140;
+        if (elite) vehicle.SpawnElitePassengers(); else assert(vehicle.UpdateZamboniDeployment(true));
+        assert(cargo.mZombies.size() == 4 && cargo.addAttempts == 0);
+        for (auto* passenger : cargo.mZombies)
+            assert(passenger->mZombieType == ZOMBIE_BOBSLED && passenger->mZombiePhase == PHASE_ZOMBIE_NORMAL &&
+                   passenger->mHelmHealth == 0 && passenger->mAltitude == 0);
+    }
+    Board bungeeBoard; bungeeBoard.mZombieAllowed[ZOMBIE_NORMAL] = false;
+    bungeeBoard.mZombieAllowed[ZOMBIE_BUNGEE] = true;
+    Zombie bungeeTruck{bungeeBoard.mApp,&bungeeBoard}; bungeeTruck.mPosX = 140;
+    assert(bungeeTruck.UpdateZamboniDeployment(true) && bungeeBoard.mZombies.size() == 4);
+    for (auto* passenger : bungeeBoard.mZombies)
+        assert(passenger->mPosX == bungeeBoard.GridToPixelX(passenger->mTargetCol,passenger->mRow));
+
+    Board full; full.room = false; Plant crush; full.mPlants = {&crush};
+    Zombie waiting{full.mApp,&full}; waiting.mPosX = 141;
+    waiting.MoveAndDeploy();
+    assert(!waiting.mDead && crush.mDead && full.mZombies.empty());
+    const float stoppedAt = waiting.mPosX;
+    assert(waiting.UpdateZamboniDeployment(true) && waiting.mPosX == stoppedAt);
+    full.room = true;
+    assert(waiting.UpdateZamboniDeployment(true) && waiting.mDead && full.mZombies.size() == 4);
+
+    Board failure; failure.failAt = 3;
+    Zombie retry{failure.mApp,&failure}; retry.mPosX = 140;
+    assert(retry.UpdateZamboniDeployment(true) && !retry.mDead && !retry.mCataclysmReinforcementsReleased);
+    for (auto* passenger : failure.mZombies) assert(passenger->mDead);
+    assert(retry.UpdateZamboniDeployment(true) && retry.mDead && retry.deaths == 1);
+    assert(std::ranges::count_if(failure.mZombies,[](Zombie* z) { return !z->mDead; }) == 4);
+    Board emptyRoster; emptyRoster.mZombieAllowed[ZOMBIE_NORMAL] = false;
+    emptyRoster.mZombieAllowed[ZOMBIE_ZAMBONI] = emptyRoster.mZombieAllowed[ZOMBIE_BOSS] = true;
+    Zombie fallback{emptyRoster.mApp,&emptyRoster}; fallback.mPosX = 140;
+    const int logged = logs;
+    assert(fallback.UpdateZamboniDeployment(true) && logs > logged && emptyRoster.mZombies.size() == 4);
+    for (auto* passenger : emptyRoster.mZombies) assert(passenger->mZombieType == ZOMBIE_NORMAL);
+    for (int guard = 0; guard < 8; ++guard) {
+        Board cargo; Zombie vehicle{cargo.mApp,&cargo}; vehicle.mPosX = 140;
+        if (guard == 0) vehicle.mDead = true;
+        if (guard == 1) vehicle.dead = true;
+        if (guard == 2) vehicle.mMindControlled = true;
+        if (guard == 3) vehicle.mFromWave = -1;
+        if (guard == 4) cargo.award = true;
+        if (guard == 5) cargo.app.mGameMode = GAMEMODE_CHALLENGE_ZEN_GARDEN;
+        if (guard == 6) vehicle.mZombieType = ZOMBIE_CATAPULT;
+        if (guard == 7) vehicle.immobilized = true;
+        assert(!vehicle.UpdateZamboniDeployment(true) && cargo.mZombies.empty());
+    }
     for (GameMode mode : {GAMEMODE_ADVENTURE, GAMEMODE_VASEBREAKER_VERSUS}) {
         Board wreck;
         wreck.app.mGameMode = mode;
@@ -253,7 +446,7 @@ int main() {
     Zombie sled{sledBoard.mApp, &sledBoard};
     sled.mZombieType = ZOMBIE_BOBSLED;
     sled.ReleaseCataclysmReinforcements();
-    assert(sled.eliteReleases == 1);
+    assert(sledBoard.mZombies.size() == 4 && sled.mCataclysmReinforcementsReleased);
 
     Board firstColumn;
     for (int row = 0; row < MAX_GRID_SIZE_Y; ++row) {
@@ -453,7 +646,7 @@ int main() {
     land.SpawnAdventureWaveGrave();
     assert(land.mGridItems.size() == previousGraves + 1);
     std::cout << "Passed: first-column graves blocked, water graves in other columns, "
-                 "restored walking Flag trails, 8x Zombonis with 1350/2000 health and one-time save migration, "
+                 "column-3 Zomboni deployment after real crushing checks; four roster passengers, edge/terrain redirects, no recursive Zombonis or bosses, single bobsledders, pool entries, capacity wait/retry and no early-death cargo; restored walking Flag trails, 8x Zombonis with 1350/2000 health and one-time save migration, "
                  "15% Black Ice rolls and one-second legal adjacent-lane switches.\n";
 }
 """
