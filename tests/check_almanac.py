@@ -214,6 +214,8 @@ int main() {
         assert((text.find("\nVARIANT - ") != std::string::npos) == (Cataclysm::FindVariant(type) != nullptr));
     }
     auto ice = Cataclysm::ZombieAlmanacDescription(ZOMBIE_ZAMBONI);
+    Has(ice, "Regular and Black Ice Zombonis can spawn and drive in water lanes");
+    Has(ice, "including water lanes");
     Has(ice, "After its crushing check in column 3 from the left");
     Has(ice, "keeping four total");
     Has(ice, "Killing it earlier releases no cargo");

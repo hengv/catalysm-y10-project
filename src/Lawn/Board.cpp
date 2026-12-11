@@ -2657,7 +2657,9 @@ bool Board::RowCanHaveZombieType(int theRow, ZombieType theZombieType)
 	{
 		return false;
 	}
-	if (mPlantRow[theRow] == PlantRowType::PLANTROW_POOL && !Zombie::ZombieTypeCanGoInPool(theZombieType) && theZombieType != ZombieType::ZOMBIE_BALLOON)
+	const bool aWaterZamboni = theZombieType == ZOMBIE_ZAMBONI && Cataclysm::HasZombieAbilities(this);
+	if (mPlantRow[theRow] == PlantRowType::PLANTROW_POOL && !Zombie::ZombieTypeCanGoInPool(theZombieType) &&
+		theZombieType != ZombieType::ZOMBIE_BALLOON && !aWaterZamboni)
 	{
 		return false;
 	}

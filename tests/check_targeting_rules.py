@@ -178,6 +178,13 @@ int main() {
     swimmer.mZombieHeight = HEIGHT_ZOMBIE_NORMAL;
     assert(swimmer.CanTargetPlant(&padPlant, ATTACKTYPE_CHEW));
 
+    Zombie vehicle{&water, &water.app};
+    vehicle.mZombieType = ZOMBIE_ZAMBONI;
+    assert(vehicle.CanTargetPlant(&padPlant, ATTACKTYPE_DRIVE_OVER));
+    vehicle.CheckForPool();
+    assert(!vehicle.mInPool && vehicle.mZombieHeight == HEIGHT_ZOMBIE_NORMAL && vehicle.splashes == 0);
+    assert(vehicle.mZombiePhase == PHASE_ZOMBIE_NORMAL);
+
     for (int seed = SEED_PEASHOOTER; seed < SEED_IMITATER; ++seed) {
         Board lawn;
         Plant plant{&lawn, &lawn.app};

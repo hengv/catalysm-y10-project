@@ -325,8 +325,13 @@ void MigrateZamboni(Board* theBoard, Zombie* aZombie) {
 
 int main() {
     for (GameMode mode : {GAMEMODE_ADVENTURE,GAMEMODE_CHALLENGE_WAR_AND_PEAS,GAMEMODE_VASEBREAKER_VERSUS}) {
-        for (bool variant : {false,true}) for (int row = 0; row < 5; ++row) {
+        for (bool variant : {false,true}) for (bool water : {false,true}) for (int row = 0; row < (water ? 6 : 5); ++row) {
             Board cargo; cargo.app.mGameMode = mode;
+            if (water) {
+                cargo.mPlantRow[2] = cargo.mPlantRow[3] = PLANTROW_POOL;
+                cargo.mPlantRow[5] = PLANTROW_NORMAL;
+            }
+            assert(cargo.RowCanHaveZombieType(row,ZOMBIE_ZAMBONI));
             Plant target; target.mRow = row; cargo.mPlants = {&target};
             cargo.mZombieAllowed[ZOMBIE_TRAFFIC_CONE] = true;
             cargo.mZombieAllowed[ZOMBIE_PAIL] = true;
@@ -340,7 +345,7 @@ int main() {
             assert(vehicle.mDead && vehicle.deaths == 1 && vehicle.mCataclysmReinforcementsReleased);
             assert(target.mDead && !vehicle.plantAliveAtDeath && cargo.mZombies.size() == 4);
             const std::array<std::pair<int,int>,4> expected{{
-                {2,row > 0 ? row-1 : row+1}, {2,row < 4 ? row+1 : row-1},
+                {2,row > 0 ? row-1 : row+1}, {2,row < (water ? 5 : 4) ? row+1 : row-1},
                 {1,row}, {3,row}}};
             for (int i = 0; i < 4; ++i) {
                 auto* passenger = cargo.mZombies[i];
@@ -354,6 +359,22 @@ int main() {
             }
             assert(!vehicle.UpdateZamboniDeployment(true) && cargo.mZombies.size() == 4 && vehicle.deaths == 1);
         }
+        Board eligibility; eligibility.app.mGameMode = mode;
+        eligibility.mPlantRow[2] = eligibility.mPlantRow[3] = PLANTROW_POOL;
+        for (int wave : {0,4,5,10}) for (int row : {2,3}) {
+            eligibility.mCurrentWave = wave;
+            assert(eligibility.RowCanHaveZombieType(row,ZOMBIE_ZAMBONI) == (wave >= 5));
+            assert(eligibility.RowCanHaveZombieType(row,ZOMBIE_NORMAL) == (wave >= 5));
+            assert(!eligibility.RowCanHaveZombieType(row,ZOMBIE_CATAPULT));
+        }
+        eligibility.mPlantRow[1] = PLANTROW_HIGH_GROUND;
+        assert(!eligibility.RowCanHaveZombieType(1,ZOMBIE_ZAMBONI));
+        assert(!eligibility.RowCanHaveZombieType(-1,ZOMBIE_ZAMBONI));
+        assert(!eligibility.RowCanHaveZombieType(6,ZOMBIE_ZAMBONI));
+        eligibility.mPlantRow[3] = PLANTROW_DIRT;
+        assert(!eligibility.RowCanHaveZombieType(3,ZOMBIE_ZAMBONI));
+        eligibility.app.mGameMode = GAMEMODE_CHALLENGE_ZEN_GARDEN;
+        assert(!eligibility.RowCanHaveZombieType(2,ZOMBIE_ZAMBONI));
     }
     for (int roll = 0; roll < 3; ++roll) {
         Board cargo; cargo.mZombieAllowed[ZOMBIE_TRAFFIC_CONE] = cargo.mZombieAllowed[ZOMBIE_PAIL] = true;
@@ -623,15 +644,26 @@ int main() {
     pool.mPlantRow[2] = pool.mPlantRow[3] = PLANTROW_POOL;
     pool.mPlantRow[5] = PLANTROW_NORMAL;
     Zombie edge{pool.mApp, &pool};
+    choice = 0;
     edge.mRow = 1; edge.mZombieAge = 100;
     edge.UpdateCataclysmAbilities();
     assert(edge.mRow == 0);
-    edge.mRow = 4;
+    edge.mRow = 1; choice = 1;
+    edge.UpdateCataclysmAbilities();
+    assert(edge.mRow == 2);
+    edge.UpdateCataclysmAbilities();
+    assert(edge.mRow == 3);
+    edge.UpdateCataclysmAbilities();
+    assert(edge.mRow == 4);
     edge.UpdateCataclysmAbilities();
     assert(edge.mRow == 5);
     edge.UpdateCataclysmAbilities();
     assert(edge.mRow == 4);
     pool.mPlantRow[5] = PLANTROW_HIGH_GROUND;
+    edge.UpdateCataclysmAbilities();
+    assert(edge.mRow == 3);
+    pool.mPlantRow[3] = PLANTROW_DIRT;
+    edge.mRow = 4;
     edge.UpdateCataclysmAbilities();
     assert(edge.mRow == 4);
 
@@ -647,7 +679,7 @@ int main() {
     assert(land.mGridItems.size() == previousGraves + 1);
     std::cout << "Passed: first-column graves blocked, water graves in other columns, "
                  "column-3 Zomboni deployment after real crushing checks; four roster passengers, edge/terrain redirects, no recursive Zombonis or bosses, single bobsledders, pool entries, capacity wait/retry and no early-death cargo; restored walking Flag trails, 8x Zombonis with 1350/2000 health and one-time save migration, "
-                 "15% Black Ice rolls and one-second legal adjacent-lane switches.\n";
+                 "water-lane Zomboni eligibility and deployment, unchanged early-pool/high-ground/inactive-row restrictions, 15% Black Ice rolls and one-second legal adjacent-lane switches across pool banks.\n";
 }
 """
 
