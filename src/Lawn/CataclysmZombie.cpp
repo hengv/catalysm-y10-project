@@ -81,22 +81,27 @@ void Zombie::UpdateCataclysmAbilities()
     }
 }
 
-void Zombie::DeliverCataclysmBungee()
+bool Zombie::DeliverCataclysmBungee()
 {
+    PVZP_ASSERT(mTargetCol >= 0 && mTargetCol < MAX_GRID_SIZE_X && mRow >= 0 && mRow < MAX_GRID_SIZE_Y);
     SquishAllInSquare(mTargetCol, mRow, ATTACKTYPE_CHEW, true);
-    const bool aGrave = Cataclysm::ActiveVariant(*this) != nullptr;
-    // Squashed plants can remain in the array until their disappearance animation ends.
-    bool aRaised = false;
-    if (aGrave && mTargetCol >= 0 && mTargetCol < MAX_GRID_SIZE_X &&
-        mBoard->mGridItems.mSize < mBoard->mGridItems.mMaxSize &&
-        mBoard->CanAddGraveStoneAt(mTargetCol, mRow))
+    for (GridItem* aItem : mBoard->mGridItems)
     {
-        mBoard->mEnableGraveStones = true;
-        mBoard->AddAGraveStone(mTargetCol, mRow);
-        aRaised = true;
+        if (!aItem->mDead && aItem->mGridX == mTargetCol && aItem->mGridY == mRow &&
+            (aItem->mGridItemType == GRIDITEM_CRATER || aItem->mGridItemType == GRIDITEM_LADDER))
+            aItem->GridItemDie();
     }
-    for (int i = 0; i < (aGrave ? 2 : 1); ++i)
-        mBoard->SpawnZombieFromGrave(mTargetCol, mRow, mFromWave, aRaised && i == 0);
+    if (!mBoard->GetGraveStoneAt(mTargetCol, mRow))
+    {
+        if (!mBoard->mGridItems.DataArrayCanFit(1))
+            return false;
+        mBoard->AddAGraveStone(mTargetCol, mRow);
+    }
+    mBoard->mEnableGraveStones = true;
+    const bool aVariant = Cataclysm::ActiveVariant(*this) != nullptr;
+    for (int i = 0; i < (aVariant ? 2 : 0); ++i)
+        mBoard->SpawnZombieFromGrave(mTargetCol, mRow, mFromWave, i == 0);
+    return true;
 }
 
 void Zombie::LaunchCataclysmZombie(Zombie& theZombie, float theTargetX)

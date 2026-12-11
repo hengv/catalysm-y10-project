@@ -1489,7 +1489,8 @@ void Zombie::BungeeLanding()
 	if (mFromWave >= 0 && !mMindControlled && Cataclysm::HasZombieAbilities(mBoard) &&
 		mRelatedZombieID == ZombieID::ZOMBIEID_NULL)
 	{
-		DeliverCataclysmBungee();
+		if (!DeliverCataclysmBungee())
+			return;
 		mZombiePhase = PHASE_BUNGEE_RISING;
 		PlayZombieReanim("anim_raise", REANIM_PLAY_ONCE_AND_HOLD, 0, 36.0f);
 		return;

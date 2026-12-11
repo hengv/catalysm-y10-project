@@ -88,6 +88,7 @@ struct GridItem {
     int mGridItemCounter = 0, mRenderOrder = 0, mTransparentCounter = 0, mSunCount = 0;
     float mPosX = 0, mPosY = 0;
     void AddGraveStoneParticles() { ++particles; }
+    void GridItemDie() { mDead = true; }
 };
 struct Items : std::vector<GridItem*> {
     std::deque<GridItem> storage;
@@ -121,6 +122,7 @@ struct Board {
     LawnApp* mApp = &app;
     int mLevel = 21, mCurrentWave = 10, mNumWaves = 20;
     int spawnedZombies = 0;
+    std::vector<bool> bungeePayloadRises;
     int addAttempts = 0, failAt = -1;
     bool room = true;
     bool mZombieAllowed[NUM_ZOMBIE_TYPES]{};
@@ -162,6 +164,16 @@ struct Board {
         return row * 10000 + static_cast<int>(layer) + offset;
     }
     bool CanAddGraveStoneAt(int, int);
+    GridItem* GetGraveStoneAt(int col, int row) {
+        for (auto* item : mGridItems)
+            if (!item->mDead && item->mGridItemType == GRIDITEM_GRAVESTONE &&
+                item->mGridX == col && item->mGridY == row) return item;
+        return nullptr;
+    }
+    Zombie* SpawnZombieFromGrave(int, int, int, bool rise) {
+        bungeePayloadRises.push_back(rise);
+        return nullptr;
+    }
     bool SpawnRandomGrave();
     void SpawnAdventureWaveGrave();
     bool RowCanHaveZombies(int);
@@ -186,6 +198,7 @@ struct Zombie {
     int mHelmMaxHealth = 0, mShieldMaxHealth = 0;
     int mCataclysmBalanceRevision = 1;
     int mTargetCol = -1, animUpdates = 0;
+    ZombieID mRelatedZombieID = ZOMBIEID_NULL;
     float mPosX = 500, mPosY = 230, mAltitude = 0;
     Rect mZombieRect{36,0,42,115}, mZombieAttackRect{10,-13,133,140};
     HelmType mHelmType = HELMTYPE_NONE;
@@ -223,6 +236,8 @@ struct Zombie {
             if (p->mPlantCol == col && p->mRow == row) p->mDead = true;
     }
     bool RaiseCataclysmGrave(int) { return false; }
+    bool DeliverCataclysmBungee();
+    void TestBungeeLanding();
     void ApplyDayVariantArt() {}
     void SetRow(int);
     float GetPosYBasedOnRow(int row) { return row * 100.0f + 30.0f; }
@@ -293,6 +308,10 @@ harness += "\n".join(
     )
 )
 harness += "\n}\n" + block(abilities, "void Zombie::UpdateCataclysmAbilities()")
+harness += "\n" + block(abilities, "bool Zombie::DeliverCataclysmBungee()")
+harness += "\nvoid Zombie::TestBungeeLanding() {\n" + block(
+    block(zombie, "void Zombie::BungeeLanding()"), "if (mFromWave >= 0 && !mMindControlled"
+) + "\n}\n"
 harness += "\n" + block(abilities, "void Zombie::ReleaseCataclysmReinforcements(")
 harness += "\n" + block(abilities, "void Zombie::FinishCataclysmRetreat()")
 harness += "\n".join(block(abilities, marker) for marker in (
@@ -324,6 +343,46 @@ void MigrateZamboni(Board* theBoard, Zombie* aZombie) {
 }
 
 int main() {
+    for (bool variant : {false,true}) for (int col : {0,4})
+        for (auto terrain : {GRIDSQUARE_GRASS,GRIDSQUARE_POOL,GRIDSQUARE_HIGH_GROUND})
+        for (auto obstacle : {GRIDITEM_NONE,GRIDITEM_CRATER,GRIDITEM_LADDER,GRIDITEM_GRAVESTONE}) {
+            Board lawn;
+            lawn.mGridSquareType[col][2] = terrain;
+            Plant lower, upper; lower.mPlantCol = upper.mPlantCol = col;
+            lawn.mPlants = {&lower,&upper};
+            GridItem* old = nullptr;
+            if (obstacle != GRIDITEM_NONE) {
+                old = lawn.AddAGraveStone(col,2); old->mGridItemType = obstacle;
+            }
+            if (col == 0) assert(!lawn.CanAddGraveStoneAt(col,2));
+            Zombie bungee{lawn.mApp,&lawn}; bungee.mZombieType = ZOMBIE_BUNGEE;
+            bungee.mVariant = variant; bungee.mTargetCol = col; bungee.mZombiePhase = PHASE_BUNGEE_DIVING;
+            bungee.TestBungeeLanding();
+            assert(lower.mDead && upper.mDead && lawn.mEnableGraveStones);
+            assert(lawn.GetGraveStoneAt(col,2) && bungee.mZombiePhase == PHASE_BUNGEE_RISING);
+            assert(lawn.bungeePayloadRises == (variant ? std::vector<bool>{true,false} : std::vector<bool>{}));
+            if (old) assert(old->mDead == (obstacle != GRIDITEM_GRAVESTONE));
+            assert(std::count_if(lawn.mGridItems.begin(),lawn.mGridItems.end(),[](auto* item) {
+                return !item->mDead && item->mGridItemType == GRIDITEM_GRAVESTONE;
+            }) == 1);
+        }
+    {
+        Board lawn; lawn.mGridItems.room = false;
+        Zombie bungee{lawn.mApp,&lawn}; bungee.mZombieType = ZOMBIE_BUNGEE;
+        bungee.mTargetCol = 0; bungee.mZombiePhase = PHASE_BUNGEE_DIVING;
+        bungee.TestBungeeLanding(); bungee.TestBungeeLanding();
+        assert(bungee.mZombiePhase == PHASE_BUNGEE_DIVING && lawn.bungeePayloadRises.empty());
+        lawn.mGridItems.room = true; bungee.TestBungeeLanding();
+        assert(bungee.mZombiePhase == PHASE_BUNGEE_RISING && lawn.bungeePayloadRises.size() == 2);
+    }
+    for (bool variant : {false,true}) {
+        Board lawn; Plant plant; lawn.mPlants = {&plant};
+        Zombie carrier{lawn.mApp,&lawn}; carrier.mZombieType = ZOMBIE_BUNGEE;
+        carrier.mTargetCol = 2; carrier.mVariant = variant;
+        carrier.mRelatedZombieID = static_cast<ZombieID>(1);
+        carrier.TestBungeeLanding();
+        assert(!plant.mDead && lawn.mGridItems.empty() && lawn.bungeePayloadRises.empty());
+    }
     for (GameMode mode : {GAMEMODE_ADVENTURE,GAMEMODE_CHALLENGE_WAR_AND_PEAS,GAMEMODE_VASEBREAKER_VERSUS}) {
         for (bool variant : {false,true}) for (bool water : {false,true}) for (int row = 0; row < (water ? 6 : 5); ++row) {
             Board cargo; cargo.app.mGameMode = mode;
@@ -677,7 +736,7 @@ int main() {
     const auto previousGraves = land.mGridItems.size();
     land.SpawnAdventureWaveGrave();
     assert(land.mGridItems.size() == previousGraves + 1);
-    std::cout << "Passed: first-column graves blocked, water graves in other columns, "
+    std::cout << "Passed: regular grave restrictions preserved; Bungees leave graves on every target, replace craters/ladders, kill plant layers, and only variants drop two zombies; full-array retry and ambush exemption; "
                  "column-3 Zomboni deployment after real crushing checks; four roster passengers, edge/terrain redirects, no recursive Zombonis or bosses, single bobsledders, pool entries, capacity wait/retry and no early-death cargo; restored walking Flag trails, 8x Zombonis with 1350/2000 health and one-time save migration, "
                  "water-lane Zomboni eligibility and deployment, unchanged early-pool/high-ground/inactive-row restrictions, 15% Black Ice rolls and one-second legal adjacent-lane switches across pool banks.\n";
 }

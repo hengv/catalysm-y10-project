@@ -294,7 +294,7 @@ public:
 	void                            UpdateClimbingLadder();
 	void                            UpdateZombieGargantuar();
 	void                            UpdateCataclysmAbilities();
-	void                            DeliverCataclysmBungee();
+	bool                            DeliverCataclysmBungee();
 	void                            ThrowCataclysmGargantuar(bool theVariant);
 	void                            LaunchCataclysmZombie(Zombie& theZombie, float theTargetX);
 	bool                            UpdateCataclysmFlight();

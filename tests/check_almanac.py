@@ -199,6 +199,8 @@ int main() {
     Has(dolphin, "exactly 5.5 tiles (440 pixels) from takeoff");
     Has(dolphin, "Swimming never carries zombies");
     auto bungee = Cataclysm::ZombieAlmanacDescription(ZOMBIE_BUNGEE);
+    Has(bungee, "Regular Bungees drop no zombies immediately");
+    Has(bungee, "Craters and ladders on the tile are replaced");
     Has(bungee, "full 32-type non-Zomboss roster, including Jalapeno");
     Has(bungee, "10 carriers per group in 5-1/5-2, otherwise 15");
     Has(bungee, "then again three seconds later");

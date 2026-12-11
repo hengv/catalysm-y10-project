@@ -51,7 +51,7 @@ int main() {
     }
     for (int type = ZOMBIE_NORMAL; type < NUM_ZOMBIE_TYPES; ++type)
         assert(counts[type] == (type == ZOMBIE_BOSS ? 0 : 1));
-    std::cout << "Passed: graves and ordinary Bungees retain the uniform 31-type roster; "
+    std::cout << "Passed: graves and Grave Bungee variants retain the uniform 31-type roster; "
                  "Roof ambushes uniformly cover all 32 non-Zomboss types, including Jalapeno.\n";
 }
 """

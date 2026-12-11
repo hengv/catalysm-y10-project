@@ -121,7 +121,7 @@ constexpr Variant VARIANTS[] = {
     {ZOMBIE_BALLOON, "Enraged Balloon", "Moves at 8.5 times vanilla speed and crushes plants on every tile it flies over. Losing its balloon ends the crushing.", 255, 75, 90},
     {ZOMBIE_DIGGER, "Tunnel King", "An ochre Digger tunnels twice as fast. It has 50% more body health and bites twice as hard after climbing out.", 234, 175, 91, 150, 100, 200, 200},
     {ZOMBIE_POGO, "Ricochet", "A mint Pogo Zombie moves 80% faster and has 50% more body health. Tall-nut and Magnet-shroom still counter its pogo stick.", 104, 255, 174, 150, 100, 180},
-    {ZOMBIE_BUNGEE, "Grave Bungee", "Crushes its landing tile, raises a grave on legal land or water, and delivers two random zombies excluding Zomboss and Jalapeno Zombies. Umbrella Leaf still blocks it.", 255, 100, 173},
+    {ZOMBIE_BUNGEE, "Grave Bungee", "Crushes its landing tile, leaves a grave even in column 1 or over craters/ladders, and delivers two random zombies excluding Zomboss and Jalapeno Zombies. Umbrella Leaf still blocks it.", 255, 100, 173},
     {ZOMBIE_LADDER, "Constructor", "Has triple health, 3.5 times walking speed and unlimited ladders. Places ladders while moving and never eats plants. Builds a gravestone on eligible empty land or water every two seconds.", 255, 232, 92},
     {ZOMBIE_CATAPULT, "Barrage Engine", "An orange catapult has 75% more body health and reloads its basketballs faster. Umbrella Leaf still protects nearby plants.", 255, 129, 65, 175},
     {ZOMBIE_GARGANTUAR, "Garg-throwing Garg", "At half health, throws another full-health Garg-throwing Garg instead of jumping and throwing Imps. Each Garg throws once; its child can continue the chain.", 255, 85, 78},
@@ -196,7 +196,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_BALLOON: return "Moves at 6.5 times vanilla speed.";
     case ZOMBIE_DIGGER: return "Spawns a Buckethead every 2.5 tiles of underground travel.";
     case ZOMBIE_POGO: return "Moves at 4.5 times vanilla speed. Bounces take 30% of the usual time and crush plants it jumps over. Fixed-range jumps are unchanged.";
-    case ZOMBIE_BUNGEE: return "Ordinary Bungees crush their landing tile and deliver a random zombie excluding Jalapeno and Zomboss, with normal variant odds. Roof flag ambushes instead send two carrier groups three seconds apart: 10 carriers per group in 5-1/5-2, otherwise 15. Their payloads include all 32 non-Zomboss types, including Jalapeno, without landing crushes or graves. Umbrella Leaf blocks both.";
+    case ZOMBIE_BUNGEE: return "Non-ambush Bungees crush their landing tile and leave a grave, including in column 1 and over craters/ladders. Regular Bungees drop no zombies immediately; Grave Bungees also deliver two random zombies excluding Jalapeno and Zomboss, with normal variant odds. Roof flag ambushes instead send two carrier groups three seconds apart: 10 carriers per group in 5-1/5-2, otherwise 15. Their payloads include all 32 non-Zomboss types, including Jalapeno, without landing crushes or graves. Umbrella Leaf blocks both.";
     case ZOMBIE_LADDER: return "Has triple body and ladder health, 3.5 times walking speed, and unlimited ladders. Keeps moving toward the house, placing ladders on grounded plants without stopping or biting them.";
     case ZOMBIE_GARGANTUAR: return "At half health, jumps toward the house and throws four Imps instead of one.";
     case ZOMBIE_IMP: return "Has five times vanilla health and bite rate, and 6.5 times walking speed.";
