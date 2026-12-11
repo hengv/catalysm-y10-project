@@ -115,7 +115,7 @@ constexpr Variant VARIANTS[] = {
     {ZOMBIE_DANCER, "King of Dancers", "Has a diamond for a head and starts with a 1,100-HP screen door. Summons more Kings, each with its own door and the ability to summon another group.", 250, 157, 255},
     {ZOMBIE_DUCKY_TUBE, "Undertow", "A teal Ducky Tube Zombie moves 85% faster and has 25% more body health.", 78, 235, 208, 125, 100, 185},
     {ZOMBIE_SNORKEL, "Riptide", "A blue Snorkel Zombie moves twice as fast and has 50% more body health. It bites twice as hard when it surfaces.", 85, 143, 255, 150, 100, 200, 200},
-    {ZOMBIE_DOLPHIN_RIDER, "Golden Dolphin", "Has 1,000 health and moves and bites at 1.2x vanilla rates. Its four-tile jump crushes all plants it passes over, including plants on its landing tile.", 255, 225, 124},
+    {ZOMBIE_DOLPHIN_RIDER, "Golden Dolphin", "Has 1,000 health, moves at 1.5x vanilla speed and bites at 1.2x its normal rate. Its 5.5-tile jump crushes all plants it passes over, including plants on its landing tile.", 255, 225, 124},
     {ZOMBIE_ZAMBONI, "Black Ice", "A dark-blue Zomboni with a Threepeater for its driver's head and 2,000 health. Moves at 8 times vanilla speed and randomly switches to a legal adjacent lane every second, including water lanes. Can spawn and drive in water. After crushing in column 3, dies and releases four random roster zombies on adjacent tiles. Still lays ice; the Threepeater head is cosmetic.", 64, 105, 190, 200},
     {ZOMBIE_JACK_IN_THE_BOX, "Doom Box", "An amber Jack-in-the-Box starts with half the usual fuse. Its blast reaches plants within 155 pixels instead of 90.", 255, 177, 58, 130},
     {ZOMBIE_BALLOON, "Enraged Balloon", "Moves at 8.5 times vanilla speed and crushes plants on every tile it flies over. Losing its balloon ends the crushing.", 255, 75, 90},
@@ -191,7 +191,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_DUCKY_TUBE: return "Waterborne basics, Coneheads and Bucketheads keep their land stats, abilities and variant chances.";
     case ZOMBIE_SNORKEL: return "Destroys plants as soon as it starts biting them.";
     case ZOMBIE_ZAMBONI: return "Has vanilla 1,350 health and moves at 8 times vanilla speed. Can spawn and drive in water lanes. After its crushing check in column 3, dies and releases four random roster zombies above, below, left and right. Invalid spawn tiles redirect to valid neighbors. Killing it earlier releases no cargo; no drivers or replacement Zombonis.";
-    case ZOMBIE_DOLPHIN_RIDER: return "Has 800 health (1,000 for Golden Dolphins) and is immune only until entering the pool. Moves at 1.2x vanilla speed and eats at 1.2x its normal rate. A full jump travels exactly four tiles (320 pixels) from takeoff and carries every other living zombie forward without changing lanes or multiplying overlapping jumps. Swimming never carries zombies. Clears mowers without triggering them or taking mower damage while airborne. Golden Dolphins also crush plants in their leap's path.";
+    case ZOMBIE_DOLPHIN_RIDER: return "Has 800 health (1,000 for Golden Dolphins) and is immune only until entering the pool. Moves at 1.5x vanilla speed and eats at 1.2x its normal rate. A full jump travels exactly 5.5 tiles (440 pixels) from takeoff and carries every other living zombie forward without changing lanes or multiplying overlapping jumps. Swimming never carries zombies. Clears mowers without triggering them or taking mower damage while airborne. Golden Dolphins also crush plants in their leap's path.";
     case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 7.5 times vanilla speed. Explodes instantly on first plant contact instead of using a random fuse.";
     case ZOMBIE_BALLOON: return "Moves at 6.5 times vanilla speed.";
     case ZOMBIE_DIGGER: return "Spawns a Buckethead every 2.5 tiles of underground travel.";
@@ -446,7 +446,7 @@ static float BaseWalkMultiplier(const Zombie& theZombie)
         case ZOMBIE_BALLOON: return aVariant ? 7.0f : 5.0f;
         case ZOMBIE_POGO: return 3.0f;
         case ZOMBIE_LADDER: return 2.0f;
-        case ZOMBIE_DOLPHIN_RIDER: return 1.2f;
+        case ZOMBIE_DOLPHIN_RIDER: return 1.5f;
         case ZOMBIE_IMP: return 5.0f;
         default: break;
         }

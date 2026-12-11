@@ -194,9 +194,9 @@ int main() {
     auto dolphin = Cataclysm::ZombieAlmanacDescription(ZOMBIE_DOLPHIN_RIDER);
     Has(dolphin, "Health: 800 HP total"); Has(dolphin, "Immune only until entering the pool");
     Has(dolphin, "1000 HP. Immune only until pool entry");
-    Has(dolphin, "1.2x vanilla before and after jumping"); Has(dolphin, "120 plant HP/s");
+    Has(dolphin, "1.5x vanilla before and after jumping"); Has(dolphin, "120 plant HP/s");
     Has(dolphin, "every other living zombie");
-    Has(dolphin, "exactly four tiles (320 pixels) from takeoff");
+    Has(dolphin, "exactly 5.5 tiles (440 pixels) from takeoff");
     Has(dolphin, "Swimming never carries zombies");
     Has(Cataclysm::PlantAlmanacDescription(SEED_REPEATER), "30 per pea; 2 peas / burst");
     assert(std::abs(DPS(SEED_REPEATER) - 60 / 1.43) < 0.06);

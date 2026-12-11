@@ -46,7 +46,7 @@ projectile_save = block(save, "static void SyncProjectileTailPortable(")
 projectile_save = projectile_save[projectile_save.index("\tif (!theContext.mReading"):-1]
 assert "DrawGatlingSpeedMeter(g, aOffsetY);" in block(plant, "void Plant::Draw(")
 definition = next(line for line in plant.splitlines() if ".mSeedType = SeedType::SEED_GATLINGPEA," in line)
-assert ".mSeedCost = 275," in definition and ".mRefreshTime = 5000," in definition
+assert ".mSeedCost = 325," in definition and ".mRefreshTime = 5000," in definition
 assert "SEED_GATLINGPEA" not in block(tuning, "const PlantTuning* FindPlantTuning(")
 assert "SEED_GATLINGPEA" in block(plant, "bool Plant::IsUpgradableTo(")
 cleanup = block(projectile, "void Projectile::Update()")

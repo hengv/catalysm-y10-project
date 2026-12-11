@@ -2128,7 +2128,7 @@ void Zombie::UpdateZombieDolphinRider()
 				{
 					mCataclysmJumpStart = aPlant->mPlantCol;
 					mTargetCol = std::max(0, mCataclysmJumpStart - 4);
-					const float aLanding = mPosX - 4.0f * 80.0f;
+					const float aLanding = mPosX - 5.5f * 80.0f;
 					mCataclysmJumpOffsetX = aLanding - (mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f);
 					const auto* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
 					const float aDuration = aBodyReanim->mFrameCount / mOriginalAnimRate * 100.0f;
