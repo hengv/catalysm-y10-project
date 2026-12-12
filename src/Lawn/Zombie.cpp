@@ -2075,6 +2075,26 @@ bool Zombie::IsTanglekelpTarget()
 	return false;
 }
 
+Plant* Zombie::FindDolphinJumpBlocker(float theStartX, float theEndX)
+{
+	if (mZombieType != ZOMBIE_DOLPHIN_RIDER || mZombiePhase != PHASE_DOLPHIN_IN_JUMP ||
+		IsWalkingBackwards() || theEndX > theStartX)
+		return nullptr;
+
+	Plant* aBlocker = nullptr;
+	for (Plant* aPlant : mBoard->mPlants)
+	{
+		if (aPlant->mDead || aPlant->mSquished || aPlant->mRow != mRow ||
+			aPlant->mSeedType != SEED_TALLNUT || aPlant->NotOnGround())
+			continue;
+		const float aBlockX = aPlant->mX + 25.0f;
+		if (aBlockX <= theStartX && aBlockX >= theEndX &&
+			(!aBlocker || aPlant->mX > aBlocker->mX))
+			aBlocker = aPlant;
+	}
+	return aBlocker;
+}
+
 void Zombie::CarryZombiesWithDolphin(float theDeltaX)
 {
 	if (theDeltaX >= 0.0f || mZombieType != ZOMBIE_DOLPHIN_RIDER ||
@@ -2097,6 +2117,8 @@ void Zombie::CarryZombiesWithDolphin(float theDeltaX)
 				aZombie->mCataclysmJumpOffsetX;
 			aDeltaX = std::max(aDeltaX, std::min(0.0f, anEndX - aZombie->mPosX));
 		}
+		if (Plant* aBlocker = aZombie->FindDolphinJumpBlocker(aZombie->mPosX, aZombie->mPosX + aDeltaX))
+			aDeltaX = aBlocker->mX + 25.0f - aZombie->mPosX;
 		aZombie->mPosX += aDeltaX;
 		aZombie->mX = static_cast<int>(aZombie->mPosX);
 		// Translate absolute flight destinations as well as the current position.
@@ -2193,19 +2215,15 @@ void Zombie::UpdateZombieDolphinRider()
 
 		bool aJumpEnds = false;
 		bool aCrushPath = false;
-		if (aBodyReanim->ShouldTriggerTimedEvent(0.3f))
+		if (Plant* aPlant = FindDolphinJumpBlocker(mPosX, mPosX))
 		{
-			Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_VAULT);
-			if (aPlant && aPlant->mSeedType == SeedType::SEED_TALLNUT)
-			{
-				mApp->PlayFoley(FoleyType::FOLEY_BONK);
-				aJumpEnds = true;
-				mApp->AddPvzpParticle(aPlant->mX + 60, aPlant->mY - 20, mRenderOrder + 1, ParticleEffect::PARTICLE_TALL_NUT_BLOCK);
+			mApp->PlayFoley(FoleyType::FOLEY_BONK);
+			aJumpEnds = true;
+			mApp->AddPvzpParticle(aPlant->mX + 60, aPlant->mY - 20, mRenderOrder + 1, ParticleEffect::PARTICLE_TALL_NUT_BLOCK);
 
-				mZombieHeight = ZombieHeight::HEIGHT_FALLING;
-				mPosX = aPlant->mX + 25.0f;
-				mAltitude = 30.0f;
-			}
+			mZombieHeight = ZombieHeight::HEIGHT_FALLING;
+			mPosX = aPlant->mX + 25.0f;
+			mAltitude = 30.0f;
 		}
 		else if (aBodyReanim->ShouldTriggerTimedEvent(0.49f))
 		{
@@ -4618,7 +4636,12 @@ void Zombie::UpdateZombieWalking()
 		}
 
 		if (mZombiePhase == PHASE_DOLPHIN_IN_JUMP)
+		{
+			// Sweep the whole movement step, including fast or resumed jumps.
+			if (Plant* aBlocker = FindDolphinJumpBlocker(anOldX, mPosX))
+				mPosX = aBlocker->mX + 25.0f;
 			CarryZombiesWithDolphin(mPosX - anOldX);
+		}
 
 		if (mZombieType == ZombieType::ZOMBIE_FOOTBALL && mFromWave != Zombie::ZOMBIE_WAVE_WINNER)
 		{

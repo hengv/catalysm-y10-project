@@ -213,6 +213,7 @@ public:
 	void                            PickRandomSpeed();
 	void                            UpdateZombiePolevaulter();
 	void                            UpdateZombieDolphinRider();
+	Plant*                          FindDolphinJumpBlocker(float theStartX, float theEndX);
 	void                            CarryZombiesWithDolphin(float theDeltaX);
 	void                            PickBungeeZombieTarget(int theColumn);
 	int                             CountBungeesTargetingSunFlowers();

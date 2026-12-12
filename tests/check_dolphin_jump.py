@@ -74,7 +74,10 @@ constexpr auto FOLEY_SHIELD_HIT = FoleyType::FOLEY_SHIELD_HIT;
 enum ZombieAttackType { ATTACKTYPE_VAULT };
 struct Plant {
     SeedType mSeedType = SEED_PEASHOOTER;
-    int mPlantCol = 6, mX = 520, mY = 280;
+    int mPlantCol = 6, mX = 520, mY = 280, mRow = 3;
+    bool mDead = false, mSquished = false, airborne = false;
+    bool NotOnGround() { return airborne; }
+    Rect GetPlantRect() { return Rect(mX + 10, mY, mSeedType == SEED_TALLNUT ? 80 : 60, 80); }
 };
 struct Reanimation {
     float mAnimTime = 0, mLastFrameTime = 0, mAnimRate = 10;
@@ -102,6 +105,8 @@ struct LawnApp {
 struct Board {
     LawnApp* mApp;
     bool adventure = true;
+    bool realTargeting = false;
+    std::vector<Plant*> mPlants;
     std::vector<Zombie*> mZombies;
     float GridToPixelX(int col, int) { return 40 + 80 * col; }
     float GridToPixelY(int, int row) { return 80 + 85 * row; }
@@ -133,7 +138,7 @@ struct Zombie {
     float mCataclysmFlightStartX = 0, mCataclysmFlightEndX = 0;
     float mCataclysmJumpOffsetX = 0, mPosY = 335, mCataclysmFlightTime = 0;
     int mCataclysmFlightDuration = 0, mAttachmentID = 0, rendered = 0;
-    Rect mZombieAttackRect{0,0,0,0}, mZombieRect{0,0,0,0};
+    Rect mZombieAttackRect{-29,0,70,115}, mZombieRect{0,0,0,0};
     std::vector<int> crushed;
     bool IsTangleKelpTarget() { return false; }
     bool IsTanglekelpTarget() { return false; }
@@ -166,7 +171,12 @@ struct Zombie {
     bool IsBouncingPogo() { return false; }
     bool IsBobsledTeamWithSled() { return false; }
     bool HasOpeningSlow() const { return opening; }
-    Plant* FindPlantTarget(ZombieAttackType) { return hasTarget ? &target : nullptr; }
+    Rect GetZombieAttackRect() { return Rect(static_cast<int>(mPosX) + mZombieAttackRect.mX, 0, mZombieAttackRect.mWidth, 115); }
+    bool CanTargetPlant(Plant* plant, ZombieAttackType) { return !plant->NotOnGround(); }
+    Plant* FindPlantTargetFromBoard(ZombieAttackType);
+    Plant* FindPlantTarget(ZombieAttackType type) {
+        return mBoard->realTargeting ? FindPlantTargetFromBoard(type) : (hasTarget ? &target : nullptr);
+    }
     void PoolSplash(bool) {}
     void PickRandomSpeed() {}
     void SquishAllInSquare(int col, int, ZombieAttackType) {
@@ -185,6 +195,7 @@ struct Zombie {
     void UpdateAnimSpeed();
     void UpdateZombieWalking();
     void UpdateZombieDolphinRider();
+    Plant* FindDolphinJumpBlocker(float, float);
     void CarryZombiesWithDolphin(float);
     void UpdateReanim() { ++rendered; }
     float GetPosYBasedOnRow(int row) { return mBoard->GridToPixelY(0, row); }
@@ -205,6 +216,8 @@ bool UsesLongPoleVault(const Zombie& z) { return z.mZombieType == ZOMBIE_POLEVAU
 }
 """ + block(source, "float Zombie::OpeningWalkMultiplier() const") + \
     block(source, "void Zombie::ApplyAnimRate(") + anim + \
+    block(source, "Plant* Zombie::FindPlantTarget(").replace("Zombie::FindPlantTarget(", "Zombie::FindPlantTargetFromBoard(") + \
+    block(source, "Plant* Zombie::FindDolphinJumpBlocker(") + \
     block(source, "void Zombie::CarryZombiesWithDolphin(") + walking + \
     block(abilities, "void PlaceReinforcement(") + \
     block(abilities, "bool Zombie::UpdateCataclysmFlight()") + \
@@ -640,18 +653,92 @@ int main() {
         carried.UpdateZombieDolphinRider();
         assert(carried.mZombiePhase == PHASE_DOLPHIN_INTO_POOL);
     }
-    LawnApp app; Board board{&app}; Zombie z{&app, &board};
-    Zombie passenger{&app, &board}; board.mZombies = {&z, &passenger};
-    z.golden = true; z.target.mSeedType = SEED_TALLNUT;
-    z.UpdateZombieDolphinRider();
-    for (int i = 0; i < 300 && z.mZombiePhase == PHASE_DOLPHIN_IN_JUMP; ++i) {
-        const float oldPassengerX = passenger.mPosX;
-        Tick(z);
-        assert(passenger.mPosX <= oldPassengerX);
+    for (bool golden : {false,true}) for (int col : {3,4,5,6}) for (int scenario = 0; scenario < 6; ++scenario) {
+        if (scenario == 5 && col != 3) continue;
+        LawnApp app; Board board{&app}; board.realTargeting = true;
+        Zombie z{&app,&board}, passenger{&app,&board};
+        z.mPosX = 590; z.mX = 590;
+        Plant tallnut, ignored;
+        tallnut.mSeedType = SEED_TALLNUT;
+        tallnut.mPlantCol = col; tallnut.mX = board.GridToPixelX(col,z.mRow);
+        ignored = tallnut; ignored.mRow = z.mRow - 1; ignored.mX = 560;
+        z.golden = golden;
+        z.chilled = scenario == 1;
+        board.mPlants = {&ignored,&z.target};
+        if (col == 6) board.mPlants.pop_back();
+        if (scenario != 5) board.mPlants.push_back(&tallnut);
+        if (scenario == 5) board.mPlants.push_back(&z.target);
+        board.mZombies = {&z,&passenger};
+        z.UpdateZombieDolphinRider();
+        assert(z.mZombiePhase == PHASE_DOLPHIN_IN_JUMP);
+        const float start = z.mPosX;
+        const float blockX = tallnut.mX + 25;
+        if (scenario == 4) {
+            app.body.mLastFrameTime = 0.94f; app.body.mAnimTime = 0.95f;
+        }
+        bool changed = false;
+        for (int tick = 0; z.mZombiePhase == PHASE_DOLPHIN_IN_JUMP; ++tick) {
+            assert(tick < 2000);
+            if (!changed && app.body.mAnimTime >= 0.1f) {
+                if (scenario == 2) {
+                    z.frozen = true; z.UpdateAnimSpeed();
+                    const float oldX = z.mPosX;
+                    for (int i = 0; i < 30; ++i) Tick(z);
+                    assert(z.mPosX == oldX);
+                    z.frozen = false; z.UpdateAnimSpeed();
+                }
+                if (scenario == 3) Resume(&z,&board);
+                changed = true;
+            }
+            if (scenario == 5 && board.mPlants.back() != &tallnut && app.body.mAnimTime > 0.5f)
+                board.mPlants.push_back(&tallnut);
+            const float passengerBefore = passenger.mPosX;
+            Tick(z);
+            assert(z.mPosX >= blockX);
+            assert(passenger.mPosX <= passengerBefore);
+            assert(std::abs(passenger.mPosX - 615 - (z.mPosX - start)) < 0.02f);
+        }
+        assert(z.mZombiePhase == PHASE_DOLPHIN_WALKING_IN_POOL);
+        assert(z.mZombieHeight == HEIGHT_FALLING && z.crushed.empty());
+        assert(z.mPosX == blockX && z.mCataclysmJumpStart == -1);
+        assert(!tallnut.mDead && !tallnut.mSquished);
     }
-    assert(z.mZombieHeight == HEIGHT_FALLING && z.crushed.empty());
-    assert(z.mPosX == z.target.mX + 25 && z.mCataclysmJumpStart == -1);
-    assert(passenger.mPosX <= z.mPosX && passenger.mPosX >= 295);
+    for (int ignoredState = 0; ignoredState < 4; ++ignoredState) {
+        LawnApp app; Board board{&app}; board.realTargeting = true;
+        Zombie z{&app,&board};
+        z.mPosX = 590; z.mX = 590;
+        Plant ignored; ignored.mSeedType = SEED_TALLNUT; ignored.mX = 440; ignored.mPlantCol = 5;
+        ignored.mDead = ignoredState == 0; ignored.mSquished = ignoredState == 1;
+        ignored.airborne = ignoredState == 2; ignored.mRow = ignoredState == 3 ? 2 : 3;
+        board.mPlants = {&ignored,&z.target};
+        z.UpdateZombieDolphinRider();
+        for (int tick=0; z.mZombiePhase == PHASE_DOLPHIN_IN_JUMP; ++tick) {
+            assert(tick < 1000); Tick(z);
+        }
+        assert(z.mPosX == 270 && z.mZombieHeight != HEIGHT_FALLING);
+    }
+    {
+        LawnApp app, carriedApp; Board board{&app}; board.realTargeting = true;
+        Zombie source{&app,&board}, carried{&carriedApp,&board};
+        carried.mPosX = 590; carried.mX = 590;
+        carried.mRow = 2;
+        Plant near, far;
+        near.mSeedType = far.mSeedType = SEED_TALLNUT;
+        near.mRow = far.mRow = 2;
+        near.mPlantCol = 5; near.mX = 440; far.mPlantCol = 3; far.mX = 280;
+        carried.target.mRow = 2;
+        board.mPlants = {&far,&near,&carried.target};
+        carried.UpdateZombieDolphinRider();
+        assert(carried.mZombiePhase == PHASE_DOLPHIN_IN_JUMP);
+        source.mZombiePhase = PHASE_DOLPHIN_IN_JUMP;
+        board.mZombies = {&source,&carried};
+        source.CarryZombiesWithDolphin(-320);
+        assert(carried.mPosX == near.mX + 25);
+        source.CarryZombiesWithDolphin(-320);
+        assert(carried.mPosX == near.mX + 25);
+        Tick(carried);
+        assert(carried.mZombieHeight == HEIGHT_FALLING && carried.crushed.empty());
+    }
     std::cout << "Passed: exactly 320-pixel full jumps and passenger travel from varied takeoffs and lawn edges, no walking/swimming transport, visual-only sprite correction, 800-HP regular and 1000-HP Golden Dolphins, pool-entry immunity cutoff, 1.5x movement and 1.2x fractional bite rate, non-compounding overlapping jumps in both update orders, airborne mower clearance, proportional variant-aware save migration, 50% opening slowdown, chill/freeze, Tall-nut and Golden crushing.\n";
 }
 """
