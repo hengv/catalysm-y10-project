@@ -202,8 +202,8 @@ int main() {
     Has(bungee, "Regular Bungees drop no zombies immediately");
     Has(bungee, "Craters and ladders on the tile are replaced");
     Has(bungee, "full 32-type non-Zomboss roster, including Jalapeno");
-    Has(bungee, "10 carriers per group in 5-1/5-2, otherwise 15");
-    Has(bungee, "then again three seconds later");
+    Has(bungee, "16 carriers per group in 5-1/5-2, otherwise 24");
+    Has(bungee, "2.4, 5.4 and 8.4 seconds after each flag");
     Has(Cataclysm::PlantAlmanacDescription(SEED_REPEATER), "30 per pea; 2 peas / burst");
     assert(std::abs(DPS(SEED_REPEATER) - 60 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_FUMESHROOM), "30 per zombie / fume");

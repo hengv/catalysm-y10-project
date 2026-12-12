@@ -1896,9 +1896,9 @@ static constexpr BoardBaseFieldEntry gBoardBaseFields[] = {
 		c.SyncInt32(theBoard->mRoofAmbushDropsRemaining);
 		uint32_t aCount = static_cast<uint32_t>(theBoard->mRoofAmbushPayloads.size());
 		c.SyncUInt32(aCount);
-		if (c.mFailed || aCount > 15 || theBoard->mRoofAmbushCounter < 0 ||
+		if (c.mFailed || aCount > 24 || theBoard->mRoofAmbushCounter < 0 ||
 			theBoard->mRoofAmbushCounter > 300 || theBoard->mRoofAmbushDropsRemaining < 0 ||
-			theBoard->mRoofAmbushDropsRemaining > MAX_ZOMBIE_WAVES * 2 ||
+			theBoard->mRoofAmbushDropsRemaining > MAX_ZOMBIE_WAVES * 3 ||
 			(theBoard->mRoofAmbushCounter == 0) != (theBoard->mRoofAmbushDropsRemaining == 0) ||
 			(aCount > 0 && theBoard->mRoofAmbushCounter == 0))
 		{

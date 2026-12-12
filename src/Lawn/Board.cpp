@@ -5038,7 +5038,7 @@ void Board::SpawnZombiesFromSky()
 {
 	if (StageHasRoof() && Cataclysm::HasZombieAbilities(this))
 	{
-		mRoofAmbushDropsRemaining += 2;
+		mRoofAmbushDropsRemaining += 3;
 		if (mRoofAmbushCounter == 0)
 		{
 			mRoofAmbushCounter = 1;
@@ -5099,7 +5099,7 @@ void Board::UpdateRoofAmbush()
 	}
 	if (mRoofAmbushPayloads.empty())
 	{
-		const int aCount = (mLevel == 41 || mLevel == 42 ? 2 : 3) * 5;
+		const int aCount = (mLevel == 41 || mLevel == 42 ? 2 : 3) * 8;
 		for (int i = 0; i < aCount; ++i)
 			mRoofAmbushPayloads.push_back(Cataclysm::RollRoofAmbushZombie());
 	}
