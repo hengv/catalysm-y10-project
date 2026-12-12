@@ -477,13 +477,16 @@ int main() {
             assert(vehicle.UpdateZamboniDeployment(true));
             assert(vehicle.mDead && vehicle.deaths == 1 && vehicle.mCataclysmReinforcementsReleased);
             assert(target.mDead && !vehicle.plantAliveAtDeath && cargo.mZombies.size() == 4);
-            const std::array<std::pair<int,int>,4> expected{{
+            std::array<std::pair<int,int>,4> expected{{
                 {2,row > 0 ? row-1 : row+1}, {2,row < (water ? 5 : 4) ? row+1 : row-1},
                 {1,row}, {3,row}}};
+            if (water && row == 1) expected[1] = {2,0};
+            if (water && row == 2) expected.fill({2,1});
+            if (water && row == 3) expected.fill({2,4});
+            if (water && row == 4) expected[0] = {2,5};
             for (int i = 0; i < 4; ++i) {
                 auto* passenger = cargo.mZombies[i];
-                assert(passenger->mZombieType == ZOMBIE_NORMAL || passenger->mZombieType == ZOMBIE_TRAFFIC_CONE ||
-                       passenger->mZombieType == ZOMBIE_PAIL);
+                assert(passenger->mZombieType == ZOMBIE_DOOR);
                 assert(!passenger->mVariant && passenger->mFromWave == vehicle.mFromWave);
                 assert(passenger->mRow == expected[i].second);
                 const float center = passenger->mPosX + passenger->mZombieRect.mX + passenger->mZombieRect.mWidth / 2.0f;
@@ -514,40 +517,19 @@ int main() {
         choice = roll;
         Zombie vehicle{cargo.mApp,&cargo}; vehicle.mPosX = 140;
         assert(vehicle.UpdateZamboniDeployment(true));
-        const auto expected = roll == 0 ? ZOMBIE_NORMAL : roll == 1 ? ZOMBIE_TRAFFIC_CONE : ZOMBIE_PAIL;
-        for (auto* passenger : cargo.mZombies) assert(passenger->mZombieType == expected);
+        for (auto* passenger : cargo.mZombies) assert(passenger->mZombieType == ZOMBIE_DOOR);
     }
     choice = 0;
-    for (ZombieType type : {ZOMBIE_SNORKEL,ZOMBIE_DOLPHIN_RIDER}) {
-        Board cargo; cargo.mZombieAllowed[ZOMBIE_NORMAL] = false; cargo.mZombieAllowed[type] = true;
-        cargo.mPlantRow[2] = cargo.mPlantRow[3] = PLANTROW_POOL;
-        cargo.mPlantRow[5] = PLANTROW_NORMAL;
-        Zombie vehicle{cargo.mApp,&cargo}; vehicle.mRow = 1; vehicle.mPosX = 140;
-        assert(vehicle.UpdateZamboniDeployment(true) && cargo.mZombies.size() == 4);
-        for (auto* passenger : cargo.mZombies) {
-            assert(passenger->mZombieType == type && passenger->mRow == 2 && passenger->mInPool);
-            if (type == ZOMBIE_DOLPHIN_RIDER)
-                assert(passenger->mCataclysmDolphinEnteredPool && passenger->mZombiePhase == PHASE_DOLPHIN_RIDING);
-            else assert(passenger->mZombiePhase == PHASE_SNORKEL_WALKING_IN_POOL);
-        }
-    }
-    for (bool elite : {false,true}) {
+    {
         Board cargo; cargo.mZombieAllowed[ZOMBIE_NORMAL] = false; cargo.mZombieAllowed[ZOMBIE_BOBSLED] = true;
         std::fill(std::begin(cargo.mIceTimer),std::end(cargo.mIceTimer),3000);
         Zombie vehicle{cargo.mApp,&cargo}; vehicle.mPosX = 140;
-        if (elite) vehicle.SpawnElitePassengers(); else assert(vehicle.UpdateZamboniDeployment(true));
+        vehicle.SpawnElitePassengers();
         assert(cargo.mZombies.size() == 4 && cargo.addAttempts == 0);
         for (auto* passenger : cargo.mZombies)
             assert(passenger->mZombieType == ZOMBIE_BOBSLED && passenger->mZombiePhase == PHASE_ZOMBIE_NORMAL &&
                    passenger->mHelmHealth == 0 && passenger->mAltitude == 0);
     }
-    Board bungeeBoard; bungeeBoard.mZombieAllowed[ZOMBIE_NORMAL] = false;
-    bungeeBoard.mZombieAllowed[ZOMBIE_BUNGEE] = true;
-    Zombie bungeeTruck{bungeeBoard.mApp,&bungeeBoard}; bungeeTruck.mPosX = 140;
-    assert(bungeeTruck.UpdateZamboniDeployment(true) && bungeeBoard.mZombies.size() == 4);
-    for (auto* passenger : bungeeBoard.mZombies)
-        assert(passenger->mPosX == bungeeBoard.GridToPixelX(passenger->mTargetCol,passenger->mRow));
-
     Board full; full.room = false; Plant crush; full.mPlants = {&crush};
     Zombie waiting{full.mApp,&full}; waiting.mPosX = 141;
     waiting.MoveAndDeploy();
@@ -566,9 +548,17 @@ int main() {
     Board emptyRoster; emptyRoster.mZombieAllowed[ZOMBIE_NORMAL] = false;
     emptyRoster.mZombieAllowed[ZOMBIE_ZAMBONI] = emptyRoster.mZombieAllowed[ZOMBIE_BOSS] = true;
     Zombie fallback{emptyRoster.mApp,&emptyRoster}; fallback.mPosX = 140;
-    const int logged = logs;
-    assert(fallback.UpdateZamboniDeployment(true) && logs > logged && emptyRoster.mZombies.size() == 4);
-    for (auto* passenger : emptyRoster.mZombies) assert(passenger->mZombieType == ZOMBIE_NORMAL);
+    assert(fallback.UpdateZamboniDeployment(true) && emptyRoster.mZombies.size() == 4);
+    for (auto* passenger : emptyRoster.mZombies) assert(passenger->mZombieType == ZOMBIE_DOOR);
+    {
+        Board waterOnly;
+        std::fill(std::begin(waterOnly.mPlantRow),std::end(waterOnly.mPlantRow),PLANTROW_POOL);
+        Zombie vehicle{waterOnly.mApp,&waterOnly}; vehicle.mPosX = 140;
+        const int logged = logs;
+        assert(vehicle.UpdateZamboniDeployment(true) && logs > logged && waterOnly.mZombies.size() == 4);
+        for (auto* passenger : waterOnly.mZombies)
+            assert(passenger->mZombieType == ZOMBIE_DOOR && !passenger->mVariant);
+    }
     for (int guard = 0; guard < 8; ++guard) {
         Board cargo; Zombie vehicle{cargo.mApp,&cargo}; vehicle.mPosX = 140;
         if (guard == 0) vehicle.mDead = true;
@@ -811,7 +801,7 @@ int main() {
     land.SpawnAdventureWaveGrave();
     assert(land.mGridItems.size() == previousGraves + 1);
     std::cout << "Passed: regular grave restrictions preserved; Bungees leave graves on every target, replace craters/ladders, kill plant layers, and only variants drop two zombies; new graves skip ambushes for exactly 1500 active ticks with saved cooldowns; full-array retry and ambush exemption; "
-                 "column-3 Zomboni deployment after real crushing checks; four roster passengers, edge/terrain redirects, no recursive Zombonis or bosses, single bobsledders, pool entries, capacity wait/retry and no early-death cargo; restored walking Flag trails, 8x Zombonis with 1350/2000 health and one-time save migration, "
+                 "column-3 Zomboni deployment after real crushing checks; four regular Screen Doors regardless of roster, edge/terrain redirects, water-only delivery, unchanged Elite Sled cargo, capacity wait/retry and no early-death cargo; restored walking Flag trails, 8x Zombonis with 1350/2000 health and one-time save migration, "
                  "water-lane Zomboni eligibility and deployment, unchanged early-pool/high-ground/inactive-row restrictions, 15% Black Ice rolls and one-second legal adjacent-lane switches across pool banks.\n";
 }
 """

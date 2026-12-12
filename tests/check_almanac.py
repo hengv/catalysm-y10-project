@@ -229,6 +229,7 @@ int main() {
     Has(ice, "Regular and Black Ice Zombonis can spawn and drive in water lanes");
     Has(ice, "including water lanes");
     Has(ice, "After its crushing check in column 3 from the left");
+    Has(ice, "four regular Screen Door Zombies regardless of the level roster");
     Has(ice, "keeping four total");
     Has(ice, "Killing it earlier releases no cargo");
     Has(ice, "Health: 1350 HP total"); Has(ice, "2000 HP"); Has(ice, "cosmetic only");

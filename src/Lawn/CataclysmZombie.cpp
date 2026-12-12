@@ -276,42 +276,28 @@ bool Zombie::UpdateZamboniDeployment(bool theCheckCrush)
     const std::array<std::pair<int, int>, 4> aTiles{{
         {aDropCol, mRow - 1}, {aDropCol, mRow + 1},
         {aDropCol - 1, mRow}, {aDropCol + 1, mRow}}};
-    std::array<std::array<ZombieType, NUM_ZOMBIE_TYPES>, 4> aRosters{};
-    std::array<int, 4> aCounts{};
-    int aTotal = 0;
+    std::array<bool, 4> aValidTiles{};
     for (int i = 0; i < 4; ++i)
+        aValidTiles[i] = mBoard->RowCanHaveZombieType(aTiles[i].second, ZOMBIE_DOOR);
+    if (std::none_of(aValidTiles.begin(), aValidTiles.end(), [](bool aValid) { return aValid; }))
     {
-        const int aRow = aTiles[i].second;
-        if (!mBoard->RowCanHaveZombies(aRow))
-            continue;
-        for (int aType = ZOMBIE_NORMAL; aType < NUM_ZOMBIE_TYPES; ++aType)
-        {
-            if (mBoard->mZombieAllowed[aType] && aType != ZOMBIE_ZAMBONI && aType != ZOMBIE_BOSS &&
-                mBoard->RowCanHaveZombieType(aRow, static_cast<ZombieType>(aType)))
-                aRosters[i][aCounts[i]++] = static_cast<ZombieType>(aType);
-        }
-        aTotal += aCounts[i];
-    }
-    if (aTotal == 0)
-    {
-        PvzpLogLn("Zomboni cargo roster has no eligible passengers; using basic zombies.");
+        PvzpLogLn("Zomboni cargo has no compatible adjacent tiles; deploying Screen Doors in active lanes.");
         for (int i = 0; i < 4; ++i)
-            if (mBoard->RowCanHaveZombies(aTiles[i].second))
-                aRosters[i][aCounts[i]++] = ZOMBIE_NORMAL;
+            aValidTiles[i] = mBoard->RowCanHaveZombies(aTiles[i].second);
     }
 
     std::array<Zombie*, 4> aPassengers{};
     for (int i = 0; i < 4; ++i)
     {
         int aTile = i;
-        if (aCounts[aTile] == 0)
+        if (!aValidTiles[aTile])
         {
             int aDistance = MAX_GRID_SIZE_X + MAX_GRID_SIZE_Y;
             for (int j = 0; j < 4; ++j)
             {
                 const int aCandidateDistance = std::abs(aTiles[j].first - aTiles[i].first) +
                     std::abs(aTiles[j].second - aTiles[i].second);
-                if (aCounts[j] > 0 && aCandidateDistance < aDistance)
+                if (aValidTiles[j] && aCandidateDistance < aDistance)
                 {
                     aTile = j;
                     aDistance = aCandidateDistance;
@@ -319,8 +305,7 @@ bool Zombie::UpdateZamboniDeployment(bool theCheckCrush)
             }
         }
         const auto [aCol, aRow] = aTiles[aTile];
-        const auto aType = aRosters[aTile][Rand(aCounts[aTile])];
-        Zombie* aPassenger = SpawnRosterPassenger(aType, aRow, aCol);
+        Zombie* aPassenger = SpawnRosterPassenger(ZOMBIE_DOOR, aRow, aCol);
         aPassengers[i] = aPassenger;
         if (!aPassenger || aPassenger->mDead)
         {
@@ -331,26 +316,9 @@ bool Zombie::UpdateZamboniDeployment(bool theCheckCrush)
             return true;
         }
         const float aX = mBoard->GridToPixelX(aCol, aRow);
-        PlaceReinforcement(*aPassenger, aType == ZOMBIE_BUNGEE ? aX :
+        PlaceReinforcement(*aPassenger,
             aX + 40.0f - aPassenger->mZombieRect.mX - aPassenger->mZombieRect.mWidth * 0.5f);
-        if (aType == ZOMBIE_DOLPHIN_RIDER)
-        {
-            aPassenger->mInPool = true;
-            aPassenger->mCataclysmDolphinEnteredPool = true;
-            aPassenger->mZombiePhase = PHASE_DOLPHIN_RIDING;
-            aPassenger->mZombieAttackRect = Rect(-29, 0, 70, 115);
-            aPassenger->PlayZombieReanim("anim_ride", REANIM_LOOP_FULL_LAST_FRAME, 0, 12.0f);
-        }
-        else if (aType == ZOMBIE_SNORKEL)
-        {
-            aPassenger->mInPool = true;
-            aPassenger->mZombiePhase = PHASE_SNORKEL_WALKING_IN_POOL;
-            aPassenger->StartWalkAnim(0);
-        }
-        else
-        {
-            aPassenger->CheckForPool();
-        }
+        aPassenger->CheckForPool();
     }
     mCataclysmReinforcementsReleased = true;
     ZamboniDeath(0U);
