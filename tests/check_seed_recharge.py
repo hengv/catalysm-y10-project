@@ -82,6 +82,16 @@ int main() {
         assert(seed.mRefreshTime == 3000);
         assert(Plant::GetRefreshTime(seed.mPacketType, seed.mImitaterType) == 2000);
 
+        SeedPacket sea;
+        sea.mPacketType = imitater ? SEED_IMITATER : SEED_SEASHROOM;
+        sea.mImitaterType = imitater ? SEED_SEASHROOM : SEED_NONE;
+        assert(Plant::GetRefreshTime(sea.mPacketType, sea.mImitaterType) == 5000);
+        for (int oldDuration : {3000,1800,1100}) {
+            sea.mRefreshTime = oldDuration; sea.mRefreshCounter = 500;
+            sea.UpdateRechargeAfterLoad();
+            assert(sea.mRefreshTime == 5000 && sea.mRefreshCounter == 500);
+        }
+
         SeedPacket gatling;
         gatling.mPacketType = imitater ? SEED_IMITATER : SEED_GATLINGPEA;
         gatling.mImitaterType = imitater ? SEED_GATLINGPEA : SEED_NONE;
@@ -113,7 +123,7 @@ int main() {
     }
     assert(Plant::GetRefreshTime(SEED_SNOWPEA, SEED_NONE) == 600);
     assert(Plant::GetRefreshTime(SEED_POTATOMINE, SEED_NONE) == 1500);
-    std::cout << "Passed: Kelp recharges in 20 seconds and Gatling in vanilla 50 seconds, including Imitater; old saved "
+    std::cout << "Passed: Kelp recharges in 20 seconds, Sea-shroom and Gatling in 50 seconds, including Imitater; old saved "
                  "cooldowns migrate without losing elapsed time or altering "
                  "initial waits, custom deadlines, or active packets.\n";
 }

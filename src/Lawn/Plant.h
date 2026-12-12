@@ -279,6 +279,7 @@ public:
 	void                    UpdateAttackAnimationSpeed(uint32_t theRate);
 	void                    ApplyWallnutHealthBalance();
 	void                    RollDestroyedWallnut();
+	void                    ExplodePumpkin();
 	void                    Squish();
 	void                    DoRowAreaDamage(int theDamage, unsigned int theDamageFlags);
 	int                     GetDamageRangeFlags(PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);

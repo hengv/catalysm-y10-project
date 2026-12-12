@@ -204,6 +204,12 @@ int main() {
     Has(bungee, "full 32-type non-Zomboss roster, including Jalapeno");
     Has(bungee, "16 carriers per group in 5-1/5-2, otherwise 24");
     Has(bungee, "2.4, 5.4 and 8.4 seconds after each flag");
+    auto sea = Cataclysm::PlantAlmanacDescription(SEED_SEASHROOM);
+    Has(sea, "Cost: 50 sun"); Has(sea, "350 sun"); Has(sea, "50 seconds");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_BLOVER), "80 per zombie");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "1800 per zombie in a 1x3 blast");
+    auto jack = Cataclysm::ZombieAlmanacDescription(ZOMBIE_JACK_IN_THE_BOX);
+    Has(jack, "three lives"); Has(jack, "five-second countdown"); Has(jack, "5x5 tile area");
     Has(Cataclysm::PlantAlmanacDescription(SEED_REPEATER), "30 per pea; 2 peas / burst");
     assert(std::abs(DPS(SEED_REPEATER) - 60 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_FUMESHROOM), "30 per zombie / fume");

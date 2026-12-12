@@ -2241,6 +2241,11 @@ Plant* Board::AddPlant(int theGridX, int theGridY, SeedType theSeedType, SeedTyp
 		mMushroomsUsed = true;
 	}
 
+	const SeedType aPlantedSeed = theSeedType == SEED_IMITATER ? theImitaterType : theSeedType;
+	if (aPlantedSeed == SEED_SEASHROOM && !aPlant->mDead && aPlant->IsInPlay() &&
+		mApp->mGameScene == SCENE_PLAYING && Cataclysm::HasZombieAbilities(this))
+		AddSunMoney(350);
+
 	return aPlant;
 }
 

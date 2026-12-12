@@ -201,6 +201,9 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	mCataclysmJumpStart = -1;
 	mCataclysmJumpOffsetX = 0.0f;
 	mCataclysmDolphinEnteredPool = false;
+	mCataclysmJackDeaths = 0;
+	mCataclysmJackCountdown = 0;
+	mCataclysmJackExploding = false;
 	mCataclysmFootballGiga = false;
 	mCataclysmReinforcementsReleased = false;
 	mCataclysmGrantedDoorHealth = 0;
@@ -2365,6 +2368,13 @@ void Zombie::UpdateZombieSnorkel()
 
 void Zombie::UpdateZombieJackInTheBox()
 {
+	if (HasCataclysmJackLives())
+	{
+		if (mCataclysmJackCountdown == 0 &&
+			(mZombiePhase == PHASE_JACK_IN_THE_BOX_POPPING || FindPlantTarget(ATTACKTYPE_CHEW)))
+			TryCataclysmJackDeath();
+		return;
+	}
 	if (mFromWave >= 0 && !mMindControlled && mHasHead && Cataclysm::HasZombieAbilities(mBoard) &&
 		mZombiePhase == PHASE_JACK_IN_THE_BOX_RUNNING)
 	{
@@ -2796,6 +2806,7 @@ void Zombie::UpdateZombieJalapenoHead()
 				if (aPlant->mRow == mRow && !aPlant->NotOnGround())
 				{
 					mBoard->mPlantsEaten++;
+					aPlant->mPlantHealth = 0;
 					aPlant->Die();
 				}
 			}
@@ -2809,6 +2820,7 @@ void Zombie::UpdateZombieJalapenoHead()
 			if (aPlant->mRow == mRow && !aPlant->NotOnGround())
 			{
 				mBoard->mPlantsEaten++;
+				aPlant->mPlantHealth = 0;
 				aPlant->Die();
 			}
 		}
@@ -4313,6 +4325,8 @@ void Zombie::DropArm(unsigned int theDamageFlags)
 
 void Zombie::UpdateDamageStates(unsigned int theDamageFlags)
 {
+	if (HasCataclysmJackLives())
+		return;
 	if (!CanLoseBodyParts())
 		return;
 
@@ -4363,6 +4377,8 @@ float Zombie::ZombieTargetLeadX(float theTime)
 
 bool Zombie::ZombieNotWalking()
 {
+	if (mCataclysmJackCountdown > 0)
+		return true;
 	if (mIsEating || IsImmobilizied() || mCataclysmFlightDuration > 0)
 	{
 		return true;
@@ -4577,6 +4593,8 @@ void Zombie::UpdateZombieWalking()
 			IsBobsledTeamWithSled() || mZombiePhase == ZombiePhase::PHASE_SNORKEL_INTO_POOL)
 		{
 			aSpeed = mVelX * aMultiplier;
+			if (IsChilled())
+				aSpeed *= CHILLED_SPEED_FACTOR;
 		}
 		else if (aBodyReanim->TrackExists("_ground"))
 		{
@@ -4779,6 +4797,9 @@ void Zombie::Update()
 	PVZP_ASSERT(!mDead);
 	if (mZombieHeight == HEIGHT_GETTING_BUNGEE_DROPPED && mBoard->StageHasRoof() &&
 		Cataclysm::HasZombieAbilities(mBoard))
+		return;
+
+	if (UpdateCataclysmJackCountdown())
 		return;
 
 	if ((mCataclysmDoorProtectorID != ZombieID::ZOMBIEID_NULL || mCataclysmGrantedDoorHealth > 0) &&
@@ -7149,10 +7170,19 @@ void Zombie::Draw(Graphics* g)
 	}
 
 	g->ClearClipRect();
+	if (mCataclysmJackCountdown > 0)
+	{
+		Graphics aTimer(*g);
+		aTimer.SetFont(FONT_DWARVENTODCRAFT18);
+		aTimer.SetColor(Color(255, 64, 32));
+		aTimer.DrawString(std::to_string((mCataclysmJackCountdown + 99) / 100), mX + 55, mY + 10);
+	}
 }
 
 bool Zombie::CanTargetPlant(Plant* thePlant, ZombieAttackType theAttackType)
 {
+	if (mCataclysmJackCountdown > 0)
+		return false;
 	if (mApp->IsWallnutBowlingLevel() && theAttackType != ZombieAttackType::ATTACKTYPE_VAULT)
 		return false;
 
@@ -8182,6 +8212,8 @@ void Zombie::DropLoot()
 
 void Zombie::DieWithLoot()
 {
+	if (TryCataclysmJackDeath())
+		return;
 	ReleaseCataclysmReinforcements();
 	DieNoLoot();
 	DropLoot();
@@ -8282,6 +8314,8 @@ void Zombie::BungeeDie()
 
 void Zombie::DieNoLoot()
 {
+	if (TryCataclysmJackDeath())
+		return;
 	StopZombieSound();
 	AttachmentDie(mAttachmentID);
 	mApp->RemoveReanimation(mBodyReanimID);
@@ -8394,6 +8428,23 @@ void Zombie::ApplyChill(bool theIsIceTrap, int theDuration)
 	mChilledCounter = std::max(aChillTime, mChilledCounter);
 
 	UpdateAnimSpeed();
+}
+
+void Zombie::ApplyBloverGust()
+{
+	StopEating();
+	mPosX += 80.0f;
+	mX = static_cast<int>(mPosX);
+	mCataclysmFlightStartX += 80.0f;
+	mCataclysmFlightEndX += 80.0f;
+	if (mZombiePhase == PHASE_POLEVAULTER_IN_VAULT || mZombiePhase == PHASE_DOLPHIN_IN_JUMP)
+		mCataclysmJumpOffsetX += 80.0f;
+	if (mZombieType == ZOMBIE_BUNGEE && mTargetCol < MAX_GRID_SIZE_X - 1)
+		++mTargetCol;
+	mChilledCounter = std::max(mChilledCounter, 500);
+	UpdateAnimSpeed();
+	AttachmentUpdateAndMove(mAttachmentID, mPosX, mPosY);
+	UpdateReanim();
 }
 
 void Zombie::DropShield(unsigned int theDamageFlags)
@@ -8691,6 +8742,8 @@ void Zombie::TakeBodyDamage(int theDamage, unsigned int theDamageFlags)
 	int aBodyHealthOrigin = mBodyHealth;
 	int aDamageIndexBeforeDamage = GetBodyDamageIndex();
 	mBodyHealth -= theDamage;
+	if (mBodyHealth <= 0 && TryCataclysmJackDeath())
+		return;
 	int aDamageIndexAfterDamage = GetBodyDamageIndex();
 	if (mZombieType == ZombieType::ZOMBIE_ZAMBONI)
 	{
@@ -8827,6 +8880,8 @@ void Zombie::TakeBodyDamage(int theDamage, unsigned int theDamageFlags)
 
 void Zombie::TakeDamage(int theDamage, unsigned int theDamageFlags)
 {
+	if (mCataclysmJackExploding)
+		return;
 	const int aReduction = theDamage > 0 ? CataclysmDamageReductionPercent() : 0;
 	if (aReduction > 0)
 	{
@@ -8859,7 +8914,7 @@ void Zombie::TakeDamage(int theDamage, unsigned int theDamageFlags)
 			return;
 		}
 	}
-	if (mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_POPPING || IsDeadOrDying())
+	if ((mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_POPPING && !HasCataclysmJackLives()) || IsDeadOrDying())
 		return;
 
 	int aDamageRemaining = theDamage;
@@ -9436,6 +9491,8 @@ void Zombie::ApplyButter()
 
 void Zombie::MowDown()
 {
+	if (TryCataclysmJackDeath())
+		return;
 	ReleaseCataclysmReinforcements();
 	if (mDead || mZombiePhase == ZombiePhase::PHASE_ZOMBIE_MOWERED || mZombieType == ZombieType::ZOMBIE_BOSS)
 		return;
@@ -9540,6 +9597,11 @@ void Zombie::RemoveColdEffects()
 
 void Zombie::ApplyBurn(int theDamage)
 {
+	if (HasCataclysmJackLives())
+	{
+		TakeDamage(theDamage, 18U);
+		return;
+	}
 	if (CataclysmDamageReductionPercent() > 0)
 	{
 		TakeDamage(theDamage, 18U);
@@ -9790,6 +9852,8 @@ void Zombie::ReanimShowTrack(const char* theTrackName, int theRenderGroup)
 
 void Zombie::PlayDeathAnim(unsigned int theDamageFlags)
 {
+	if (TryCataclysmJackDeath())
+		return;
 	if (mZombiePhase == ZombiePhase::PHASE_ZOMBIE_DYING || mZombiePhase == ZombiePhase::PHASE_ZOMBIE_BURNED || mZombiePhase == ZombiePhase::PHASE_ZOMBIE_MOWERED)
 		return;
 

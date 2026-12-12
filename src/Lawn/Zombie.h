@@ -177,6 +177,9 @@ public:
 	int32_t                         mCataclysmBalanceRevision = 0;
 	float                           mCataclysmJumpOffsetX = 0.0f;
 	bool                            mCataclysmDolphinEnteredPool = false;
+	int32_t                         mCataclysmJackDeaths = 0;
+	int32_t                         mCataclysmJackCountdown = 0;
+	bool                            mCataclysmJackExploding = false;
 
 public:
 	Zombie();
@@ -199,6 +202,11 @@ public:
 	void                 SetRow(int theRow);
 	float                           GetPosYBasedOnRow(int theRow);
 	void                            ApplyChill(bool theIsIceTrap, int theDuration = 0);
+	void                            ApplyBloverGust();
+	bool                            HasCataclysmJackLives() const;
+	bool                            TryCataclysmJackDeath();
+	void                            ExplodeCataclysmJack(bool theFinalBlast);
+	bool                            UpdateCataclysmJackCountdown();
 	void                            UpdateZombieBungee();
 	void                            BungeeLanding();
 	bool                            EffectedByDamage(unsigned int theDamageRangeFlags);

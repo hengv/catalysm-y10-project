@@ -103,6 +103,7 @@ struct Zombie {
     int mRow = 2, mX = 320, mY = 200, mBodyReanimID = 0, mIceTrapCounter = 0;
     int mUseLadderCol = -1, mFromWave = 1;
     int mCataclysmFlightDuration = 0, mRelatedZombieID = 0, mFollowerZombieID[NUM_BACKUP_DANCERS]{};
+    int mCataclysmJackCountdown = 0;
     int placementAnims = 0, walkAnims = 0;
     int mShieldHealth = 1500, mShieldMaxHealth = 1500, hits = 0, damage = 0, splashes = 0;
     ShieldType mShieldType = SHIELDTYPE_LADDER;

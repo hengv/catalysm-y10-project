@@ -907,6 +907,15 @@ static void SyncZombieTailPortable(PortableSaveContext& theContext, Zombie& theZ
 		theContext.SyncFloat(theZombie.mCataclysmJumpOffsetX);
 		theContext.SyncBool(theZombie.mCataclysmDolphinEnteredPool);
 	}
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+	{
+		theContext.SyncInt32(theZombie.mCataclysmJackDeaths);
+		theContext.SyncInt32(theZombie.mCataclysmJackCountdown);
+		if (theZombie.mCataclysmJackDeaths < 0 || theZombie.mCataclysmJackDeaths > 4 ||
+			theZombie.mCataclysmJackCountdown < 0 || theZombie.mCataclysmJackCountdown > 500 ||
+			(theZombie.mCataclysmJackDeaths == 3) != (theZombie.mCataclysmJackCountdown > 0))
+			theContext.mFailed = true;
+	}
 }
 
 static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePlant)

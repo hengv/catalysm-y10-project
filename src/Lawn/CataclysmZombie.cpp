@@ -1,6 +1,7 @@
 #include "Zombie.h"
 #include "Board.h"
 #include "Cataclysm.h"
+#include "Challenge.h"
 #include "GridItem.h"
 #include "Plant.h"
 #include "LawnApp.h"
@@ -39,6 +40,109 @@ bool Zombie::RaiseCataclysmGrave(int theCol)
     mBoard->AddAGraveStone(theCol, mRow);
     mApp->AddPvzpParticle(mBoard->GridToPixelX(theCol, mRow) + 40,
         mBoard->GridToPixelY(theCol, mRow) + 68, mRenderOrder - 1, PARTICLE_GRAVE_STONE_RISE);
+    return true;
+}
+
+bool Zombie::HasCataclysmJackLives() const
+{
+    return mZombieType == ZOMBIE_JACK_IN_THE_BOX && mFromWave >= 0 && !mMindControlled &&
+        mHasHead && !mDead && mCataclysmJackDeaths < 4 &&
+        (mZombiePhase == PHASE_JACK_IN_THE_BOX_RUNNING || mZombiePhase == PHASE_JACK_IN_THE_BOX_POPPING) &&
+        mZombieHeight != HEIGHT_GETTING_BUNGEE_DROPPED &&
+        Cataclysm::HasZombieAbilities(mBoard) && !mBoard->HasLevelAwardDropped();
+}
+
+bool Zombie::TryCataclysmJackDeath()
+{
+    if (mCataclysmJackExploding)
+        return true;
+    if (!HasCataclysmJackLives())
+        return false;
+    if (mCataclysmJackDeaths == 3)
+    {
+        mCataclysmJackDeaths = 4;
+        mCataclysmJackCountdown = 0;
+        return false;
+    }
+
+    ++mCataclysmJackDeaths;
+    mBodyHealth = mBodyMaxHealth;
+    StopEating();
+    mZombiePhase = PHASE_JACK_IN_THE_BOX_RUNNING;
+    mPhaseCounter = 1;
+    if (mCataclysmJackDeaths == 3)
+    {
+        mCataclysmJackCountdown = 500;
+        StopZombieSound();
+        PlayZombieReanim("anim_pop", REANIM_PLAY_ONCE_AND_HOLD, 0, 10.0f);
+    }
+    else
+    {
+        ExplodeCataclysmJack(false);
+    }
+    return true;
+}
+
+void Zombie::ExplodeCataclysmJack(bool theFinalBlast)
+{
+    mCataclysmJackExploding = true;
+    const int aPosX = mX + mWidth / 2;
+    const int aPosY = mY + mHeight / 2;
+    mApp->PlayFoley(FOLEY_EXPLOSION);
+    if (theFinalBlast)
+    {
+        const int aCol = mBoard->PixelToGridXKeepOnBoard(mX + 60, mY);
+        const int aLeft = mBoard->GridToPixelX(std::max(0, aCol - 2), mRow);
+        const int aRight = mBoard->GridToPixelX(std::min(MAX_GRID_SIZE_X - 1, aCol + 2), mRow) + 80;
+        for (Plant* aPlant : mBoard->mPlants)
+        {
+            if (!aPlant->mDead && std::abs(aPlant->mRow - mRow) <= 2 &&
+                std::abs(aPlant->mPlantCol - aCol) <= 2)
+            {
+                ++mBoard->mPlantsEaten;
+                aPlant->mPlantHealth = 0;
+                aPlant->Die();
+            }
+        }
+        for (Zombie* aZombie : mBoard->mZombies)
+        {
+            if (aZombie == this || aZombie->mDead || aZombie->IsDeadOrDying() ||
+                std::abs(aZombie->mRow - mRow) > 2 || !aZombie->EffectedByDamage(255))
+                continue;
+            const Rect aRect = aZombie->GetZombieRect();
+            const int aCenter = aRect.mX + aRect.mWidth / 2;
+            if (aCenter >= aLeft && aCenter < aRight)
+                aZombie->ApplyBurn();
+        }
+    }
+    else
+    {
+        mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, 115, 1, true, 255);
+        mBoard->KillAllPlantsInRadius(aPosX, aPosY, Cataclysm::ActiveVariant(*this) ? 155 : 90);
+    }
+    mApp->AddPvzpParticle(aPosX, aPosY, Board::MakeRenderOrder(RENDER_LAYER_TOP, 0, 0), PARTICLE_JACKEXPLODE);
+    mBoard->ShakeBoard(4, -6);
+    if (mApp->IsScaryPotterLevel())
+        mBoard->mChallenge->ScaryPotterJackExplode(aPosX, aPosY);
+    mCataclysmJackExploding = false;
+}
+
+bool Zombie::UpdateCataclysmJackCountdown()
+{
+    if (mCataclysmJackCountdown > 0 && mZombiePhase != PHASE_JACK_IN_THE_BOX_RUNNING)
+    {
+        mCataclysmJackCountdown = 0;
+        mCataclysmJackDeaths = 4;
+    }
+    if (mCataclysmJackCountdown <= 0 || mApp->mGameScene != SCENE_PLAYING ||
+        mBoard->HasLevelAwardDropped())
+        return false;
+    mJustGotShotCounter = 25;
+    if (--mCataclysmJackCountdown > 0)
+        return false;
+    mCataclysmJackDeaths = 4;
+    ExplodeCataclysmJack(true);
+    DieWithLoot();
     return true;
 }
 

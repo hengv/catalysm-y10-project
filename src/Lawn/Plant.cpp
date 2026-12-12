@@ -74,7 +74,7 @@ constinit const PlantDefinition gPlantDefs[SeedType::NUM_SEED_TYPES] = {
 	{ .mSeedType = SeedType::SEED_SPIKEWEED,         .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_SPIKEWEED,     .mPacketIndex = 22, .mSeedCost = 6969, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "SPIKEWEED" },
 	{ .mSeedType = SeedType::SEED_TORCHWOOD,         .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_TORCHWOOD,     .mPacketIndex = 29, .mSeedCost = 175, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "TORCHWOOD" },
 	{ .mSeedType = SeedType::SEED_TALLNUT,           .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_TALLNUT,       .mPacketIndex = 28, .mSeedCost = 125, .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "TALL_NUT" },
-	{ .mSeedType = SeedType::SEED_SEASHROOM,         .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_SEASHROOM,     .mPacketIndex = 39, .mSeedCost = 0,   .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "SEA_SHROOM" },
+	{ .mSeedType = SeedType::SEED_SEASHROOM,         .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_SEASHROOM,     .mPacketIndex = 39, .mSeedCost = 50,  .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "SEA_SHROOM" },
 	{ .mSeedType = SeedType::SEED_PLANTERN,          .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_PLANTERN,      .mPacketIndex = 38, .mSeedCost = 25,  .mRefreshTime = 3000,   .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 2500, .mPlantName = "PLANTERN" },
 	{ .mSeedType = SeedType::SEED_CACTUS,            .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_CACTUS,        .mPacketIndex = 15, .mSeedCost = 125, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_SHOOTER, .mLaunchRate = 150,  .mPlantName = "CACTUS" },
 	{ .mSeedType = SeedType::SEED_BLOVER,            .mPlantImage = nullptr, .mReanimationType = ReanimationType::REANIM_BLOVER,        .mPacketIndex = 18, .mSeedCost = 100, .mRefreshTime = 750,    .mSubClass = PlantSubClass::SUBCLASS_NORMAL,  .mLaunchRate = 0,    .mPlantName = "BLOVER" },
@@ -2486,6 +2486,13 @@ void Plant::Squish()
 		return;
 	}
 
+	if (mSeedType == SEED_PUMPKINSHELL && IsInPlay() && Cataclysm::HasZombieAbilities(mBoard))
+	{
+		mPlantHealth = 0;
+		Die();
+		return;
+	}
+
 	if (!mIsAsleep)
 	{
 		if (mSeedType == SeedType::SEED_CHERRYBOMB || mSeedType == SeedType::SEED_JALAPENO ||
@@ -4644,6 +4651,17 @@ void Plant::BlowAwayFliers()
 	{
 		if (aZombie->mDead)
 			continue;
+		if (Cataclysm::HasZombieAbilities(mBoard) && !aZombie->mMindControlled &&
+			aZombie->IsOnBoard() && !aZombie->IsDeadOrDying() &&
+			aZombie->mZombieHeight != HEIGHT_GETTING_BUNGEE_DROPPED)
+		{
+			const Rect aRect = aZombie->GetZombieRect();
+			if (aRect.mX < BOARD_WIDTH && aRect.mX + aRect.mWidth > 0)
+			{
+				aZombie->ApplyBloverGust();
+				aZombie->TakeDamage(DamageWithScaredyPulse(80), 1U << DAMAGE_BYPASSES_BALLOON);
+			}
+		}
 		if (!aZombie->IsDeadOrDying())
 		{
 			// Blow away only flying balloons here; balloons mid-pop are excluded
@@ -5408,6 +5426,25 @@ void Plant::RollDestroyedWallnut()
 	}
 }
 
+void Plant::ExplodePumpkin()
+{
+	const int aLeft = mBoard->GridToPixelX(std::max(0, mPlantCol - 1), mRow);
+	const int aRight = mBoard->GridToPixelX(std::min(MAX_GRID_SIZE_X - 1, mPlantCol + 1), mRow) + 80;
+	for (Zombie* aZombie : mBoard->mZombies)
+	{
+		if (aZombie->mDead || aZombie->mMindControlled || aZombie->IsDeadOrDying() ||
+			aZombie->mRow != mRow || !aZombie->EffectedByDamage(127))
+			continue;
+		const Rect aRect = aZombie->GetZombieRect();
+		const int aCenter = aRect.mX + aRect.mWidth / 2;
+		if (aCenter >= aLeft && aCenter < aRight)
+			aZombie->ApplyBurn(DamageWithScaredyPulse(1800));
+	}
+	mApp->PlayFoley(FOLEY_CHERRYBOMB);
+	mApp->AddPvzpParticle(mX + 40, mY + 40, RENDER_LAYER_TOP, PARTICLE_POWIE);
+	mBoard->ShakeBoard(3, -4);
+}
+
 void Plant::Die()
 {
 	if (mDead)
@@ -5419,6 +5456,9 @@ void Plant::Die()
 	}
 
 	mDead = true;
+	if (mSeedType == SEED_PUMPKINSHELL && mPlantHealth <= 0 && IsInPlay() &&
+		Cataclysm::HasZombieAbilities(mBoard))
+		ExplodePumpkin();
 	if (mPlantHealth <= 0 && mSeedType == SEED_WALLNUT && IsInPlay() &&
 		Cataclysm::IsDay(mBoard) && !mApp->IsWallnutBowlingLevel())
 		RollDestroyedWallnut();
@@ -5578,6 +5618,8 @@ int Plant::GetRefreshTime(SeedType theSeedType, SeedType theImitaterType)
 		return 600;
 	if (aSeed == SEED_TANGLEKELP)
 		return 2000;
+	if (aSeed == SEED_SEASHROOM)
+		return 5000;
 	return Cataclysm::SeedRechargeTime(theSeedType, theImitaterType, GetBaseRefreshTime(theSeedType, theImitaterType));
 }
 

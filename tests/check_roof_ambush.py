@@ -67,6 +67,7 @@ struct Zombie {
     Rect mZombieAttackRect{0,0,0,0};
     bool mInPool = false, mDead = false, hasVariant = false, mHasHead = true, mMindControlled = false;
     bool IsDeadOrDying() { return mDead; }
+    bool UpdateCataclysmJackCountdown() { return false; }
     void SetRow(int row) { mRow = row; }
     float GetPosYBasedOnRow(int row) { return 100+80*row; }
     void PlayZombieReanim(const char* name, ReanimLoopType, int, float) {

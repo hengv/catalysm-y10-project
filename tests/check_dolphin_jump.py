@@ -39,7 +39,9 @@ migration = save[migration_start:save.index("\t\t\tcase ZOMBIE_PAIL:", migration
 burn = block(source, "void Zombie::ApplyBurn(")
 burn = burn[:burn.index("\n\tif (mDead")]
 transport_tail_start = save.index("\tif (theContext.mReading)\n\t\ttheZombie.mCataclysmDolphinEnteredPool")
-transport_tail = save[transport_tail_start:save.index("\n}\n\nstatic void SyncPlantTailPortable", transport_tail_start)]
+transport_tail_end = save.index("\n\tif (!theContext.mReading || !theContext.mReader->AtEnd())", transport_tail_start)
+transport_tail_end += len(block(save[transport_tail_end:], "\n\tif (!theContext.mReading || !theContext.mReader->AtEnd())"))
+transport_tail = save[transport_tail_start:transport_tail_end]
 pole_landing = block(block(source, "void Zombie::UpdateZombiePolevaulter()"),
                      "if (aBodyReanim->mLoopCount > 0)")
 mower_collision = block(mower, "void LawnMower::Update()")
@@ -119,6 +121,7 @@ struct Zombie {
     bool mMindControlled = false, mHasHead = true, mInPool = true, mYuckyFace = false;
     bool mIsEating = false, mDead = false, mCataclysmFootballGiga = false;
     bool mCataclysmDolphinEnteredPool = false;
+    bool mCataclysmJackExploding = false;
     CataclysmZombieRole mCataclysmRole = CataclysmZombieRole::NONE;
     ShieldType mShieldType = SHIELDTYPE_NONE;
     HelmType mHelmType = HELMTYPE_NONE;
@@ -145,6 +148,7 @@ struct Zombie {
     Rect GetZombieRect() { return Rect(300, 0, 42, 115); }
     bool HasCataclysmDoorProtection() { return false; }
     bool HasCataclysmGrantedDoor() { return false; }
+    bool HasCataclysmJackLives() const { return false; }
     void GetGrantedDoorCenter(float&, float&) {}
     void TryEnderTeleport() {}
     void ThrowCataclysmGargantuar(bool) {}
