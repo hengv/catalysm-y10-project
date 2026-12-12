@@ -95,18 +95,23 @@ int main() {
         SeedPacket gatling;
         gatling.mPacketType = imitater ? SEED_IMITATER : SEED_GATLINGPEA;
         gatling.mImitaterType = imitater ? SEED_GATLINGPEA : SEED_NONE;
-        assert(Plant::GetRefreshTime(gatling.mPacketType, gatling.mImitaterType) == 5000);
-        for (int oldDuration : {5000, 3000, 1000}) {
+        assert(Plant::GetRefreshTime(gatling.mPacketType, gatling.mImitaterType) == 4000);
+        for (int oldDuration : {5000, 4000, 3000, 1000}) {
             gatling.mRefreshTime = oldDuration;
             gatling.mRefreshCounter = 500;
             gatling.UpdateRechargeAfterLoad();
-            assert(gatling.mRefreshTime == 5000 && gatling.mRefreshCounter == 500);
+            assert(gatling.mRefreshTime == 4000 && gatling.mRefreshCounter == 500);
             assert(gatling.mRefreshing && !gatling.mActive);
         }
         gatling.mRefreshTime = 1000;
         gatling.mRefreshCounter = 1500;
         gatling.UpdateRechargeAfterLoad();
-        assert(gatling.mRefreshTime == 5000 && gatling.mRefreshCounter == 1500);
+        assert(gatling.mRefreshTime == 4000 && gatling.mRefreshCounter == 1500);
+        gatling.mRefreshTime = 5000;
+        gatling.mRefreshCounter = 4500;
+        gatling.UpdateRechargeAfterLoad();
+        assert(gatling.mRefreshTime == 4000 && gatling.mRefreshCounter == 4500);
+        gatling.mRefreshCounter = 1500;
         gatling.mTimesUsed = 0;
         for (int initialDuration : {3500, 2100}) {
             gatling.mRefreshTime = initialDuration;
@@ -123,7 +128,7 @@ int main() {
     }
     assert(Plant::GetRefreshTime(SEED_SNOWPEA, SEED_NONE) == 600);
     assert(Plant::GetRefreshTime(SEED_POTATOMINE, SEED_NONE) == 1500);
-    std::cout << "Passed: Kelp recharges in 20 seconds, Sea-shroom and Gatling in 50 seconds, including Imitater; old saved "
+    std::cout << "Passed: Kelp recharges in 20 seconds, Sea-shroom in 50 seconds and Gatling in 40 seconds, including Imitater; old saved "
                  "cooldowns migrate without losing elapsed time or altering "
                  "initial waits, custom deadlines, or active packets.\n";
 }

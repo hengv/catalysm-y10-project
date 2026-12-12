@@ -220,6 +220,16 @@ int main() {
         assert(!Cataclysm::HasZombieAbilities(&board) && Cataclysm::ForBoard(&board).number == 0);
     }
     LawnApp app; Board board{&app}; board.mLevel = 1;
+    for (int level : {28, 29, 30}) {
+        board.mLevel = level; board.mSunMoney = 50;
+        board.ApplyStartingSun();
+        assert(board.mSunMoney == (level == 29 ? 2000 : 475));
+    }
+    app.mGameMode = GAMEMODE_CHALLENGE_WAR_AND_PEAS;
+    board.mLevel = 29; board.mBackground = BACKGROUND_3_POOL; board.mSunMoney = 50;
+    board.ApplyStartingSun();
+    assert(board.mSunMoney == 475);
+    app.mGameMode = GAMEMODE_ADVENTURE; board.mLevel = 1;
     assert(!Cataclysm::VariantAllowed(&board, ZOMBIE_NORMAL));
     board.mLevel = 3; assert(Cataclysm::VariantAllowed(&board, ZOMBIE_TRAFFIC_CONE));
     assert(!Cataclysm::VariantAllowed(&board, ZOMBIE_NORMAL));

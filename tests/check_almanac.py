@@ -166,7 +166,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_SPIKEWEED), "Cost: 6969 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUFFSHROOM), "gain 25 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TANGLEKELP), "Recharge: 20 s");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "Recharge: 50 s");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "Recharge: 40 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "188.8 total across all streams; 125.9 straight, 31.5 per angled stream");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GATLINGPEA), "30 straight / 15 angled; 12 peas / burst");
     Has(Cataclysm::PlantAlmanacDescription(SEED_THREEPEATER), "Cost: 550 sun");
@@ -181,7 +181,7 @@ int main() {
     assert(std::abs(DPS(SEED_THREEPEATER) - 30 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "rainbow sun worth 100 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "15 per purple-sun pulse");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 275 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 200 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "12 seconds without stacking");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "first production counts as cycle six");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "without damaging or popping their balloons");

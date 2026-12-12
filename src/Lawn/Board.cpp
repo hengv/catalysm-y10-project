@@ -1484,6 +1484,8 @@ void Board::InitLevel()
 	{
 		const auto& aWorld = Cataclysm::ForBoard(this);
 		mSunMoney = std::max(mSunMoney, aWorld.number == 1 && mLevel == 1 ? 200 : aWorld.startingSun);
+		if (mApp->IsAdventureMode() && mLevel == 29)
+			mSunMoney = 2000;
 	}
 
 	memset(mRowPickingArray, 0, sizeof(mRowPickingArray));
