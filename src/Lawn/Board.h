@@ -327,6 +327,7 @@ public:
 	bool					StageHasPool();
 	bool					StageHas6Rows();
 	bool					StageHasFog();
+	bool							HasFullScreenFog() const;
 	bool					StageIsDayWithoutPool();
 	bool					StageIsDayWithPool();
 	bool							StageHasGraveStones();

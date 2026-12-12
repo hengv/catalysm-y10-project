@@ -76,7 +76,7 @@ struct Board {
     App app;
     App* mApp = &app;
     BackgroundType mBackground = BACKGROUND_4_FOG;
-    int world = 4, mLevel = 31, mFogBlownCountDown = 0, mTimeStopCounter = 0;
+    int world = 4, mLevel = 32, mFogBlownCountDown = 0, mTimeStopCounter = 0;
     unsigned mMainCounter = 0;
     float mFogOffset = 0;
     bool mPaused = false, award = false;
@@ -85,6 +85,7 @@ struct Board {
     std::vector<Plant*> mPlants;
     bool HasLevelAwardDropped() { return award; }
     bool StageHasFog();
+    bool HasFullScreenFog() const;
     int LeftFogColumn();
     void ClearFogAroundPlant(Plant*, int);
     void UpdateFog();
@@ -108,12 +109,36 @@ const World& ForBoard(const Board* board) {
 }
 }
 """ + "\n".join(block(source, marker) for marker in (
-    "bool Board::StageHasFog()", "int Board::LeftFogColumn()",
+    "bool Board::StageHasFog()", "bool Board::HasFullScreenFog()", "int Board::LeftFogColumn()",
     "void Board::ClearFogAroundPlant(", "void Board::UpdateFog()",
     "void Board::UpdateFogDamage()", "void Board::DrawFog(",
     "int Board::MakeRenderOrder(",
 )) + r"""
 int main() {
+    for (bool accelerated : {false,true}) {
+        Board first; first.mLevel = 31; first.app.accelerated = accelerated;
+        Plant clear, edge, fogged;
+        clear.mPlantCol = 5; edge.mPlantCol = 6; fogged.mPlantCol = 8;
+        first.mPlants = {&clear,&edge,&fogged};
+        first.FillFog();
+        assert(!first.HasFullScreenFog() && first.LeftFogColumn() == 6);
+        Graphics g;
+        first.DrawFog(&g);
+        assert(!g.draws.empty());
+        for (auto draw : g.draws) assert(draw.x >= 465 && draw.y >= 20);
+        std::vector<RenderItem> render;
+        first.RegisterFog(render);
+        assert(render.size() == 1 && render[0].order == Board::MakeRenderOrder(RENDER_LAYER_FOG,0,0));
+        first.mMainCounter = 100; first.UpdateFog();
+        assert(clear.mPlantHealth == 300 && edge.mPlantHealth == 200 && fogged.mPlantHealth == 200);
+        for (int col = 0; col < 6; ++col)
+            for (int row = 0; row <= MAX_GRID_SIZE_Y; ++row)
+                assert(first.mGridCelFog[col][row] == 0);
+        first.mFogOffset = 1065; first.mMainCounter = 200; first.UpdateFog();
+        assert(edge.mPlantHealth == 200 && fogged.mPlantHealth == 200);
+        first.app.adventure = false; first.app.mGameMode = GAMEMODE_CHALLENGE_BUNGEE_BLITZ;
+        assert(first.HasFullScreenFog() && first.LeftFogColumn() == 0);
+    }
     Board fog;
     std::vector<Plant> plants(54);
     for (int col = 0; col < 9; ++col) for (int row = 0; row < 6; ++row) {
@@ -234,7 +259,7 @@ int main() {
         render.clear(); screen.RegisterFog(render);
         assert(render[0].order == Board::MakeRenderOrder(RENDER_LAYER_FOG,0,0));
     }
-    std::cout << "Passed: full-screen fog covers all 800x600 pixels above the UI in both renderers; "
+    std::cout << "Passed: Adventure 4-1 restores normal right-side fog below the UI while retaining damage only inside fog, including old full-fog saves; other stages retain full-screen fog covering all 800x600 pixels above the UI in both renderers; "
                  "100 plant damage exactly every 100 active ticks, all columns/rows and stacked plants; "
                  "Plantern/Torchwood clear damage, Blover retreat and return track exposure; "
                  "pause, intros, awards, non-fog/non-Adventure modes, deaths and saved-clock cadence.\n";
