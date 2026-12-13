@@ -2392,7 +2392,7 @@ void Zombie::UpdateZombieJackInTheBox()
 {
 	if (mCataclysmJackDeathAnimation > 0)
 		return;
-	if (HasCataclysmJackLives())
+	if (HasCataclysmJackDeathBlast())
 	{
 		if (mZombiePhase == PHASE_JACK_IN_THE_BOX_POPPING)
 		{
@@ -4346,7 +4346,7 @@ void Zombie::DropArm(unsigned int theDamageFlags)
 
 void Zombie::UpdateDamageStates(unsigned int theDamageFlags)
 {
-	if (HasCataclysmJackLives())
+	if (HasCataclysmJackDeathBlast())
 		return;
 	if (!CanLoseBodyParts())
 		return;
@@ -7196,7 +7196,6 @@ void Zombie::Draw(Graphics* g)
 	}
 
 	g->ClearClipRect();
-	DrawCataclysmJackLives(g);
 	if (mCataclysmJackCountdown > 0)
 	{
 		Graphics aTimer(*g);
@@ -8941,7 +8940,7 @@ void Zombie::TakeDamage(int theDamage, unsigned int theDamageFlags)
 			return;
 		}
 	}
-	if ((mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_POPPING && !HasCataclysmJackLives()) || IsDeadOrDying())
+	if ((mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_POPPING && !HasCataclysmJackDeathBlast()) || IsDeadOrDying())
 		return;
 
 	int aDamageRemaining = theDamage;
@@ -9624,7 +9623,7 @@ void Zombie::RemoveColdEffects()
 
 void Zombie::ApplyBurn(int theDamage)
 {
-	if (HasCataclysmJackLives())
+	if (HasCataclysmJackDeathBlast())
 	{
 		TakeDamage(theDamage, 18U);
 		return;

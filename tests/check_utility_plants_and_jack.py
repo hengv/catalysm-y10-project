@@ -50,11 +50,6 @@ struct Plant;
 struct Zombie;
 struct Board;
 struct Reanimation { float mAnimRate=0; int mLoopCount=0; };
-constexpr float PI=3.14159265358979323846f;
-constexpr int IMAGE_REANIM_ZOMBIE_JACKBOX_BOX=1;
-struct Graphics {};
-std::vector<std::pair<float,float>> boxes;
-void PvzpDrawImageCenterScaledF(Graphics*,int,float x,float y,float,float) { boxes.emplace_back(x,y); }
 struct GridItem { void GridItemDie() {} };
 struct Challenge { void ScaryPotterJackExplode(int,int) {} };
 struct App {
@@ -121,12 +116,11 @@ struct Zombie {
     void PlayZombieReanim(const char* name,ReanimLoopType,int,float) { animation=name; mApp->body.mLoopCount=0; }
     void StartWalkAnim(int) { animation="anim_walk"; mApp->body.mLoopCount=0; }
     Plant* FindPlantTarget(ZombieAttackType) { return contact?reinterpret_cast<Plant*>(this):nullptr; }
-    bool HasCataclysmJackLives() const;
+    bool HasCataclysmJackDeathBlast() const;
     bool TryCataclysmJackDeath();
     void StartCataclysmJackDeathAnimation(int);
     void ExplodeCataclysmJack(bool);
     bool UpdateCataclysmJackCountdown();
-    void DrawCataclysmJackLives(Graphics*);
     void UpdateZombieJackInTheBox();
     void ApplyBloverGust();
     void UpdateDamageStates(unsigned);
@@ -178,10 +172,9 @@ const Variant* ActiveVariant(const Zombie& z) { static Variant variant{}; return
 void Board::GrantPlantSun(Plant* aPlant,SeedType theSeedType,SeedType theImitaterType) {
 """ + planting + "\n}\n"
 harness += "\n".join(block(abilities, marker) for marker in (
-    "bool Zombie::HasCataclysmJackLives()", "bool Zombie::TryCataclysmJackDeath()",
+    "bool Zombie::HasCataclysmJackDeathBlast()", "bool Zombie::TryCataclysmJackDeath()",
     "void Zombie::StartCataclysmJackDeathAnimation(",
     "void Zombie::ExplodeCataclysmJack(", "bool Zombie::UpdateCataclysmJackCountdown()",
-    "void Zombie::DrawCataclysmJackLives(",
 ))
 harness += "\n" + block(zombie, "void Zombie::ApplyBloverGust()")
 harness += "\n" + block(zombie, "void Zombie::UpdateZombieJackInTheBox()")
@@ -250,52 +243,72 @@ int main() {
         pumpkin.Die(); assert(left.hits==1);
         Plant shoveled(b); shoveled.Die(); assert(left.hits==1);
     }
-    for(bool contact:{false,true}) {
+    for(bool variant:{false,true}) for(bool contact:{false,true}) {
         Board b; Zombie jack(b); jack.mZombieType=ZOMBIE_JACK_IN_THE_BOX;
         jack.mZombiePhase=PHASE_JACK_IN_THE_BOX_RUNNING;
-        Graphics graphics;
-        boxes.clear(); jack.DrawCataclysmJackLives(&graphics); assert(boxes.size()==3);
-        const auto firstBox=boxes.front(); b.mMainCounter=90;
-        boxes.clear(); jack.DrawCataclysmJackLives(&graphics);
-        assert(boxes.size()==3 && boxes.front()!=firstBox);
-        for(int life=1;life<=3;++life) {
-            jack.contact=contact; jack.mPhaseCounter=0;
-            for(int tick=0;tick<10;++tick) jack.UpdateZombieJackInTheBox();
-            assert(jack.mCataclysmJackDeaths==life-1 && b.smallBlasts==life-1);
-            jack.TakeBodyDamage(270,0U);
-            assert(!jack.mDead && jack.mBodyHealth==270 && jack.mHasHead);
-            assert(jack.mCataclysmJackDeaths==life && b.smallBlasts==life-1);
-            boxes.clear(); jack.DrawCataclysmJackLives(&graphics); assert(boxes.size()==static_cast<size_t>(3-life));
-            if(life<3) {
-                assert(jack.animation=="anim_death" && jack.mCataclysmJackDeathAnimation==1);
-                Context pending; SyncJack(pending,jack);
-                Zombie resumed(b); resumed.mZombieType=ZOMBIE_JACK_IN_THE_BOX;
-                resumed.mZombiePhase=PHASE_JACK_IN_THE_BOX_POPPING;
-                Context load; load.mReading=true; load.reader.data=pending.reader.data;
-                SyncJack(load,resumed);
-                assert(!load.mFailed && resumed.mCataclysmJackDeathAnimation==1);
-                assert(!resumed.UpdateCataclysmJackCountdown() && b.smallBlasts==life-1);
-                jack.TakeDamage(9999,0U); jack.DieWithLoot();
-                assert(jack.mCataclysmJackDeaths==life && jack.loot==0);
-                for(int tick=0;tick<200;++tick) assert(!jack.UpdateCataclysmJackCountdown());
-                assert(b.smallBlasts==life-1 && !jack.mDead);
-                b.app.body.mLoopCount=1;
-                assert(!jack.UpdateCataclysmJackCountdown());
-                assert(b.smallBlasts==life && jack.mCataclysmJackDeathAnimation==0);
-                assert(jack.mZombiePhase==PHASE_JACK_IN_THE_BOX_RUNNING && jack.animation=="anim_walk");
-            }
-        }
-        assert(jack.mCataclysmJackCountdown==500 && b.lastRadius==90);
-        Context writer; SyncJack(writer,jack);
-        Zombie restored(b); restored.mZombieType=ZOMBIE_JACK_IN_THE_BOX;
-        restored.mZombiePhase=PHASE_JACK_IN_THE_BOX_RUNNING;
-        Context reader; reader.mReading=true; reader.reader.data=writer.reader.data;
-        SyncJack(reader,restored); assert(!reader.mFailed && restored.mCataclysmJackCountdown==500);
+        jack.variant=variant; jack.contact=contact; jack.mPhaseCounter=0;
+        for(int tick=0;tick<10;++tick) jack.UpdateZombieJackInTheBox();
+        assert(jack.mCataclysmJackDeaths==0 && b.smallBlasts==0);
+        jack.TakeBodyDamage(200,0U);
+        assert(jack.mHasHead && jack.mHasArm && jack.mBodyHealth==70);
+        jack.TakeBodyDamage(70,0U);
+        assert(!jack.mDead && jack.animation=="anim_death");
+        assert(jack.mCataclysmJackDeathAnimation==1 && jack.mCataclysmJackCountdown==0);
+        assert(b.smallBlasts==0 && jack.loot==0);
+        Context pending; SyncJack(pending,jack);
+        Zombie resumed(b); resumed.mZombieType=ZOMBIE_JACK_IN_THE_BOX; resumed.variant=variant;
+        resumed.mZombiePhase=PHASE_JACK_IN_THE_BOX_POPPING;
+        Context load; load.mReading=true; load.reader.data=pending.reader.data;
+        SyncJack(load,resumed);
+        assert(!load.mFailed && resumed.mCataclysmJackDeathAnimation==1);
+        resumed.TakeDamage(9999,0U); resumed.DieWithLoot();
+        assert(resumed.hits==0 && resumed.loot==0 && !resumed.mDead);
+        for(int tick=0;tick<200;++tick) assert(!resumed.UpdateCataclysmJackCountdown());
+        assert(b.smallBlasts==0 && !resumed.mDead);
+        b.app.body.mLoopCount=1; b.app.mGameScene=SCENE_LEVEL_INTRO;
+        assert(!resumed.UpdateCataclysmJackCountdown() && b.smallBlasts==0);
+        b.app.mGameScene=SCENE_PLAYING;
+        assert(resumed.UpdateCataclysmJackCountdown() && resumed.mDead && resumed.loot==1);
+        assert(b.smallBlasts==1 && b.lastRadius==(variant?155:90));
+        assert(resumed.mCataclysmJackDeaths==4 && resumed.mCataclysmJackCountdown==0);
+        assert(resumed.mCataclysmJackDeathAnimation==0 && !resumed.TryCataclysmJackDeath());
+        for(int tick=0;tick<600;++tick) assert(!resumed.UpdateCataclysmJackCountdown());
+        assert(b.smallBlasts==1 && resumed.loot==1);
+        Context deadSave; SyncJack(deadSave,resumed); assert(!deadSave.mFailed);
+    }
+    for(int deaths:{0,1,2}) for(int deathPath:{0,1,2}) {
+        Board b; Zombie jack(b); jack.mZombieType=ZOMBIE_JACK_IN_THE_BOX;
+        jack.mZombiePhase=PHASE_JACK_IN_THE_BOX_RUNNING;
+        Context load; load.mReading=true; load.reader.data={deaths,0};
+        SyncJack(load,jack); assert(!load.mFailed);
+        if(deathPath==0) jack.DieNoLoot();
+        else if(deathPath==1) jack.DieWithLoot();
+        else jack.PlayDeathAnim(0U);
+        assert(!jack.mDead && jack.mCataclysmJackDeathAnimation==1);
+        b.app.body.mLoopCount=1;
+        assert(jack.UpdateCataclysmJackCountdown() && jack.mDead && jack.loot==1);
+        assert(b.smallBlasts==1 && jack.mCataclysmJackCountdown==0);
+    }
+    for(int deaths:{1,2}) {
+        Board b; Zombie jack(b); jack.mZombieType=ZOMBIE_JACK_IN_THE_BOX;
+        jack.mZombiePhase=PHASE_JACK_IN_THE_BOX_POPPING;
+        Context load; load.mReading=true; load.reader.data={deaths,0,1};
+        SyncJack(load,jack); assert(!load.mFailed);
+        b.app.body.mLoopCount=1;
+        assert(jack.UpdateCataclysmJackCountdown() && jack.mDead && b.smallBlasts==1);
+        assert(jack.mCataclysmJackDeaths==4 && jack.mCataclysmJackCountdown==0);
+    }
+    {
+        Board b; Zombie jack(b); jack.mZombieType=ZOMBIE_JACK_IN_THE_BOX;
+        jack.mZombiePhase=PHASE_JACK_IN_THE_BOX_RUNNING;
+        Context reader; reader.mReading=true; reader.reader.data={3,500,0};
+        SyncJack(reader,jack); assert(!reader.mFailed && jack.mCataclysmJackCountdown==500);
+        Zombie restored=jack;
         restored.TakeBodyDamage(270,0U);
         assert(!restored.mDead && restored.mBodyHealth>0 && restored.mCataclysmJackCountdown==0 && restored.animation=="anim_death");
         b.app.body.mLoopCount=1;
         assert(restored.UpdateCataclysmJackCountdown() && restored.mDead);
-        assert(b.smallBlasts==2);
+        assert(b.smallBlasts==0);
         for(int tick=0;tick<600;++tick) assert(!restored.UpdateCataclysmJackCountdown());
         b.app.mGameScene=SCENE_LEVEL_INTRO;
         assert(!jack.UpdateCataclysmJackCountdown() && jack.mCataclysmJackCountdown==500);
@@ -332,11 +345,15 @@ int main() {
     {
         Board b; Zombie jack(b); jack.mZombieType=ZOMBIE_JACK_IN_THE_BOX;
         jack.mZombiePhase=PHASE_JACK_IN_THE_BOX_RUNNING;
-        jack.TakeBodyDamage(200,0U); assert(jack.mHasHead && jack.mBodyHealth==70);
-        jack.variant=true; jack.TakeBodyDamage(70,0U); assert(b.lastRadius==0);
-        b.app.body.mLoopCount=1; jack.UpdateCataclysmJackCountdown(); assert(b.lastRadius==155);
         jack.mZombiePhase=PHASE_ZOMBIE_NORMAL;
         assert(!jack.TryCataclysmJackDeath());
+        jack.TakeBodyDamage(270,0U);
+        assert(jack.mDead && b.smallBlasts==0 && jack.mCataclysmJackDeathAnimation==0);
+        Zombie vanilla(b); vanilla.mZombieType=ZOMBIE_JACK_IN_THE_BOX;
+        vanilla.mZombiePhase=PHASE_JACK_IN_THE_BOX_RUNNING;
+        b.app.mGameMode=GAMEMODE_CHALLENGE_ZEN_GARDEN;
+        assert(!vanilla.TryCataclysmJackDeath());
+        b.app.mGameMode=GAMEMODE_ADVENTURE;
         Zombie popping(b); popping.mZombieType=ZOMBIE_JACK_IN_THE_BOX;
         popping.mZombiePhase=PHASE_JACK_IN_THE_BOX_POPPING;
         popping.UpdateZombieJackInTheBox();
@@ -353,7 +370,7 @@ int main() {
         Zombie oldPair(b); Context pair; pair.mReading=true; pair.reader.data={2,0};
         SyncJack(pair,oldPair); assert(!pair.mFailed && oldPair.mCataclysmJackDeathAnimation==0);
     }
-    std::cout<<"Passed: instant Sea-shroom sun; boardwide Blover damage, push and slow; combat-only 1x3 Pumpkin blasts; Jack's three lives, no contact/fuse blasts, full collapse before blasts/revival, orbiting life boxes, defusing, exact 500-tick final fuse and pending-animation save/load.\n";
+    std::cout<<"Passed: instant Sea-shroom sun; boardwide Blover damage, push and slow; combat-only 1x3 Pumpkin blasts; Jack and Doom Box single-life collapse/blast/death, no contact/fuse blasts or revivals, pending-animation save/load, legacy remaining lives and armed bombs/defusing.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="utility-plants-jack-") as directory:

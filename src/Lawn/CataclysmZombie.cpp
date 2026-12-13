@@ -44,7 +44,7 @@ bool Zombie::RaiseCataclysmGrave(int theCol)
     return true;
 }
 
-bool Zombie::HasCataclysmJackLives() const
+bool Zombie::HasCataclysmJackDeathBlast() const
 {
     return mZombieType == ZOMBIE_JACK_IN_THE_BOX && mFromWave >= 0 && !mMindControlled &&
         mHasHead && !mDead && mCataclysmJackDeaths < 4 &&
@@ -57,7 +57,7 @@ bool Zombie::TryCataclysmJackDeath()
 {
     if (mCataclysmJackExploding || mCataclysmJackDeathAnimation > 0)
         return true;
-    if (!HasCataclysmJackLives())
+    if (!HasCataclysmJackDeathBlast())
         return false;
     if (mCataclysmJackDeaths == 3)
     {
@@ -67,21 +67,9 @@ bool Zombie::TryCataclysmJackDeath()
         return true;
     }
 
-    ++mCataclysmJackDeaths;
-    mBodyHealth = mBodyMaxHealth;
-    StopEating();
-    mZombiePhase = PHASE_JACK_IN_THE_BOX_RUNNING;
-    mPhaseCounter = 1;
-    if (mCataclysmJackDeaths == 3)
-    {
-        mCataclysmJackCountdown = 500;
-        StopZombieSound();
-        PlayZombieReanim("anim_idle", REANIM_LOOP, 0, 10.0f);
-    }
-    else
-    {
-        StartCataclysmJackDeathAnimation(1);
-    }
+    // Keep the legacy save encoding for a pending ordinary death blast.
+    mCataclysmJackDeaths = 1;
+    StartCataclysmJackDeathAnimation(1);
     return true;
 }
 
@@ -154,14 +142,7 @@ bool Zombie::UpdateCataclysmJackCountdown()
         if (anAnimation != 3)
             ExplodeCataclysmJack(anAnimation == 2);
         mCataclysmJackDeathAnimation = 0;
-        if (anAnimation == 1)
-        {
-            mBodyHealth = mBodyMaxHealth;
-            mZombiePhase = PHASE_JACK_IN_THE_BOX_RUNNING;
-            mPhaseCounter = 1;
-            StartWalkAnim(0);
-            return false;
-        }
+        mCataclysmJackDeaths = 4;
         DieWithLoot();
         return true;
     }
@@ -178,21 +159,6 @@ bool Zombie::UpdateCataclysmJackCountdown()
     mCataclysmJackDeaths = 4;
     StartCataclysmJackDeathAnimation(2);
     return false;
-}
-
-void Zombie::DrawCataclysmJackLives(Graphics* g)
-{
-    if (!HasCataclysmJackLives())
-        return;
-    const int aLives = std::clamp(3 - mCataclysmJackDeaths, 0, 3);
-    for (int i = 0; i < aLives; ++i)
-    {
-        const float anAngle = (mBoard->mMainCounter % 360) * (2.0f * PI / 360.0f) +
-            i * (2.0f * PI / aLives);
-        PvzpDrawImageCenterScaledF(g, IMAGE_REANIM_ZOMBIE_JACKBOX_BOX,
-            mX + 55.0f + 60.0f * std::cos(anAngle),
-            mY + 45.0f + 35.0f * std::sin(anAngle), 0.45f, 0.45f);
-    }
 }
 
 void Zombie::UpdateCataclysmAbilities()

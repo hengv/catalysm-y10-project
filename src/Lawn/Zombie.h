@@ -179,7 +179,7 @@ public:
 	bool                            mCataclysmDolphinEnteredPool = false;
 	int32_t                         mCataclysmJackDeaths = 0;
 	int32_t                         mCataclysmJackCountdown = 0;
-	int32_t                         mCataclysmJackDeathAnimation = 0; // 1: revive blast, 2: final blast, 3: defused.
+	int32_t                         mCataclysmJackDeathAnimation = 0; // 1: death blast, 2: legacy final blast, 3: defused.
 	bool                            mCataclysmJackExploding = false;
 
 public:
@@ -204,12 +204,11 @@ public:
 	float                           GetPosYBasedOnRow(int theRow);
 	void                            ApplyChill(bool theIsIceTrap, int theDuration = 0);
 	void                            ApplyBloverGust();
-	bool                            HasCataclysmJackLives() const;
+	bool                            HasCataclysmJackDeathBlast() const;
 	bool                            TryCataclysmJackDeath();
 	void                            StartCataclysmJackDeathAnimation(int theAnimation);
 	void                            ExplodeCataclysmJack(bool theFinalBlast);
 	bool                            UpdateCataclysmJackCountdown();
-	void                            DrawCataclysmJackLives(Graphics* g);
 	void                            UpdateZombieBungee();
 	void                            BungeeLanding();
 	bool                            EffectedByDamage(unsigned int theDamageRangeFlags);

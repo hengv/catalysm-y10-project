@@ -154,7 +154,7 @@ struct Zombie {
     Rect GetZombieRect() { return Rect(300, 0, 42, 115); }
     bool HasCataclysmDoorProtection() { return false; }
     bool HasCataclysmGrantedDoor() { return false; }
-    bool HasCataclysmJackLives() const { return false; }
+    bool HasCataclysmJackDeathBlast() const { return false; }
     void GetGrantedDoorCenter(float&, float&) {}
     void TryEnderTeleport() {}
     void ThrowCataclysmGargantuar(bool) {}
