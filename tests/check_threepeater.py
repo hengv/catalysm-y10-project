@@ -34,7 +34,7 @@ marking = fire[fire.index("\taProjectile->mDamageRangeFlags = GetDamageRangeFlag
                fire.index("\tif (mSeedType == SEED_REPEATER &&")]
 impact = block(projectile, "void Projectile::DoImpact(")
 damage_dispatch = impact[impact.index("\tif ((mDamageRangeFlags & CATACLYSM_THREEPEATER)"):
-                         impact.index("\n\tif (theZombie && mProjectileType == PROJECTILE_PEA")]
+                         impact.index("\n\tif (theZombie && (mProjectileType == PROJECTILE_PEA")]
 fan_step = block(block(projectile, "void Projectile::UpdateNormalMotion()"),
                  "else if (mMotionType == ProjectileMotion::MOTION_THREEPEATER)")
 
