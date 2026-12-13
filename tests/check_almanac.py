@@ -210,8 +210,8 @@ int main() {
     Has(sea, "Cost: 50 sun"); Has(sea, "350 sun"); Has(sea, "50 seconds");
     Has(Cataclysm::PlantAlmanacDescription(SEED_BLOVER), "80 per zombie");
     auto star = Cataclysm::PlantAlmanacDescription(SEED_STARFRUIT);
-    Has(star, "20 + 14 per star per zombie"); Has(star, "pierces unlimited eligible zombies");
-    Has(star, "twice back-to-back"); Has(star, "70%");
+    Has(star, "20 + 14 per star per zombie"); Has(star, "pierces through one zombie");
+    Has(star, "at most two distinct eligible zombies"); Has(star, "two back-to-back hits"); Has(star, "70%");
     Has(star, "Cost: 125 sun"); Has(star, "Recharge: 7.5 s");
     assert(std::abs(DPS(SEED_STARFRUIT) - 3400 / 143.0) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "1800 per zombie in a 1x3 blast");

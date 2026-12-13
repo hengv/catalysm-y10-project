@@ -1131,6 +1131,9 @@ static void SyncProjectileTailPortable(PortableSaveContext& theContext, Projecti
 				theContext.mFailed = true;
 		}
 	}
+	if (theContext.mReading && theProjectile.mProjectileType == PROJECTILE_STAR &&
+		theProjectile.mStarHitZombieIDs.size() >= 2)
+		theProjectile.mDead = true;
 }
 
 static void SyncCoinTailPortable(PortableSaveContext& theContext, Coin& theCoin)

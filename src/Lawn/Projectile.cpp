@@ -274,10 +274,6 @@ Zombie* Projectile::FindCollisionTarget()
 	Zombie* aBestZombie = nullptr;
 	int aMinX = 0;
 	const bool aPiercingStar = IsCataclysmPiercingStar();
-	if (aPiercingStar)
-		std::erase_if(mStarHitZombieIDs, [this](uint32_t theID) {
-			return !mBoard->ZombieTryToGet(static_cast<ZombieID>(theID));
-		});
 
 	for (Zombie* aZombie : mBoard->mZombies)
 	{
@@ -928,6 +924,11 @@ void Projectile::DoImpact(Zombie* theZombie)
 {
 	if (theZombie && IsCataclysmPiercingStar())
 	{
+		if (mStarHitZombieIDs.size() >= 2)
+		{
+			Die();
+			return;
+		}
 		const uint32_t anID = static_cast<uint32_t>(mBoard->ZombieGetID(theZombie));
 		if (std::find(mStarHitZombieIDs.begin(), mStarHitZombieIDs.end(), anID) != mStarHitZombieIDs.end())
 			return;
@@ -940,6 +941,8 @@ void Projectile::DoImpact(Zombie* theZombie)
 		if (!theZombie->IsDeadOrDying() && theZombie->EffectedByDamage(mDamageRangeFlags))
 			theZombie->TakeDamage(static_cast<int>(static_cast<int64_t>(aDamage) * 7 / 10), GetDamageFlags(theZombie));
 		mApp->AddPvzpParticle(mPosX + 12.0f, mPosY + 10.0f, mRenderOrder + 1, PARTICLE_STAR_SPLAT);
+		if (mStarHitZombieIDs.size() == 2)
+			Die();
 		return;
 	}
 

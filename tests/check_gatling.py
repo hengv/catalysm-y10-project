@@ -631,25 +631,22 @@ int main() {
     board.mCoins.clear();
 
     for (float direction : {-3.33f, 0.0f, 2.88f}) {
-        std::vector<Zombie> crowd(80);
-        board.mZombies.clear();
-        for (auto& zombie : crowd) board.mZombies.push_back(&zombie);
+        std::vector<Zombie> crowd(3);
+        board.mZombies = {&crowd.front()};
         Projectile star{&board,&app};
         star.mProjectileType = PROJECTILE_STAR; star.mMotionType = MOTION_STAR;
         star.mVelX = direction; star.mPosY = 200; star.mShadowY = 220;
         star.CheckForCollision();
-        assert(!star.mDead && star.mStarHitZombieIDs.size() == crowd.size());
+        assert(!star.mDead && star.mStarHitZombieIDs.size() == 1);
         const unsigned expectedFlags = direction < 0 ? 1U << DAMAGE_BYPASSES_SHIELD : 0U;
-        for (const auto& zombie : crowd) {
-            assert(zombie.hits == 2 && zombie.health == 966);
-            assert((zombie.damage == std::vector<int>{20,14}));
-            assert((zombie.flags == std::vector<unsigned>{expectedFlags,expectedFlags}));
-        }
+        assert(crowd.front().hits == 2 && crowd.front().health == 966);
+        assert((crowd.front().damage == std::vector<int>{20,14}));
+        assert((crowd.front().flags == std::vector<unsigned>{expectedFlags,expectedFlags}));
         for (int tick=0; tick<100; ++tick) star.CheckForCollision();
         star.Hit(&crowd.front());
         star.mPosX = 200; star.CheckForCollision();
         star.mPosX = 0; star.CheckForCollision();
-        for (const auto& zombie : crowd) assert(zombie.hits == 2);
+        assert(crowd.front().hits == 2);
         PortableSaveContext savedStar; savedStar.mReading = false;
         SyncProjectileExtras(savedStar, star);
         Projectile resumed{&board,&app};
@@ -657,18 +654,35 @@ int main() {
         resumed.mVelX = direction; resumed.mPosY = 200; resumed.mShadowY = 220;
         PortableSaveContext loadStar; loadStar.reader.values = savedStar.output;
         SyncProjectileExtras(loadStar,resumed);
-        assert(!loadStar.mFailed && resumed.mStarHitZombieIDs == star.mStarHitZombieIDs);
+        assert(!loadStar.mFailed && !resumed.mDead && resumed.mStarHitZombieIDs == star.mStarHitZombieIDs);
         resumed.CheckForCollision();
-        for (const auto& zombie : crowd) assert(zombie.hits == 2);
+        assert(crowd.front().hits == 2);
         crowd.front() = Zombie{}; crowd.front().generation = 2;
         resumed.CheckForCollision();
-        assert(crowd.front().hits == 2 && crowd.front().health == 966);
-        assert(resumed.mStarHitZombieIDs.size() == crowd.size());
-        for (size_t i=1; i<crowd.size(); ++i) assert(crowd[i].hits == 2);
+        assert(crowd.front().hits == 2 && crowd.front().health == 966 && resumed.mDead);
+        assert(resumed.mStarHitZombieIDs.size() == 2);
+        for (size_t i=1; i<crowd.size(); ++i) assert(crowd[i].hits == 0);
+        for (auto& zombie : crowd) zombie = Zombie{};
+        board.mZombies = {&crowd[0],&crowd[1],&crowd[2]};
         Projectile another{&board,&app};
-        another.mProjectileType = PROJECTILE_STAR;
-        another.Hit(&crowd.back());
-        assert(crowd.back().hits == 4 && crowd.back().health == 932);
+        another.mProjectileType = PROJECTILE_STAR; another.mMotionType = MOTION_STAR;
+        another.mVelX = direction; another.mPosY = 200; another.mShadowY = 220;
+        another.CheckForCollision();
+        assert(another.mDead && another.mStarHitZombieIDs.size() == 2);
+        for (size_t i=0; i<2; ++i) {
+            assert((crowd[i].damage == std::vector<int>{20,14}));
+            assert((crowd[i].flags == std::vector<unsigned>{expectedFlags,expectedFlags}));
+        }
+        assert(crowd.back().hits == 0);
+    }
+    for (int previousTargets : {2,3,80}) {
+        Projectile oldStar{&board,&app}; oldStar.mProjectileType = PROJECTILE_STAR;
+        for (int i=0; i<previousTargets; ++i) oldStar.mStarHitZombieIDs.push_back(65536+i+1);
+        PortableSaveContext saved; saved.mReading = false; SyncProjectileExtras(saved,oldStar);
+        Projectile resumed{&board,&app}; resumed.mProjectileType = PROJECTILE_STAR;
+        PortableSaveContext loaded; loaded.reader.values = saved.output; SyncProjectileExtras(loaded,resumed);
+        assert(!loaded.mFailed && resumed.mDead);
+        assert(resumed.mStarHitZombieIDs == oldStar.mStarHitZombieIDs);
     }
     {
         Zombie regular, dead, immune, otherLane, snorkel, digger, boss;
@@ -680,12 +694,17 @@ int main() {
         star.mProjectileType = PROJECTILE_STAR; star.mMotionType = MOTION_STAR;
         star.mPosY = 200; star.mShadowY = 220;
         star.CheckForCollision();
-        assert(regular.hits == 2 && boss.hits == 2);
+        assert(regular.hits == 2 && boss.hits == 2 && star.mDead);
         for (auto* excluded : {&dead,&immune,&otherLane,&snorkel,&digger}) assert(excluded->hits == 0);
-        star.mProjectileAge = 25; star.CheckForCollision(); assert(digger.hits == 2);
+        board.mZombies = {&digger};
+        Projectile later{&board,&app}; later.mProjectileType = PROJECTILE_STAR;
+        later.mMotionType = MOTION_STAR; later.mPosY = 200; later.mShadowY = 220;
+        later.CheckForCollision(); assert(digger.hits == 0);
+        later.mProjectileAge = 25; later.CheckForCollision(); assert(digger.hits == 2 && !later.mDead);
         regular = Zombie{}; regular.generation = 2; regular.mOnHighGround = true;
-        star.CheckForCollision(); assert(regular.hits == 0);
-        star.mOnHighGround = true; star.CheckForCollision(); assert(regular.hits == 2);
+        board.mZombies = {&regular};
+        later.CheckForCollision(); assert(regular.hits == 0);
+        later.mOnHighGround = true; later.CheckForCollision(); assert(regular.hits == 2 && later.mDead);
         Zombie weak; weak.health = 20; board.mZombies = {&weak};
         Projectile lethal{&board,&app}; lethal.mProjectileType = PROJECTILE_STAR;
         lethal.Hit(&weak); assert(weak.hits == 1 && weak.health == 0 && !lethal.mDead);
@@ -751,8 +770,8 @@ int main() {
                  "complete Repeater pairs across target loss, planting phases and save/reload; "
                  "original shooting animations, 25-tick spacing and 136-150-tick cycles; "
                  "pause, gaps, Scaredy buffs, legacy projectile migration and speed meter; "
-                 "Starfruit unlimited piercing, per-zombie immediate 20+14 pairs, no repeat overlap hits, "
-                 "directional shield flags, eligibility/terrain rules, diamond scaling, save history and recycled slots.\n";
+                 "Starfruit one-zombie piercing with at most two targets, per-zombie immediate 20+14 pairs, no repeat overlap hits, "
+                 "directional shield flags, eligibility/terrain rules, diamond scaling, save history, recycled slots and former unlimited-save migration.\n";
 }
 """
 
