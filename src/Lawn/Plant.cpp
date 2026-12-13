@@ -5127,6 +5127,8 @@ void Plant::Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_SCAREDY;
 	if (mSeedType == SEED_PEASHOOTER && Cataclysm::IsDay(mBoard) && Rand(2) == 0)
 		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_PIERCE;
+	if (mSeedType == SEED_SNOWPEA && Cataclysm::PlantTuningFor(mBoard, mSeedType))
+		aProjectile->mDamageRangeFlags |= Projectile::CATACLYSM_PIERCE;
 
 	if (mSeedType == SeedType::SEED_CABBAGEPULT || mSeedType == SeedType::SEED_KERNELPULT ||
 		mSeedType == SeedType::SEED_MELONPULT || mSeedType == SeedType::SEED_WINTERMELON)

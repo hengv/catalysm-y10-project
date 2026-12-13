@@ -1132,6 +1132,8 @@ int SeedPacket::GetBaseInitialRefreshTime() const
 		return 0;
 
 	const SeedType aUseSeedType = mPacketType == SEED_IMITATER && mImitaterType != SEED_NONE ? mImitaterType : mPacketType;
+	if (aUseSeedType == SEED_PLANTERN)
+		return 0;
 	const bool anUpgrade = Plant::IsUpgrade(aUseSeedType);
 	const int aBaseRefreshTime = Plant::GetBaseRefreshTime(mPacketType, mImitaterType);
 	if ((anUpgrade && !mApp->IsSurvivalMode()) || aBaseRefreshTime == 5000)

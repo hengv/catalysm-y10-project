@@ -36,6 +36,8 @@ marking = fire[fire.index("\taProjectile->mDamageRangeFlags = GetDamageRangeFlag
                fire.index("\n\tif (mSeedType == SeedType::SEED_CABBAGEPULT")]
 repeater_tuning = next(line.split("=", 1)[1].strip() for line in tuning.splitlines()
                        if "aPlants[SEED_REPEATER]" in line)
+snow_tuning = next(line.split("=", 1)[1].strip() for line in tuning.splitlines()
+                  if "aPlants[SEED_SNOWPEA]" in line)
 impact = block(projectile, "void Projectile::DoImpact(")
 impact_body = impact[impact.index("\tif ((mDamageRangeFlags & CATACLYSM_THREEPEATER)"):
                      impact.index("\n\tfloat aLastPosX")]
@@ -156,7 +158,10 @@ const World& ForBoard(const Board* board) {
 }
 const PlantTuning* PlantTuningFor(const Board* board, SeedType seed) {
     static const PlantTuning repeater = """ + repeater_tuning + r"""
-    return board->world != 0 && seed == SEED_REPEATER ? &repeater : nullptr;
+    static const PlantTuning snow = """ + snow_tuning + r"""
+    if (board->world == 0) return nullptr;
+    if (seed == SEED_REPEATER) return &repeater;
+    return seed == SEED_SNOWPEA ? &snow : nullptr;
 }
 bool IsDay(const Board*) { return false; }
 """ + block(tuning, "int ScaredyPulseDamage(") + block(tuning, "int PlantDamage(") + r"""
@@ -374,11 +379,35 @@ int main() {
     board.world = 1;
     Plant snow{&board,&app}; snow.mSeedType = SEED_SNOWPEA;
     snow.Fire(nullptr, 2, WEAPON_PRIMARY);
-    assert((snow.shots.front().mDamageRangeFlags & Projectile::CATACLYSM_PIERCE) == 0);
+    assert((snow.shots.front().mDamageRangeFlags & Projectile::CATACLYSM_PIERCE) != 0);
     Projectile snowPea = snow.shots.front();
     snowPea.mProjectileType = PROJECTILE_SNOWPEA;
-    snowPea.mDamageRangeFlags |= Projectile::CATACLYSM_PIERCE;
-    snowPea.Hit(&first); assert(snowPea.mDead);
+    snowPea.Hit(&first); assert(!snowPea.mDead);
+    snowPea.Hit(&second); assert(snowPea.mDead);
+    for (int world : {0,1,2,3,4,5}) for (int roll : {0,1}) for (bool saveAfterHit : {false,true}) {
+        board.world = world; Sexy::randomOffset = roll; snow.shots.clear();
+        snow.Fire(nullptr,2,WEAPON_PRIMARY);
+        Projectile shot = snow.shots.front(); shot.mProjectileType = PROJECTILE_SNOWPEA;
+        first.health = second.health = third.health = 1000;
+        first.hits = second.hits = third.hits = 0;
+        if (saveAfterHit) shot.Hit(&first);
+        PortableSaveContext saved; saved.mReading=false; SyncProjectileExtras(saved,shot);
+        Projectile restored = shot;
+        PortableSaveContext loaded; loaded.reader.values=saved.output;
+        SyncProjectileExtras(loaded,restored);
+        assert(restored.mDead == (world==0 && saveAfterHit));
+        if (world==0 && saveAfterHit) continue;
+        if (!saveAfterHit) restored.Hit(&first);
+        if (world==0) {
+            assert(restored.mDead && first.health==980 && second.health==1000);
+            continue;
+        }
+        assert(!restored.mDead && first.health==980 && first.hits==1);
+        assert(restored.FindCollisionTarget()==&second);
+        restored.Hit(&second);
+        assert(restored.mDead && second.health==980 && second.hits==1 && third.health==1000);
+    }
+    board.world=1; Sexy::randomOffset=0;
     Projectile ordinaryPiercing{&board,&app};
     ordinaryPiercing.mDamageRangeFlags = Projectile::CATACLYSM_PIERCE;
     ordinaryPiercing.Hit(&first); assert(!ordinaryPiercing.mDead);
@@ -508,7 +537,7 @@ int main() {
     }
     board.mZombies = {&first,&second,&third,&fourth};
     snowPea = snow.shots.front(); snowPea.mProjectileType = PROJECTILE_SNOWPEA;
-    for (const Projectile& templatePea : {repeater.shots.front(),gun.shots.front(),snowPea}) for (int previousHits : {0, 1, 2}) {
+    for (const Projectile& templatePea : {repeater.shots.front(),gun.shots.front()}) for (int previousHits : {0, 1, 2}) {
         Projectile olderRepeater = templatePea;
         olderRepeater.mDamageRangeFlags |= Projectile::CATACLYSM_PIERCE;
         if (previousHits > 0) olderRepeater.mDamageRangeFlags |= Projectile::CATACLYSM_PIERCED;
@@ -601,7 +630,7 @@ int main() {
     gun.onBoard = true; gun.mSquished = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     std::cout << "Passed: Gatling fires six straight 30-damage and six angled 15-damage peas per burst, crosses lanes on five/six-lane lawns, leaves lawn edges; Torchwood deals 60 straight / 30 angled damage with normal fire splash; diamond doubles direct and splash damage once; two-shot Repeater unchanged; "
-                 "60 Torchwood damage with normal fire splash, radius, armor flags, resistance and crowd cap for all three shooters; single-hit Snow Peas; Peashooter piercing preserved; "
+                 "60 Torchwood damage with normal fire splash, radius, armor flags, resistance and crowd cap for all three shooters; Snow Peas pierce once with save/load preserving remaining hits; Peashooter piercing preserved; "
                  "vanilla Gatling speed with or without a Twin Sunflower; "
                  "complete Repeater pairs across target loss, planting phases and save/reload; "
                  "original shooting animations, 25-tick spacing and 136-150-tick cycles; "

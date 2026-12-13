@@ -38,22 +38,46 @@ struct Plant {
         return actualSeed == SEED_GATLINGPEA ? GATLING_REFRESH : BASE_REFRESH;
     }
     static int GetRefreshTime(SeedType, SeedType);
+    static bool IsUpgrade(SeedType);
+};
+struct Challenge { int mSurvivalStage=0; };
+struct Board { Challenge challenge; Challenge* mChallenge=&challenge; };
+struct App {
+    GameMode mGameMode=GAMEMODE_ADVENTURE;
+    bool IsIZombieLevel() const { return false; }
+    bool IsScaryPotterLevel() const { return false; }
+    bool IsWhackAZombieLevel() const { return false; }
+    bool IsSurvivalMode() const { return mGameMode==GAMEMODE_SURVIVAL_NORMAL_STAGE_1; }
 };
 struct SeedPacket {
     bool mActive = false, mRefreshing = true;
     int mRefreshTime = 3000, mRefreshCounter = 500, mTimesUsed = 1;
     SeedType mPacketType = SEED_TANGLEKELP, mImitaterType = SEED_NONE;
-    int GetBaseInitialRefreshTime() const {
-        const auto seed = mPacketType == SEED_IMITATER ? mImitaterType : mPacketType;
-        return seed == SEED_GATLINGPEA ? 3500 : 2000;
-    }
+    App app; App* mApp=&app;
+    Board board; Board* mBoard=&board;
+    int GetBaseInitialRefreshTime() const;
+    void SetPacketType(SeedType,SeedType);
     void UpdateRechargeAfterLoad();
 };
 """.replace("BASE_REFRESH", str(base_refresh)).replace("GATLING_REFRESH", str(gatling_refresh))
 harness += block(plant, "int Plant::GetRefreshTime(") + "\n"
+harness += block(plant, "bool Plant::IsUpgrade(") + "\n"
+harness += block(packet, "int SeedPacket::GetBaseInitialRefreshTime() const") + "\n"
+harness += block(packet, "void SeedPacket::SetPacketType(") + "\n"
 harness += block(packet, "void SeedPacket::UpdateRechargeAfterLoad()") + r"""
 int main() {
     for (bool imitater : {false, true}) {
+        for (auto mode : {GAMEMODE_ADVENTURE,GAMEMODE_CHALLENGE_WAR_AND_PEAS,GAMEMODE_SURVIVAL_NORMAL_STAGE_1}) {
+            SeedPacket plantern; plantern.app.mGameMode=mode;
+            plantern.SetPacketType(imitater?SEED_IMITATER:SEED_PLANTERN,imitater?SEED_PLANTERN:SEED_NONE);
+            assert(plantern.mActive && !plantern.mRefreshing && plantern.mRefreshTime==0);
+            assert(plantern.mRefreshCounter==0);
+            assert(Plant::GetRefreshTime(plantern.mPacketType,plantern.mImitaterType)==3000);
+            plantern.mActive=false; plantern.mRefreshing=true; plantern.mTimesUsed=1;
+            plantern.mRefreshTime=3000; plantern.mRefreshCounter=500;
+            plantern.UpdateRechargeAfterLoad();
+            assert(plantern.mRefreshTime==3000 && plantern.mRefreshCounter==500 && !plantern.mActive);
+        }
         SeedPacket seed;
         if (imitater) {
             seed.mPacketType = SEED_IMITATER;
@@ -128,7 +152,7 @@ int main() {
     }
     assert(Plant::GetRefreshTime(SEED_SNOWPEA, SEED_NONE) == 600);
     assert(Plant::GetRefreshTime(SEED_POTATOMINE, SEED_NONE) == 1500);
-    std::cout << "Passed: Kelp recharges in 20 seconds, Sea-shroom in 50 seconds and Gatling in 40 seconds, including Imitater; old saved "
+    std::cout << "Passed: Plantern starts ready with unchanged post-planting recharge; Kelp recharges in 20 seconds, Sea-shroom in 50 seconds and Gatling in 40 seconds, including Imitater; old saved "
                  "cooldowns migrate without losing elapsed time or altering "
                  "initial waits, custom deadlines, or active packets.\n";
 }

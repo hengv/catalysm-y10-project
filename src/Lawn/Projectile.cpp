@@ -966,7 +966,7 @@ void Projectile::DoImpact(Zombie* theZombie)
 		theZombie->TakeDamage(Cataclysm::PlantDamage(mBoard, Cataclysm::ScaredyPulseDamage(GetProjectileDef().mDamage, mScaredyPulseStacks)), aDamageFlags);
 	}
 
-	if (theZombie && mProjectileType == PROJECTILE_PEA &&
+	if (theZombie && (mProjectileType == PROJECTILE_PEA || mProjectileType == PROJECTILE_SNOWPEA) &&
 		(mDamageRangeFlags & (CATACLYSM_GATLING | CATACLYSM_REPEATER)) == 0 &&
 		(mDamageRangeFlags & CATACLYSM_PIERCE) != 0 &&
 		Cataclysm::ForBoard(mBoard).number != 0)
