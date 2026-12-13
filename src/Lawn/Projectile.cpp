@@ -96,6 +96,7 @@ void Projectile::ProjectileInitialize(int theX, int theY, int theRenderOrder, in
 	mCobTargetRow = 0;
 	mTargetZombieID = ZombieID::ZOMBIEID_NULL;
 	mFirstPiercedZombieID = ZombieID::ZOMBIEID_NULL;
+	mStarHitZombieIDs.clear();
 	mOnHighGround = mBoard->mGridSquareType[aGridX][theRow] == GridSquareType::GRIDSQUARE_HIGH_GROUND;
 	if (mBoard->StageHasRoof() && theX < 480)
 	{
@@ -259,6 +260,11 @@ bool Projectile::PeaAboutToHitTorchwood()
 	return false;
 }
 
+bool Projectile::IsCataclysmPiercingStar() const
+{
+	return mProjectileType == PROJECTILE_STAR && Cataclysm::ForBoard(mBoard).number != 0;
+}
+
 Zombie* Projectile::FindCollisionTarget()
 {
 	if (PeaAboutToHitTorchwood())  // a pea about to hit a torchwood skips zombie collision ("torchwood clip" trick)
@@ -267,10 +273,17 @@ Zombie* Projectile::FindCollisionTarget()
 	Rect aProjectileRect = GetProjectileRect();
 	Zombie* aBestZombie = nullptr;
 	int aMinX = 0;
+	const bool aPiercingStar = IsCataclysmPiercingStar();
+	if (aPiercingStar)
+		std::erase_if(mStarHitZombieIDs, [this](uint32_t theID) {
+			return !mBoard->ZombieTryToGet(static_cast<ZombieID>(theID));
+		});
 
 	for (Zombie* aZombie : mBoard->mZombies)
 	{
 		if (aZombie->mDead ||
+			(aPiercingStar && std::find(mStarHitZombieIDs.begin(), mStarHitZombieIDs.end(),
+				static_cast<uint32_t>(mBoard->ZombieGetID(aZombie))) != mStarHitZombieIDs.end()) ||
 			((mDamageRangeFlags & CATACLYSM_PIERCED) != 0 &&
 			 (mBoard->ZombieGetID(aZombie) == mTargetZombieID || mBoard->ZombieGetID(aZombie) == mFirstPiercedZombieID)))
 			continue;
@@ -368,9 +381,12 @@ void Projectile::CheckForCollision()
 		return;
 	}
 
-	Zombie* aZombie = FindCollisionTarget();
-	if (aZombie)
+	const bool aPiercingStar = IsCataclysmPiercingStar();
+	do
 	{
+		Zombie* aZombie = FindCollisionTarget();
+		if (!aZombie)
+			break;
 		if (aZombie->mOnHighGround && CantHitHighGround())
 		{
 			return;
@@ -378,6 +394,7 @@ void Projectile::CheckForCollision()
 
 		DoImpact(aZombie);
 	}
+	while (aPiercingStar && !mDead);
 }
 
 bool Projectile::CantHitHighGround()
@@ -909,6 +926,23 @@ void Projectile::DoThreepeaterDamage(Zombie* theZombie)
 
 void Projectile::DoImpact(Zombie* theZombie)
 {
+	if (theZombie && IsCataclysmPiercingStar())
+	{
+		const uint32_t anID = static_cast<uint32_t>(mBoard->ZombieGetID(theZombie));
+		if (std::find(mStarHitZombieIDs.begin(), mStarHitZombieIDs.end(), anID) != mStarHitZombieIDs.end())
+			return;
+		// Record the pair before damage can trigger chain reactions.
+		mStarHitZombieIDs.push_back(anID);
+		PlayImpactSound(theZombie);
+		const int aDamage = Cataclysm::PlantDamage(mBoard,
+			Cataclysm::ScaredyPulseDamage(GetProjectileDef().mDamage, mScaredyPulseStacks));
+		theZombie->TakeDamage(aDamage, GetDamageFlags(theZombie));
+		if (!theZombie->IsDeadOrDying() && theZombie->EffectedByDamage(mDamageRangeFlags))
+			theZombie->TakeDamage(static_cast<int>(static_cast<int64_t>(aDamage) * 7 / 10), GetDamageFlags(theZombie));
+		mApp->AddPvzpParticle(mPosX + 12.0f, mPosY + 10.0f, mRenderOrder + 1, PARTICLE_STAR_SPLAT);
+		return;
+	}
+
 	PlayImpactSound(theZombie);
 
 	if (theZombie && (mDamageRangeFlags & CATACLYSM_SCAREDY) != 0)

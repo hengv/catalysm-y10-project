@@ -41,6 +41,7 @@ snow_tuning = next(line.split("=", 1)[1].strip() for line in tuning.splitlines()
 impact = block(projectile, "void Projectile::DoImpact(")
 impact_body = impact[impact.index("\tif ((mDamageRangeFlags & CATACLYSM_THREEPEATER)"):
                      impact.index("\n\tfloat aLastPosX")]
+star_impact = block(impact, "if (theZombie && IsCataclysmPiercingStar())")
 save_tail = block(save, "static void SyncPlantTailPortable(")
 gatling_save = save_tail[save_tail.rfind("\tif (!theContext.mReading", 0,
                                       save_tail.index("thePlant.mGatlingFireTicks")):-1]
@@ -67,6 +68,8 @@ harness = r"""
 #include <vector>
 #define PVZP_ASSERT(condition) assert(condition)
 constexpr int MAX_GRID_SIZE_Y = 6;
+constexpr int DATA_ARRAY_MAX_SIZE = 65536, WIDE_BOARD_WIDTH = 1200;
+enum FoleyType { FOLEY_SQUISH, FOLEY_SPLAT };
 """ + block(header, "enum PlantOnBungeeState :") + ";\n" + block(header, "enum PlantState :") + ";\n" + block(header, "enum PlantWeapon :") + r""";
 struct Rect { int mX, mY, mWidth, mHeight; };
 int GetRectOverlap(Rect a, Rect b) {
@@ -98,7 +101,10 @@ struct Coin {
 };
 struct Zombie {
     bool mDead = false, eligible = true, cold = true, fireResistant = false;
-    int mX = 0, mRow = 2, health = 1000, hits = 0;
+    bool mOnHighGround = false, immuneAfterHit = false;
+    int mX = 0, mY = 0, mRow = 2, health = 1000, hits = 0, generation = 1;
+    std::vector<int> damage;
+    std::vector<unsigned> flags;
     ZombieType mZombieType = ZOMBIE_NORMAL;
     ZombiePhase mZombiePhase = PHASE_ZOMBIE_NORMAL;
     bool EffectedByDamage(unsigned) { return eligible; }
@@ -106,7 +112,10 @@ struct Zombie {
     unsigned lastDamageFlags = 0;
     void TakeDamage(int amount, unsigned flags) {
         lastDamageFlags = flags; health -= amount; ++hits;
+        damage.push_back(amount); this->flags.push_back(flags);
+        if (immuneAfterHit) eligible = false;
     }
+    bool IsDeadOrDying() { return mDead || health <= 0; }
     bool IsFireResistant() { return fireResistant; }
     void RemoveColdEffects() { cold = false; }
 };
@@ -125,8 +134,15 @@ struct Board {
     bool RowCanHaveZombies(int row) { return row >= 0 && row < (pool ? 6 : 5); }
     Projectile* AddProjectile(int, int, int, int, ProjectileType);
     int ZombieGetID(Zombie* zombie) {
-        return static_cast<int>(std::find(mZombies.begin(), mZombies.end(), zombie) - mZombies.begin()) + 1;
+        return (zombie->generation << 16) |
+            (static_cast<int>(std::find(mZombies.begin(), mZombies.end(), zombie) - mZombies.begin()) + 1);
     }
+    Zombie* ZombieTryToGet(int id) {
+        for (auto* zombie : mZombies)
+            if (ZombieGetID(zombie) == id) return zombie;
+        return nullptr;
+    }
+    Zombie* ZombieTryToGet(ZombieID id) { return ZombieTryToGet(static_cast<int>(id)); }
 };
 constexpr int RENDER_GROUP_NORMAL = 0, RENDER_GROUP_HIDDEN = -1;
 struct Reanimation {
@@ -144,6 +160,7 @@ struct App {
     Reanimation* ReanimationTryToGet(int) { return hasReanim ? &head : nullptr; }
     Reanimation* ReanimationGet(int) { return &head; }
     void AddPvzpParticle(float, float, int, ParticleEffect) {}
+    void PlayFoley(FoleyType) {}
 };
 namespace Sexy {
 int randomOffset = 0;
@@ -174,9 +191,12 @@ struct Projectile {
     int mDamageRangeFlags = 0, mTargetZombieID = 0, mFirstPiercedZombieID = 0, mRow = 2, mRenderOrder = 0, mProjectileAge = 0;
     float mPosX = 0, mPosY = 0, mPosZ = 0, mVelX = 1, mVelY = 0, mShadowY = 0;
     uint32_t mScaredyPulseStacks = 0;
+    std::vector<uint32_t> mStarHitZombieIDs;
     ProjectileType mProjectileType = PROJECTILE_PEA;
     ProjectileMotion mMotionType = MOTION_STRAIGHT;
     bool mDead = false;
+    bool mOnHighGround = false;
+    int mWidth = 40;
     void Die() { mDead = true; }
     void StepSidePea() {
         if (false) {}
@@ -186,6 +206,12 @@ struct Projectile {
     bool PeaAboutToHitTorchwood() { return false; }
     Rect GetProjectileRect() { return {static_cast<int>(mPosX),0,100,20}; }
     Zombie* FindCollisionTarget();
+    bool IsCataclysmPiercingStar() const;
+    void CheckForCollision();
+    bool CantHitHighGround();
+    Plant* FindCollisionTargetPlant() { return nullptr; }
+    void PlayImpactSound(Zombie*) {}
+    void DoImpact(Zombie* zombie) { Hit(zombie); }
     bool IsSplashDamage(Zombie*);
     unsigned GetDamageFlags(Zombie*);
     const ProjectileDefinition& GetProjectileDef();
@@ -194,7 +220,7 @@ struct Projectile {
     void DoSplashDamage(Zombie*);
     void Hit(Zombie* theZombie) {
         assert(!mDead);
-""" + impact_body + r"""
+""" + star_impact + "\n" + impact_body + r"""
         mDead = true;
     }
 };
@@ -207,6 +233,7 @@ Projectile* Board::AddProjectile(int x, int y, int order, int row, ProjectileTyp
     return &pea;
 }
 """ + "\n".join(block(projectile, marker) for marker in (
+    "bool Projectile::IsCataclysmPiercingStar() const", "bool Projectile::CantHitHighGround()",
     "Zombie* Projectile::FindCollisionTarget()", "bool Projectile::IsSplashDamage(",
     "unsigned int Projectile::GetDamageFlags(", "bool Projectile::IsZombieHitBySplash(",
     "const ProjectileDefinition& Projectile::GetProjectileDef()", "void Projectile::DoSplashDamage(")) + r"""
@@ -225,6 +252,9 @@ struct Plant {
     bool mDead = false, mSquished = false, onBoard = true, paused = false;
     bool mIsOnBoard = true;
     int mPlantHealth = 300;
+    int mPlantCol = 0, mEatenFlashCountdown = 0;
+    void TakeDamage(int damage) { mPlantHealth -= damage; }
+    void Die() { mDead = true; }
     PlantOnBungeeState mOnBungeeState = NOT_ON_BUNGEE;
     std::vector<Projectile> shots;
     std::vector<int> shotTicks;
@@ -273,6 +303,7 @@ struct Plant {
     "\n".join(block(plant, marker) for marker in (
     "uint32_t Plant::AttackSpeedUnits() const",
     "void Plant::UpdateShooter()", "void Plant::DrawGatlingSpeedMeter(")) + r"""
+""" + block(projectile, "void Projectile::CheckForCollision()") + r"""
 struct Reader {
     std::deque<uint32_t> values;
     bool AtEnd() { return values.empty(); }
@@ -599,6 +630,91 @@ int main() {
     amplified.Hit(&boosted); assert(boosted.health == 730 && splash.health == 940);
     board.mCoins.clear();
 
+    for (float direction : {-3.33f, 0.0f, 2.88f}) {
+        std::vector<Zombie> crowd(80);
+        board.mZombies.clear();
+        for (auto& zombie : crowd) board.mZombies.push_back(&zombie);
+        Projectile star{&board,&app};
+        star.mProjectileType = PROJECTILE_STAR; star.mMotionType = MOTION_STAR;
+        star.mVelX = direction; star.mPosY = 200; star.mShadowY = 220;
+        star.CheckForCollision();
+        assert(!star.mDead && star.mStarHitZombieIDs.size() == crowd.size());
+        const unsigned expectedFlags = direction < 0 ? 1U << DAMAGE_BYPASSES_SHIELD : 0U;
+        for (const auto& zombie : crowd) {
+            assert(zombie.hits == 2 && zombie.health == 966);
+            assert((zombie.damage == std::vector<int>{20,14}));
+            assert((zombie.flags == std::vector<unsigned>{expectedFlags,expectedFlags}));
+        }
+        for (int tick=0; tick<100; ++tick) star.CheckForCollision();
+        star.Hit(&crowd.front());
+        star.mPosX = 200; star.CheckForCollision();
+        star.mPosX = 0; star.CheckForCollision();
+        for (const auto& zombie : crowd) assert(zombie.hits == 2);
+        PortableSaveContext savedStar; savedStar.mReading = false;
+        SyncProjectileExtras(savedStar, star);
+        Projectile resumed{&board,&app};
+        resumed.mProjectileType = PROJECTILE_STAR; resumed.mMotionType = MOTION_STAR;
+        resumed.mVelX = direction; resumed.mPosY = 200; resumed.mShadowY = 220;
+        PortableSaveContext loadStar; loadStar.reader.values = savedStar.output;
+        SyncProjectileExtras(loadStar,resumed);
+        assert(!loadStar.mFailed && resumed.mStarHitZombieIDs == star.mStarHitZombieIDs);
+        resumed.CheckForCollision();
+        for (const auto& zombie : crowd) assert(zombie.hits == 2);
+        crowd.front() = Zombie{}; crowd.front().generation = 2;
+        resumed.CheckForCollision();
+        assert(crowd.front().hits == 2 && crowd.front().health == 966);
+        assert(resumed.mStarHitZombieIDs.size() == crowd.size());
+        for (size_t i=1; i<crowd.size(); ++i) assert(crowd[i].hits == 2);
+        Projectile another{&board,&app};
+        another.mProjectileType = PROJECTILE_STAR;
+        another.Hit(&crowd.back());
+        assert(crowd.back().hits == 4 && crowd.back().health == 932);
+    }
+    {
+        Zombie regular, dead, immune, otherLane, snorkel, digger, boss;
+        dead.mDead = true; immune.eligible = false; otherLane.mRow = 3;
+        snorkel.mZombiePhase = PHASE_SNORKEL_WALKING_IN_POOL;
+        digger.mZombieType = ZOMBIE_DIGGER; boss.mZombieType = ZOMBIE_BOSS; boss.mRow = 0;
+        board.mZombies = {&regular,&dead,&immune,&otherLane,&snorkel,&digger,&boss};
+        Projectile star{&board,&app};
+        star.mProjectileType = PROJECTILE_STAR; star.mMotionType = MOTION_STAR;
+        star.mPosY = 200; star.mShadowY = 220;
+        star.CheckForCollision();
+        assert(regular.hits == 2 && boss.hits == 2);
+        for (auto* excluded : {&dead,&immune,&otherLane,&snorkel,&digger}) assert(excluded->hits == 0);
+        star.mProjectileAge = 25; star.CheckForCollision(); assert(digger.hits == 2);
+        regular = Zombie{}; regular.generation = 2; regular.mOnHighGround = true;
+        star.CheckForCollision(); assert(regular.hits == 0);
+        star.mOnHighGround = true; star.CheckForCollision(); assert(regular.hits == 2);
+        Zombie weak; weak.health = 20; board.mZombies = {&weak};
+        Projectile lethal{&board,&app}; lethal.mProjectileType = PROJECTILE_STAR;
+        lethal.Hit(&weak); assert(weak.hits == 1 && weak.health == 0 && !lethal.mDead);
+        Zombie phaseChange; phaseChange.immuneAfterHit = true; board.mZombies = {&phaseChange};
+        Projectile phaseStar{&board,&app}; phaseStar.mProjectileType = PROJECTILE_STAR;
+        phaseStar.Hit(&phaseChange); assert(phaseChange.hits == 1 && !phaseStar.mDead);
+        Zombie boostedStarTarget; board.mZombies = {&boostedStarTarget}; board.mCoins = {&diamond};
+        Projectile boostedStar{&board,&app}; boostedStar.mProjectileType = PROJECTILE_STAR;
+        boostedStar.Hit(&boostedStarTarget);
+        assert((boostedStarTarget.damage == std::vector<int>{40,28}));
+        board.mCoins.clear();
+        Zombie vanillaTarget; board.mZombies = {&vanillaTarget}; board.world = 0;
+        Projectile vanillaStar{&board,&app}; vanillaStar.mProjectileType = PROJECTILE_STAR;
+        vanillaStar.Hit(&vanillaTarget);
+        assert(vanillaStar.mDead && vanillaTarget.hits == 1 && vanillaTarget.health == 980);
+        board.world = 1;
+        Projectile legacyStar{&board,&app}; legacyStar.mProjectileType = PROJECTILE_STAR;
+        PortableSaveContext oldStar; oldStar.reader.values = {0,0};
+        SyncProjectileExtras(oldStar,legacyStar);
+        assert(!oldStar.mFailed && legacyStar.mStarHitZombieIDs.empty());
+        legacyStar.Hit(&vanillaTarget); assert(vanillaTarget.hits == 3 && !legacyStar.mDead);
+        Projectile terrainStar{&board,&app}; terrainStar.mProjectileType = PROJECTILE_STAR;
+        terrainStar.Hit(nullptr); assert(terrainStar.mDead);
+        for (auto values : {std::deque<uint32_t>{0,0,65537}, std::deque<uint32_t>{0,0,1,0}}) {
+            Projectile corrupt{&board,&app}; PortableSaveContext invalid;
+            invalid.reader.values = values; SyncProjectileExtras(invalid,corrupt); assert(invalid.mFailed);
+        }
+    }
+
     PortableSaveContext writing; writing.mReading = false;
     gun.mGatlingFireTicks = 999; gun.mGatlingIdleTicks = 123;
     SyncGatling(writing,gun);
@@ -634,7 +750,9 @@ int main() {
                  "vanilla Gatling speed with or without a Twin Sunflower; "
                  "complete Repeater pairs across target loss, planting phases and save/reload; "
                  "original shooting animations, 25-tick spacing and 136-150-tick cycles; "
-                 "pause, gaps, Scaredy buffs, legacy projectile migration and speed meter.\n";
+                 "pause, gaps, Scaredy buffs, legacy projectile migration and speed meter; "
+                 "Starfruit unlimited piercing, per-zombie immediate 20+14 pairs, no repeat overlap hits, "
+                 "directional shield flags, eligibility/terrain rules, diamond scaling, save history and recycled slots.\n";
 }
 """
 

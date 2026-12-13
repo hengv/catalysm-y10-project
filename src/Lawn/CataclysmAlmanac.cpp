@@ -39,7 +39,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_CACTUS: return "Shoots spikes down its lane and extends to target flying Balloons.";
     case SEED_BLOVER: return "Single-use gust pushes every living hostile zombie on the field one tile away from the house, deals 80 damage to each, and applies five seconds of slow, including vehicles. Longer existing slows are preserved. Also removes flying Balloon Zombies and temporarily clears fog. Plants outside the retreating fog are protected from its 100 damage per second.";
     case SEED_SPLITPEA: return "Fires one pea forward and two backward per cycle. Useful against enemies behind your defenses.";
-    case SEED_STARFRUIT: return "Fires five stars in different directions. Combined damage depends on how many trajectories connect.";
+    case SEED_STARFRUIT: return "Fires five stars in different directions. Each star pierces unlimited eligible zombies, hitting each twice back-to-back on first contact: full damage, then 70%. A zombie killed or made ineligible by the first hit takes no second hit. The same star cannot hit that zombie again, even after saving/loading. Normal armor and targeting rules apply; terrain still stops stars.";
     case SEED_PUMPKINSHELL: return "Adds a separate 4,000-health shell around a plant without replacing it. Combat destruction, including crushing, explodes for 1,800 damage in its own tile plus one tile left and right in the same lane. Shoveling and replacement do not explode. The shell can be repaired after buying First Aid.";
     case SEED_MAGNETSHROOM: return "Removes one eligible metal item, then recovers for 15 seconds. Cannot strip every armor or vehicle type.";
     case SEED_CABBAGEPULT: return "Lobs cabbages over obstacles and screen doors. Suitable for roof lanes.";
@@ -95,7 +95,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     case SEED_SCAREDYSHROOM: aDamage = "10 per purple pea"; aVolleyDamage = 10; break;
     case SEED_THREEPEATER: aDamage = "30 per pea; no splash"; aVolleyDamage = 30; break;
     case SEED_SPLITPEA: aDamage = "20 per pea"; aVolleyDamage = 20; break;
-    case SEED_STARFRUIT: aDamage = "20 per star; 5 directions"; aVolleyDamage = 20; break;
+    case SEED_STARFRUIT: aDamage = "20 + 14 per star per zombie; 5 directions"; aVolleyDamage = 34; break;
     case SEED_BLOVER: aDamage = "80 per zombie on the field"; aDPS = "Single-use gust"; break;
     case SEED_PUMPKINSHELL: aDamage = "1800 per zombie in a 1x3 blast"; aDPS = "On combat destruction"; break;
     case SEED_CABBAGEPULT: aDamage = "40 per cabbage"; aVolleyDamage = 40; break;
@@ -153,7 +153,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
             aDPS += std::format(" total across all streams; {:.1f} straight, {:.1f} per angled stream (vanilla speed)", aBaseDPS * 2 / 3, aBaseDPS / 6);
         else if (theSeed == SEED_THREEPEATER) aDPS += " per shot stream; one stream per active lane";
         else if (theSeed == SEED_SPLITPEA) aDPS += std::format(" front / {:.1f} rear", aBaseDPS * 2);
-        else if (theSeed == SEED_STARFRUIT) aDPS += " per star direction";
+        else if (theSeed == SEED_STARFRUIT) aDPS += " per eligible target per star direction (both hits)";
         else if (theSeed == SEED_FUMESHROOM || theSeed == SEED_GLOOMSHROOM) aDPS += " per eligible target";
         else if (theSeed == SEED_KERNELPULT) aDPS += " average (25% butter)";
         else if (theSeed == SEED_SCAREDYSHROOM) aDPS += " direct while not cowering";

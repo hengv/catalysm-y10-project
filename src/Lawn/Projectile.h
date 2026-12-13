@@ -23,6 +23,7 @@
 #define __PROJECTILE_H__
 
 #include <cstdint>
+#include <vector>
 #include "../ConstEnums.h"
 #include "GameObject.h"
 
@@ -85,6 +86,7 @@ public:
 	int32_t                 mLastPortalX;
 	uint32_t                mScaredyPulseStacks = 0;
 	ZombieID                mFirstPiercedZombieID = ZombieID::ZOMBIEID_NULL;
+	std::vector<uint32_t>    mStarHitZombieIDs;
 
 public:
 	Projectile();
@@ -96,6 +98,7 @@ public:
 	void                    DrawShadow(Graphics* g);
 	void                    Die();
 	void                    DoImpact(Zombie* theZombie);
+	bool                    IsCataclysmPiercingStar() const;
 	void                    UpdateMotion();
 	void                    CheckForCollision();
 	Zombie*                 FindCollisionTarget();

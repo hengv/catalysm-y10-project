@@ -1113,6 +1113,24 @@ static void SyncProjectileTailPortable(PortableSaveContext& theContext, Projecti
 		if ((theProjectile.mDamageRangeFlags & Projectile::CATACLYSM_PIERCED) != 0)
 			theProjectile.mDead = true;
 	}
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+	{
+		uint32_t aCount = static_cast<uint32_t>(theProjectile.mStarHitZombieIDs.size());
+		theContext.SyncUInt32(aCount);
+		if (aCount > DATA_ARRAY_MAX_SIZE)
+		{
+			theContext.mFailed = true;
+			return;
+		}
+		if (theContext.mReading)
+			theProjectile.mStarHitZombieIDs.resize(aCount);
+		for (uint32_t& anID : theProjectile.mStarHitZombieIDs)
+		{
+			theContext.SyncUInt32(anID);
+			if (anID == 0)
+				theContext.mFailed = true;
+		}
+	}
 }
 
 static void SyncCoinTailPortable(PortableSaveContext& theContext, Coin& theCoin)
