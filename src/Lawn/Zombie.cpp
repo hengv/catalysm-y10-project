@@ -203,6 +203,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	mCataclysmDolphinEnteredPool = false;
 	mCataclysmJackDeaths = 0;
 	mCataclysmJackCountdown = 0;
+	mCataclysmJackDeathAnimation = 0;
 	mCataclysmJackExploding = false;
 	mCataclysmFootballGiga = false;
 	mCataclysmReinforcementsReleased = false;
@@ -1380,7 +1381,8 @@ void Zombie::PickRandomSpeed()
 	{
 		mVelX = RandRangeFloat(0.79f, 0.81f);
 	}
-	else if (mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MAD || mZombiePhase == ZombiePhase::PHASE_DOLPHIN_WALKING ||
+	else if ((mZombieType == ZOMBIE_DOLPHIN_RIDER && mZombiePhase == PHASE_ZOMBIE_NORMAL) ||
+		mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MAD || mZombiePhase == ZombiePhase::PHASE_DOLPHIN_WALKING ||
 		mZombiePhase == ZombiePhase::PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN)
 	{
 		mVelX = RandRangeFloat(0.89f, 0.91f);
@@ -1506,9 +1508,11 @@ void Zombie::BungeeLanding()
 		if (aRoofAmbush && aZombie->mZombieType == ZOMBIE_DOLPHIN_RIDER)
 		{
 			aZombie->mInPool = mBoard->IsPoolSquare(mTargetCol, mRow);
-			aZombie->mZombiePhase = PHASE_DOLPHIN_RIDING;
-			aZombie->mZombieAttackRect = Rect(-29, 0, 70, 115);
-			aZombie->PlayZombieReanim("anim_ride", REANIM_LOOP_FULL_LAST_FRAME, 0, 12.0f);
+			aZombie->mCataclysmDolphinEnteredPool = true;
+			aZombie->mZombiePhase = PHASE_ZOMBIE_NORMAL;
+			aZombie->mZombieAttackRect = Rect(30, 0, 30, 115);
+			aZombie->mZombieRect = Rect(20, 0, 42, 115);
+			aZombie->StartWalkAnim(0);
 		}
 		else
 		{
@@ -2386,24 +2390,23 @@ void Zombie::UpdateZombieSnorkel()
 
 void Zombie::UpdateZombieJackInTheBox()
 {
+	if (mCataclysmJackDeathAnimation > 0)
+		return;
 	if (HasCataclysmJackLives())
 	{
-		if (mCataclysmJackCountdown == 0 &&
-			(mZombiePhase == PHASE_JACK_IN_THE_BOX_POPPING || FindPlantTarget(ATTACKTYPE_CHEW)))
-			TryCataclysmJackDeath();
+		if (mZombiePhase == PHASE_JACK_IN_THE_BOX_POPPING)
+		{
+			mZombiePhase = PHASE_JACK_IN_THE_BOX_RUNNING;
+			StartWalkAnim(0);
+		}
+		mPhaseCounter = std::max(1, mPhaseCounter);
 		return;
 	}
 	if (mFromWave >= 0 && !mMindControlled && mHasHead && Cataclysm::HasZombieAbilities(mBoard) &&
 		mZombiePhase == PHASE_JACK_IN_THE_BOX_RUNNING)
 	{
-		if (FindPlantTarget(ATTACKTYPE_CHEW))
-		{
-			StopZombieSound();
-			mZombiePhase = PHASE_JACK_IN_THE_BOX_POPPING;
-			mPhaseCounter = 0;
-		}
-		else
-			mPhaseCounter = std::max(1, mPhaseCounter);
+		mPhaseCounter = std::max(1, mPhaseCounter);
+		return;
 	}
 	if (mZombiePhase == ZombiePhase::PHASE_JACK_IN_THE_BOX_RUNNING)
 	{
@@ -4395,7 +4398,7 @@ float Zombie::ZombieTargetLeadX(float theTime)
 
 bool Zombie::ZombieNotWalking()
 {
-	if (mCataclysmJackCountdown > 0)
+	if (mCataclysmJackCountdown > 0 || mCataclysmJackDeathAnimation > 0)
 		return true;
 	if (mIsEating || IsImmobilizied() || mCataclysmFlightDuration > 0)
 	{
@@ -7193,6 +7196,7 @@ void Zombie::Draw(Graphics* g)
 	}
 
 	g->ClearClipRect();
+	DrawCataclysmJackLives(g);
 	if (mCataclysmJackCountdown > 0)
 	{
 		Graphics aTimer(*g);
@@ -7204,7 +7208,7 @@ void Zombie::Draw(Graphics* g)
 
 bool Zombie::CanTargetPlant(Plant* thePlant, ZombieAttackType theAttackType)
 {
-	if (mCataclysmJackCountdown > 0)
+	if (mCataclysmJackCountdown > 0 || mCataclysmJackDeathAnimation > 0)
 		return false;
 	if (mApp->IsWallnutBowlingLevel() && theAttackType != ZombieAttackType::ATTACKTYPE_VAULT)
 		return false;
@@ -8903,7 +8907,7 @@ void Zombie::TakeBodyDamage(int theDamage, unsigned int theDamageFlags)
 
 void Zombie::TakeDamage(int theDamage, unsigned int theDamageFlags)
 {
-	if (mCataclysmJackExploding)
+	if (mCataclysmJackExploding || mCataclysmJackDeathAnimation > 0)
 		return;
 	const int aReduction = theDamage > 0 ? CataclysmDamageReductionPercent() : 0;
 	if (aReduction > 0)

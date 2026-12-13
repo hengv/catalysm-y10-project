@@ -64,8 +64,9 @@ struct Zombie {
     ZombieID mRelatedZombieID = ZOMBIEID_NULL, mFollowerZombieID[3]{};
     int mRow = 0, mTargetCol = -1, mRenderOrder = 0, mX = 880, mY = 0, age = 0;
     float mPosX = 880, mPosY = 0;
-    Rect mZombieAttackRect{0,0,0,0};
+    Rect mZombieAttackRect{0,0,0,0}, mZombieRect{0,0,0,0};
     bool mInPool = false, mDead = false, hasVariant = false, mHasHead = true, mMindControlled = false;
+    bool mCataclysmDolphinEnteredPool = false;
     bool IsDeadOrDying() { return mDead; }
     bool UpdateCataclysmJackCountdown() { return false; }
     void SetRow(int row) { mRow = row; }
@@ -82,7 +83,7 @@ struct Zombie {
 struct Board {
     LawnApp app; LawnApp* mApp = &app;
     Challenge challenge; Challenge* mChallenge = &challenge;
-    bool roof = true, flag = true;
+    bool roof = true, flag = true, water = false;
     int mLevel = 41, mCurrentWave = 10, mRiseFromGraveCounter = 0, mFlagRaiseCounter = 0;
     int mIceTrapCounter = 0, mRoofAmbushCounter = 0, mRoofAmbushDropsRemaining = 0;
     int mPendingZombieWave = -1;
@@ -94,7 +95,7 @@ struct Board {
     std::vector<GridItem*> mGridItems;
     int deliveries = 0, graveEvents = 0;
     bool StageHasRoof() { return roof; }
-    bool IsPoolSquare(int,int) { return false; }
+    bool IsPoolSquare(int,int) { return water; }
     int GridToPixelX(int col,int) { return 40+80*col; }
     int GetGraveStonesCount() { return 0; }
     bool IsFlagWave(int) { return flag; }
@@ -239,11 +240,23 @@ int main() {
             b.zombies[i]->Tick(); assert(b.zombies[i]->age==0);
         }
         carrier->Release(); assert(passenger->mZombieHeight==HEIGHT_ZOMBIE_NORMAL);
-        if(type==ZOMBIE_DOLPHIN_RIDER) assert(passenger->mZombiePhase==PHASE_DOLPHIN_RIDING && !passenger->mInPool);
+        if(type==ZOMBIE_DOLPHIN_RIDER) {
+            assert(passenger->mZombiePhase==PHASE_ZOMBIE_NORMAL && !passenger->mInPool);
+            assert(passenger->mCataclysmDolphinEnteredPool);
+        }
         if(type==ZOMBIE_SNORKEL) assert(passenger->mZombiePhase==PHASE_ZOMBIE_NORMAL && !passenger->mInPool);
         for(size_t i=1;i<b.zombies.size();++i) {
             b.zombies[i]->Tick(); assert(b.zombies[i]->age==1);
         }
+    }
+    for(bool water:{false,true}) {
+        Board b; b.water=water;
+        BungeeDropGrid grid; b.SetupBungeeDrop(&grid);
+        assert(b.BungeeDropZombie(&grid,ZOMBIE_DOLPHIN_RIDER));
+        b.zombies[0]->Release();
+        const auto* dolphin=b.zombies[1].get();
+        assert(dolphin->mInPool==water && dolphin->mCataclysmDolphinEnteredPool);
+        assert(dolphin->mZombiePhase==PHASE_ZOMBIE_NORMAL);
     }
     Board invalid; PortableSaveContext corrupt{true,false,{1,2,1,ZOMBIE_BOSS}};
     saved.sync(corrupt,&invalid); assert(corrupt.mFailed);

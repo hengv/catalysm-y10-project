@@ -127,6 +127,7 @@ struct Zombie {
     bool mIsEating = false, mDead = false, mCataclysmFootballGiga = false;
     bool mCataclysmDolphinEnteredPool = false;
     bool mCataclysmJackExploding = false;
+    int mCataclysmJackDeathAnimation = 0;
     CataclysmZombieRole mCataclysmRole = CataclysmZombieRole::NONE;
     ShieldType mShieldType = SHIELDTYPE_NONE;
     HelmType mHelmType = HELMTYPE_NONE;
@@ -373,6 +374,22 @@ int Flight(bool golden, int frames, int chillMode, bool opening, int col = 6, bo
 }
 int main() {
     const unsigned damageFlags = (1U << DAMAGES_GROUND) | (1U << DAMAGES_OFF_GROUND);
+    for (bool golden : {false,true}) for (bool inPool : {false,true}) {
+        LawnApp app; Board board{&app};
+        Zombie dolphin{&app,&board}, passenger{&app,&board};
+        dolphin.golden=golden; dolphin.mInPool=inPool;
+        dolphin.mZombiePhase=PHASE_ZOMBIE_NORMAL;
+        dolphin.mCataclysmDolphinEnteredPool=true;
+        board.mZombies={&dolphin,&passenger};
+        for(int tick=0;tick<1000;++tick) {
+            dolphin.UpdateZombieDolphinRider();
+            dolphin.CarryZombiesWithDolphin(-10);
+            app.body.Advance();
+            assert(dolphin.mZombiePhase==PHASE_ZOMBIE_NORMAL);
+            assert(passenger.mPosX==615);
+            assert(dolphin.CataclysmDamageReductionPercent()==0);
+        }
+    }
     for (bool golden : {false,true}) {
         for (auto phase : {PHASE_DOLPHIN_WALKING,PHASE_DOLPHIN_INTO_POOL,PHASE_DOLPHIN_RIDING,
                            PHASE_DOLPHIN_WALKING_IN_POOL,PHASE_DOLPHIN_WALKING_WITHOUT_DOLPHIN}) {

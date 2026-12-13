@@ -210,6 +210,8 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "1800 per zombie in a 1x3 blast");
     auto jack = Cataclysm::ZombieAlmanacDescription(ZOMBIE_JACK_IN_THE_BOX);
     Has(jack, "three lives"); Has(jack, "five-second countdown"); Has(jack, "5x5 tile area");
+    Has(jack, "orbiting boxes"); Has(jack, "entire ordinary collapsing death animation");
+    Has(jack, "Plant contact and random fuses never trigger explosions");
     Has(Cataclysm::PlantAlmanacDescription(SEED_REPEATER), "30 per pea; 2 peas / burst");
     assert(std::abs(DPS(SEED_REPEATER) - 60 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_FUMESHROOM), "30 per zombie / fume");

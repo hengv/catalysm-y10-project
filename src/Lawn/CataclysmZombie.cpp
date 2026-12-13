@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <utility>
 
 namespace
@@ -54,7 +55,7 @@ bool Zombie::HasCataclysmJackLives() const
 
 bool Zombie::TryCataclysmJackDeath()
 {
-    if (mCataclysmJackExploding)
+    if (mCataclysmJackExploding || mCataclysmJackDeathAnimation > 0)
         return true;
     if (!HasCataclysmJackLives())
         return false;
@@ -62,7 +63,8 @@ bool Zombie::TryCataclysmJackDeath()
     {
         mCataclysmJackDeaths = 4;
         mCataclysmJackCountdown = 0;
-        return false;
+        StartCataclysmJackDeathAnimation(3);
+        return true;
     }
 
     ++mCataclysmJackDeaths;
@@ -74,13 +76,24 @@ bool Zombie::TryCataclysmJackDeath()
     {
         mCataclysmJackCountdown = 500;
         StopZombieSound();
-        PlayZombieReanim("anim_pop", REANIM_PLAY_ONCE_AND_HOLD, 0, 10.0f);
+        PlayZombieReanim("anim_idle", REANIM_LOOP, 0, 10.0f);
     }
     else
     {
-        ExplodeCataclysmJack(false);
+        StartCataclysmJackDeathAnimation(1);
     }
     return true;
+}
+
+void Zombie::StartCataclysmJackDeathAnimation(int theAnimation)
+{
+    StopEating();
+    StopZombieSound();
+    mBodyHealth = mBodyMaxHealth;
+    mCataclysmJackDeathAnimation = theAnimation;
+    mZombiePhase = PHASE_JACK_IN_THE_BOX_POPPING;
+    mPhaseCounter = 0;
+    PlayZombieReanim("anim_death", REANIM_PLAY_ONCE_AND_HOLD, 0, 26.0f);
 }
 
 void Zombie::ExplodeCataclysmJack(bool theFinalBlast)
@@ -129,21 +142,57 @@ void Zombie::ExplodeCataclysmJack(bool theFinalBlast)
 
 bool Zombie::UpdateCataclysmJackCountdown()
 {
+    if (mApp->mGameScene != SCENE_PLAYING || mBoard->HasLevelAwardDropped())
+        return false;
+    if (mCataclysmJackDeathAnimation > 0)
+    {
+        const auto* aBody = mApp->ReanimationGet(mBodyReanimID);
+        if (aBody->mLoopCount == 0)
+            return false;
+        const int anAnimation = mCataclysmJackDeathAnimation;
+        // Keep the guard active throughout the blast and its chain reactions.
+        if (anAnimation != 3)
+            ExplodeCataclysmJack(anAnimation == 2);
+        mCataclysmJackDeathAnimation = 0;
+        if (anAnimation == 1)
+        {
+            mBodyHealth = mBodyMaxHealth;
+            mZombiePhase = PHASE_JACK_IN_THE_BOX_RUNNING;
+            mPhaseCounter = 1;
+            StartWalkAnim(0);
+            return false;
+        }
+        DieWithLoot();
+        return true;
+    }
     if (mCataclysmJackCountdown > 0 && mZombiePhase != PHASE_JACK_IN_THE_BOX_RUNNING)
     {
         mCataclysmJackCountdown = 0;
         mCataclysmJackDeaths = 4;
     }
-    if (mCataclysmJackCountdown <= 0 || mApp->mGameScene != SCENE_PLAYING ||
-        mBoard->HasLevelAwardDropped())
+    if (mCataclysmJackCountdown <= 0)
         return false;
     mJustGotShotCounter = 25;
     if (--mCataclysmJackCountdown > 0)
         return false;
     mCataclysmJackDeaths = 4;
-    ExplodeCataclysmJack(true);
-    DieWithLoot();
-    return true;
+    StartCataclysmJackDeathAnimation(2);
+    return false;
+}
+
+void Zombie::DrawCataclysmJackLives(Graphics* g)
+{
+    if (!HasCataclysmJackLives())
+        return;
+    const int aLives = std::clamp(3 - mCataclysmJackDeaths, 0, 3);
+    for (int i = 0; i < aLives; ++i)
+    {
+        const float anAngle = (mBoard->mMainCounter % 360) * (2.0f * PI / 360.0f) +
+            i * (2.0f * PI / aLives);
+        PvzpDrawImageCenterScaledF(g, IMAGE_REANIM_ZOMBIE_JACKBOX_BOX,
+            mX + 55.0f + 60.0f * std::cos(anAngle),
+            mY + 45.0f + 35.0f * std::sin(anAngle), 0.45f, 0.45f);
+    }
 }
 
 void Zombie::UpdateCataclysmAbilities()

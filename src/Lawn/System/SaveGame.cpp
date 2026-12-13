@@ -916,6 +916,16 @@ static void SyncZombieTailPortable(PortableSaveContext& theContext, Zombie& theZ
 			(theZombie.mCataclysmJackDeaths == 3) != (theZombie.mCataclysmJackCountdown > 0))
 			theContext.mFailed = true;
 	}
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+	{
+		theContext.SyncInt32(theZombie.mCataclysmJackDeathAnimation);
+		const int aDeath = theZombie.mCataclysmJackDeathAnimation;
+		if (aDeath < 0 || aDeath > 3 ||
+			(aDeath > 0 && theZombie.mZombiePhase != PHASE_JACK_IN_THE_BOX_POPPING) ||
+			(aDeath == 1 && (theZombie.mCataclysmJackDeaths < 1 || theZombie.mCataclysmJackDeaths > 2)) ||
+			(aDeath >= 2 && theZombie.mCataclysmJackDeaths != 4))
+			theContext.mFailed = true;
+	}
 }
 
 static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePlant)
