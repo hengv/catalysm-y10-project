@@ -211,6 +211,7 @@ int main() {
     auto sea = Cataclysm::PlantAlmanacDescription(SEED_SEASHROOM);
     Has(sea, "Cost: 50 sun"); Has(sea, "350 sun"); Has(sea, "50 seconds");
     Has(Cataclysm::PlantAlmanacDescription(SEED_BLOVER), "80 per zombie");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_BLOVER), "Recharge: 25 s");
     auto star = Cataclysm::PlantAlmanacDescription(SEED_STARFRUIT);
     Has(star, "20 + 14 per star per zombie"); Has(star, "pierces through one zombie");
     Has(star, "at most two distinct eligible zombies"); Has(star, "two back-to-back hits"); Has(star, "70%");

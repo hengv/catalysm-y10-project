@@ -28,6 +28,8 @@ kelp = next(line for line in plant.splitlines() if ".mSeedType = SeedType::SEED_
 base_refresh = int(re.search(r"\.mRefreshTime = (\d+)", kelp).group(1))
 gatling = next(line for line in plant.splitlines() if ".mSeedType = SeedType::SEED_GATLINGPEA," in line)
 gatling_refresh = int(re.search(r"\.mRefreshTime = (\d+)", gatling).group(1))
+blover = next(line for line in plant.splitlines() if ".mSeedType = SeedType::SEED_BLOVER," in line)
+blover_refresh = int(re.search(r"\.mRefreshTime = (\d+)", blover).group(1))
 harness = r"""
 #include "Lawn/Cataclysm.h"
 #include <cassert>
@@ -35,6 +37,7 @@ harness = r"""
 struct Plant {
     static int GetBaseRefreshTime(SeedType seed, SeedType imitater) {
         const auto actualSeed = seed == SEED_IMITATER && imitater != SEED_NONE ? imitater : seed;
+        if (actualSeed == SEED_BLOVER) return BLOVER_REFRESH;
         return actualSeed == SEED_GATLINGPEA ? GATLING_REFRESH : BASE_REFRESH;
     }
     static int GetRefreshTime(SeedType, SeedType);
@@ -59,7 +62,7 @@ struct SeedPacket {
     void SetPacketType(SeedType,SeedType);
     void UpdateRechargeAfterLoad();
 };
-""".replace("BASE_REFRESH", str(base_refresh)).replace("GATLING_REFRESH", str(gatling_refresh))
+""".replace("BASE_REFRESH", str(base_refresh)).replace("GATLING_REFRESH", str(gatling_refresh)).replace("BLOVER_REFRESH", str(blover_refresh))
 harness += block(plant, "int Plant::GetRefreshTime(") + "\n"
 harness += block(plant, "bool Plant::IsUpgrade(") + "\n"
 harness += block(packet, "int SeedPacket::GetBaseInitialRefreshTime() const") + "\n"
@@ -67,6 +70,21 @@ harness += block(packet, "void SeedPacket::SetPacketType(") + "\n"
 harness += block(packet, "void SeedPacket::UpdateRechargeAfterLoad()") + r"""
 int main() {
     for (bool imitater : {false, true}) {
+        SeedPacket blover;
+        blover.SetPacketType(imitater?SEED_IMITATER:SEED_BLOVER,imitater?SEED_BLOVER:SEED_NONE);
+        assert(blover.mActive && !blover.mRefreshing && blover.mRefreshTime==0);
+        assert(Plant::GetRefreshTime(blover.mPacketType,blover.mImitaterType)==2500);
+        blover.mActive=false; blover.mRefreshing=true; blover.mTimesUsed=1;
+        blover.mRefreshTime=750; blover.mRefreshCounter=500;
+        blover.UpdateRechargeAfterLoad();
+        assert(blover.mRefreshTime==2500 && blover.mRefreshCounter==500);
+        assert(blover.mRefreshing && !blover.mActive);
+        blover.UpdateRechargeAfterLoad();
+        assert(blover.mRefreshTime==2500 && blover.mRefreshCounter==500);
+        blover.mRefreshTime=777; blover.UpdateRechargeAfterLoad();
+        assert(blover.mRefreshTime==777);
+        blover.mActive=true; blover.mRefreshTime=750; blover.UpdateRechargeAfterLoad();
+        assert(blover.mRefreshTime==750);
         for (auto mode : {GAMEMODE_ADVENTURE,GAMEMODE_CHALLENGE_WAR_AND_PEAS,GAMEMODE_SURVIVAL_NORMAL_STAGE_1}) {
             SeedPacket plantern; plantern.app.mGameMode=mode;
             plantern.SetPacketType(imitater?SEED_IMITATER:SEED_PLANTERN,imitater?SEED_PLANTERN:SEED_NONE);
@@ -152,7 +170,7 @@ int main() {
     }
     assert(Plant::GetRefreshTime(SEED_SNOWPEA, SEED_NONE) == 600);
     assert(Plant::GetRefreshTime(SEED_POTATOMINE, SEED_NONE) == 1500);
-    std::cout << "Passed: Plantern starts ready with unchanged post-planting recharge; Kelp recharges in 20 seconds, Sea-shroom in 50 seconds and Gatling in 40 seconds, including Imitater; old saved "
+    std::cout << "Passed: Plantern starts ready with unchanged post-planting recharge; Blover starts ready and recharges in 25 seconds, Kelp in 20 seconds, Sea-shroom in 50 seconds and Gatling in 40 seconds, including Imitater; old saved "
                  "cooldowns migrate without losing elapsed time or altering "
                  "initial waits, custom deadlines, or active packets.\n";
 }
