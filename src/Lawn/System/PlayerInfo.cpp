@@ -246,6 +246,14 @@ void PlayerInfo::SyncAdventureSeedSlotUpgrades(bool theReset)
 		mDidntPurchasePacketUpgrade = 0;
 }
 
+void PlayerInfo::ResetLockedAdventureCleaners()
+{
+	if (mLevel < 25)
+		mPurchases[STORE_ITEM_POOL_CLEANER] = 0;
+	if (mLevel < 42)
+		mPurchases[STORE_ITEM_ROOF_CLEANER] = 0;
+}
+
 void PlayerInfo::SaveDetails()
 {
 	DataWriter aWriter;

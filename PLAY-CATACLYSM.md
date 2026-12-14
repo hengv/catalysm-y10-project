@@ -34,6 +34,8 @@ Starting at Adventure 2-4, each new wave adds one gravestone on a uniformly rand
 
 Adventure 3-9 starts with 2,000 sun on new attempts and restarts. Resuming a saved attempt preserves its current sun.
 
+Manual Adventure level jumps clear Pool Cleaner purchases when the destination is earlier than 3-5, and Roof Cleaner purchases when it is earlier than 5-2. This applies to both the level-jump dialog and the legacy level cheat. The reset is saved with the profile, gives no refund, and does not restore a purchase when jumping forward again. Purchases at or after those boundaries, normal level progression, and other shop items are unchanged.
+
 Plantern costs 125 sun and clears fog across the entire field while a living, grounded Plantern is active in Adventure or minigames, including Adventure 4-1. All plants are protected from fog damage while the field is clear. Fog returns after the last active Plantern is removed. Imitater copies have the same effect; level-start readiness and the normal 30-second recharge after planting are unchanged.
 
 New graves cannot spawn in the first column nearest the house, on land or water. This applies to random wave graves, Flag Zombie trails, zombie abilities, and challenge grave placement. Existing first-column graves in saved boards remain.

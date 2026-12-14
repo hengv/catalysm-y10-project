@@ -33,21 +33,26 @@ harness = r"""
 #include <cassert>
 #include <charconv>
 #include <cstdint>
+#include <cstdio>
 #include <iostream>
 #include <string>
 #include <string_view>
 #include <tuple>
 constexpr int PURCHASE_COUNT_OFFSET = 1000, FINAL_LEVEL = 50;
 constexpr int ADVENTURE_AREAS = 5, LEVELS_PER_AREA = 10;
+constexpr int NUM_CHALLENGE_MODES = static_cast<int>(GameMode::NUM_GAME_MODES) - 1;
 class PlayerInfo {
 public:
     int mLevel = 1, mCoins = 12345, mDidntPurchasePacketUpgrade = 2;
     uint32_t mPurchases[80]{};
+    uint32_t mFinishedAdventure = 0;
     void SyncAdventureSeedSlotUpgrades(bool theReset = false);
+    void ResetLockedAdventureCleaners();
 """ + block(header, "static constexpr uint32_t AdventureSeedSlotUpgrades(") + "\n"
 harness += block(header, "inline void         SetLevel(") + r"""
 };
-""" + block(player, "void PlayerInfo::SyncAdventureSeedSlotUpgrades(") + r"""
+""" + block(player, "void PlayerInfo::SyncAdventureSeedSlotUpgrades(") + \
+block(player, "void PlayerInfo::ResetLockedAdventureCleaners()") + r"""
 struct ZenGarden { bool IsZenGardenFull(bool) { return false; } };
 struct App {
     PlayerInfo* mPlayerInfo;
@@ -86,12 +91,15 @@ struct CheatDialog {
     App* mApp;
     EditWidget* mLevelEditWidget;
     bool ApplyAdventureJump();
+    bool mAdventureJump = true;
+    bool ApplyCheat();
 };
 """
 harness += "\n".join((
     block(store, "bool StoreScreen::IsItemSoldOut("),
     block(board, "int Board::GetNumSeedsInBank()"),
     block(cheat, "bool CheatDialog::ApplyAdventureJump()"),
+    block(cheat, "bool CheatDialog::ApplyCheat()"),
 ))
 harness += r"""
 int main() {
@@ -156,9 +164,44 @@ int main() {
     assert(!jump.ApplyAdventureJump());
     assert(app.errors == 1 && app.writes == writes);
     assert(profile.mPurchases[STORE_ITEM_PACKET_UPGRADE] == 3);
+    for (bool adventureJump : {false,true}) for (int level : {1,24,25,26,41,42,50}) {
+        profile.mLevel=50;
+        profile.mPurchases[STORE_ITEM_POOL_CLEANER]=1;
+        profile.mPurchases[STORE_ITEM_ROOF_CLEANER]=1;
+        profile.mPurchases[STORE_ITEM_RAKE]=3;
+        const int coins=profile.mCoins, before=app.writes;
+        jump.mAdventureJump=adventureJump;
+        input.mString=std::to_string(level);
+        assert(jump.ApplyCheat());
+        assert(profile.mPurchases[STORE_ITEM_POOL_CLEANER]==static_cast<unsigned>(level>=25));
+        assert(profile.mPurchases[STORE_ITEM_ROOF_CLEANER]==static_cast<unsigned>(level>=42));
+        assert(profile.mCoins==coins && profile.mPurchases[STORE_ITEM_RAKE]==3);
+        assert(app.writes==before+1);
+        input.mString="50";
+        assert(jump.ApplyCheat());
+        assert(profile.mPurchases[STORE_ITEM_POOL_CLEANER]==static_cast<unsigned>(level>=25));
+        assert(profile.mPurchases[STORE_ITEM_ROOF_CLEANER]==static_cast<unsigned>(level>=42));
+    }
+    // Both cleaners also reset on forward jumps that remain below their boundaries.
+    for(bool adventureJump:{false,true}) {
+        jump.mAdventureJump=adventureJump; profile.mLevel=1;
+        profile.mPurchases[STORE_ITEM_POOL_CLEANER]=1;
+        profile.mPurchases[STORE_ITEM_ROOF_CLEANER]=1;
+        input.mString="2-10"; assert(jump.ApplyCheat());
+        assert(profile.mPurchases[STORE_ITEM_POOL_CLEANER]==0);
+        assert(profile.mPurchases[STORE_ITEM_ROOF_CLEANER]==0);
+        profile.mPurchases[STORE_ITEM_POOL_CLEANER]=1;
+        profile.mPurchases[STORE_ITEM_ROOF_CLEANER]=1;
+        const int before=app.writes;
+        input.mString="0"; assert(!jump.ApplyCheat());
+        assert(app.writes==before && profile.mPurchases[STORE_ITEM_POOL_CLEANER]==1 &&
+               profile.mPurchases[STORE_ITEM_ROOF_CLEANER]==1);
+    }
+    profile.SetLevel(1);
+    assert(profile.mPurchases[STORE_ITEM_POOL_CLEANER]==1 && profile.mPurchases[STORE_ITEM_ROOF_CLEANER]==1);
     std::cout << "Passed: free slots count as purchases, 3-5 offers the 9th slot, "
                  "paid upgrades survive progression/loading, jumps reset both "
-                 "slots and purchase records, special banks remain unchanged.\n";
+                 "slots and purchase records; both manual jump paths clear Pool Cleaners below 3-5 and Roof Cleaners below 5-2 without refunds, free grants or unrelated purchase changes; special banks remain unchanged.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="seed-slot-shop-test-") as directory:

@@ -149,6 +149,7 @@ bool CheatDialog::ApplyAdventureJump()
 
 	mApp->mGameMode = GAMEMODE_ADVENTURE;
 	mApp->mPlayerInfo->SetLevel(aLevel);
+	mApp->mPlayerInfo->ResetLockedAdventureCleaners();
 	mApp->mPlayerInfo->SyncAdventureSeedSlotUpgrades(true);
 	mApp->WriteCurrentUserConfig();
 	return true;
@@ -204,6 +205,7 @@ bool CheatDialog::ApplyCheat()
 
 	mApp->mGameMode = GameMode::GAMEMODE_ADVENTURE;
 	mApp->mPlayerInfo->SetLevel(aLevel);
+	mApp->mPlayerInfo->ResetLockedAdventureCleaners();
 	mApp->mPlayerInfo->mFinishedAdventure = aFinishedAdventure;
 	mApp->WriteCurrentUserConfig();
 	return true;
