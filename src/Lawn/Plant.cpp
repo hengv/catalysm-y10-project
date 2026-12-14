@@ -2758,8 +2758,8 @@ void Plant::UpdateTallnut(int theAttackTicks)
 		const int aCol = mBoard->PixelToGridX(aCenterX, aZombie->mY);
 		if (aCol < 0 || aCol >= MAX_GRID_SIZE_X || std::abs(aCol - mPlantCol) > 1)
 			continue;
-		const bool aMelee = aZombie->mRow == mRow && (aCol == mPlantCol || aCol == mPlantCol + 1);
-		aZombie->TakeDamage(DamageWithScaredyPulse(aMelee ? 70 : 35), 0U);
+		const bool aFront = aZombie->mRow == mRow && aCol == mPlantCol + 1;
+		aZombie->TakeDamage(DamageWithScaredyPulse(aFront ? 40 : 30), 0U);
 	}
 }
 

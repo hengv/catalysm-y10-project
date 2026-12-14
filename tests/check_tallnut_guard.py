@@ -137,7 +137,7 @@ int main() {
         Plant::draws.clear(); protector.DrawTallnutOrbit(&graphics,0);
         assert(recipient.mPlantHealth == (active ? 300 : 260));
         assert(protector.mPlantHealth == (active ? 7960 : 8000));
-        assert(enemy.damage == (active ? 70 : 0));
+        assert(enemy.damage == (active ? 30 : 0));
         assert(Plant::draws.size() == (active ? 3 : 0));
     }
     Plant::draws.clear();
@@ -198,9 +198,9 @@ int main() {
         for (int tick = 0; tick < 14300; ++tick) attacker.UpdateTallnut(1);
         for (auto& z : targets) {
             const bool inRange = z.mRow >= 1 && z.mRow <= 3 && z.col >= 3 && z.col <= 5;
-            const bool melee = z.mRow == 2 && (z.col == 4 || z.col == 5);
+            const bool front = z.mRow == 2 && z.col == 5;
             assert(z.hits == (inRange ? 100 : 0));
-            assert(z.damage == (inRange ? (melee ? 7000 : 3500) * (boosted ? 2 : 1) : 0));
+            assert(z.damage == (inRange ? (front ? 4000 : 3000) * (boosted ? 2 : 1) : 0));
         }
     }
     for (int invalid = 0; invalid < 8; ++invalid) {
@@ -239,7 +239,7 @@ int main() {
     }
     Plant::draws.clear(); saved.mDead = true; saved.DrawTallnutOrbit(&graphics,7);
     assert(Plant::draws.empty());
-    std::cout << "Passed: real Adventure/minigame activation and unsupported-mode exclusions; centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards;     70% of previous DPS to every nearby target, doubled only on own/front tiles, amplification, saved cooldown and three normal Wall-nuts orbiting 2.5x faster with a 144-tick period.\n";
+    std::cout << "Passed: real Adventure/minigame activation and unsupported-mode exclusions; centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; 1.5x vanilla Peashooter DPS throughout the 3x3 including own tile, 2x only directly ahead, amplification, saved cooldown and unchanged 144-tick Wall-nut orbits.\n";
 }
 """
 
