@@ -191,8 +191,8 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "without damaging or popping their balloons");
     const auto tallnut = Cataclysm::PlantAlmanacDescription(SEED_TALLNUT);
     Has(tallnut, "centered 3x3 area"); Has(tallnut, "Three normal Wall-nuts orbit");
-    Has(tallnut, "50 per target; 100 on own/front tiles");
-    Has(tallnut, "35.0 per target; ~69.9 in melee");
+    Has(tallnut, "35 per target; 70 on own/front tiles");
+    Has(tallnut, "24.5 per target; ~49.0 in melee");
     Has(tallnut, "excess damage spills through");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_LADDER), "without stopping to place ladders or eat plants");
     auto dolphin = Cataclysm::ZombieAlmanacDescription(ZOMBIE_DOLPHIN_RIDER);

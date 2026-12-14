@@ -2759,7 +2759,7 @@ void Plant::UpdateTallnut(int theAttackTicks)
 		if (aCol < 0 || aCol >= MAX_GRID_SIZE_X || std::abs(aCol - mPlantCol) > 1)
 			continue;
 		const bool aMelee = aZombie->mRow == mRow && (aCol == mPlantCol || aCol == mPlantCol + 1);
-		aZombie->TakeDamage(DamageWithScaredyPulse(aMelee ? 100 : 50), 0U);
+		aZombie->TakeDamage(DamageWithScaredyPulse(aMelee ? 70 : 35), 0U);
 	}
 }
 
