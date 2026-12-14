@@ -168,7 +168,13 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     if (theSeed == SEED_TWINSUNFLOWER)
         aResult += "\nSPECIAL DROPS\nPurple sun: uncollectable, no sun value; ten 15-damage pulses once per second. Hits hostile on-board flying, submerged and underground enemies; armor applies and multiple purple suns stack.\nRainbow sun: automatically collected for 100 sun every third cycle; no damage.\nRed diamond: uncollectable, no sun or money value; 2x plant damage for 12 active seconds, including projectiles, explosions and purple suns. Multiple diamonds do not multiply the boost; it lasts while any diamond remains active. Does not change instant kills. Saving preserves cycle progress and remaining effect durations.\n";
     if (Plant::IsNocturnal(theSeed))
-        aResult += "\nDAYTIME\nSleeps until awakened with Coffee Bean.\n";
+    {
+        if (theSeed == SEED_FUMESHROOM || theSeed == SEED_GLOOMSHROOM ||
+            theSeed == SEED_SCAREDYSHROOM || theSeed == SEED_HYPNOSHROOM)
+            aResult += "\nDAYTIME\nStays awake on Roof stages. Elsewhere, sleeps until awakened with Coffee Bean.\n";
+        else
+            aResult += "\nDAYTIME\nSleeps until awakened with Coffee Bean.\n";
+    }
     aResult += "\nDPS GUIDE\nUnbuffed sustained damage before armor, with targets continuously available. Excludes Torchwood, red-diamond damage amplification, extra piercing targets, and splash beyond the stated main target. Actual burst timing and target state matter.";
     return aResult;
 }

@@ -30,6 +30,9 @@ kelp_save = block(save_tail[save_tail.index("thePlant.mScaredyPulseSources.clear
                   "if (!theContext.mReading")
 kelp_death = block(block(plant, "void Plant::Die()"),
                    "if (IsOnBoard() && mSeedType == SeedType::SEED_TANGLEKELP)")
+sleep_init = plant[plant.index("\tif (mBoard && mBoard->SeedShouldSleep("):].split("\n\n", 1)[0]
+sleep_update = block(plant, "void Plant::UpdateAbilities()")
+sleep_update = sleep_update[sleep_update.index("\tif (mIsAsleep && Cataclysm::HasZombieAbilities("):].split("\n\n", 1)[0]
 
 harness = r"""
 #include "Lawn/Cataclysm.h"
@@ -79,9 +82,9 @@ struct Plant {
     ZombieID mTargetZombieID = ZOMBIEID_NULL;
     ZombieID mKelpExtraTargetIDs[2] = {ZOMBIEID_NULL, ZOMBIEID_NULL};
     PlantState mState = STATE_READY;
-    bool mDead = false;
+    bool mDead = false, mIsAsleep = false;
     static bool IsAquatic(SeedType);
-    static bool IsNocturnal(SeedType) { return false; }
+    static bool IsNocturnal(SeedType);
     static bool IsFlying(SeedType) { return false; }
     static bool IsUpgrade(SeedType) { return false; }
     bool IsUpgradableTo(SeedType) { return false; }
@@ -94,6 +97,9 @@ struct Plant {
     void KillTangleKelpTargets();
     void UpdateTanglekelp();
     bool IsOnBoard() { return true; }
+    void SetSleeping(bool value) { mIsAsleep = value; }
+    void InitSleep();
+    void UpdateSleep();
     void Die() {
         if (mDead) return;
 """ + kelp_death + r"""
@@ -118,6 +124,7 @@ struct Board {
     std::vector<Zombie*> mZombies;
     std::vector<Plant*> mPlants;
     bool grave = false, crater = false, ice = false, vase = false, roof = false, pool = false;
+    bool night = false, custom = true;
     void GetPlantsOnLawn(int, int, PlantsOnLawn* out) { *out = plants; }
     bool GetGraveStoneAt(int, int) { return grave; }
     bool GetCraterAt(int, int) { return crater; }
@@ -126,7 +133,8 @@ struct Board {
     bool IsPoolSquare(int x, int y) { return mGridSquareType[x][y] == GRIDSQUARE_POOL; }
     bool StageHasRoof() { return roof; }
     bool StageHasPool() { return pool; }
-    bool StageIsNight() { return false; }
+    bool StageIsNight() { return night; }
+    bool SeedShouldSleep(SeedType);
     bool StageHasGraveStones() { return grave; }
     bool StageHasFog() { return false; }
     Plant* GetCoffeeBeanTarget(int, int) { return nullptr; }
@@ -167,11 +175,16 @@ struct Zombie {
 namespace Cataclysm {
 const PlantTuning* PlantTuningFor(const Board*, SeedType) { return nullptr; }
 bool IsDay(const Board*) { return true; }
+bool HasZombieAbilities(const Board* board) { return board->custom; }
 }
 """
+harness += "\nvoid Plant::InitSleep() {\n" + sleep_init + "\n}\n"
+harness += "\nvoid Plant::UpdateSleep() {\n" + sleep_update + "\n}\n"
 harness += "\n".join((
     block(board, "PlantingReason Board::CanPlantAt("),
+    block(board, "bool Board::SeedShouldSleep("),
     block(board, "unsigned int Board::SeedNotRecommendedForLevel("),
+    block(plant, "bool Plant::IsNocturnal("),
     block(plant, "bool Plant::IsAquatic("),
     block(plant, "bool Plant::IsOnHighGround()"),
     block(plant, "int Plant::GetDamageRangeFlags("),
@@ -205,6 +218,24 @@ void SyncKelp(PortableSaveContext& theContext, Plant& thePlant) {
 }
 int main() {
     App app; Board board{&app}; Plant kelp{&board, &app};
+    for (bool custom : {false,true}) for (bool roof : {false,true}) for (bool night : {false,true}) {
+        Board b{&app}; b.custom=custom; b.roof=roof; b.night=night;
+        for (auto seed : {SEED_FUMESHROOM,SEED_GLOOMSHROOM,SEED_SCAREDYSHROOM,SEED_HYPNOSHROOM,
+                          SEED_PUFFSHROOM,SEED_SUNSHROOM,SEED_MAGNETSHROOM,SEED_ICESHROOM,
+                          SEED_DOOMSHROOM,SEED_SEASHROOM,SEED_PEASHOOTER}) {
+            bool roofAwake = custom && roof &&
+                (seed==SEED_FUMESHROOM || seed==SEED_GLOOMSHROOM ||
+                 seed==SEED_SCAREDYSHROOM || seed==SEED_HYPNOSHROOM);
+            bool shouldSleep = seed!=SEED_PEASHOOTER && !night && !roofAwake;
+            Plant p{&b,&app}; p.mSeedType=seed;
+            p.InitSleep(); assert(p.mIsAsleep==shouldSleep);
+            assert(TestBit(b.SeedNotRecommendedForLevel(seed),NOT_RECOMMENDED_NOCTURNAL)==shouldSleep);
+            if (!night && seed!=SEED_PEASHOOTER) {
+                p.mIsAsleep=true; p.UpdateSleep();
+                assert(p.mIsAsleep==!roofAwake);
+            }
+        }
+    }
     board.mPlants = {&kelp};
     for (auto& col : board.mGridSquareType)
         std::fill(std::begin(col), std::end(col), GRIDSQUARE_GRASS);

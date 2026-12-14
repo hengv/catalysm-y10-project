@@ -5106,7 +5106,7 @@ void Board::UpdateRoofAmbush()
 	}
 	if (mRoofAmbushPayloads.empty())
 	{
-		const int aCount = (mLevel == 41 || mLevel == 42 ? 2 : 3) * 8;
+		const int aCount = (mLevel == 41 || mLevel == 42 ? 2 : 3) * 6;
 		for (int i = 0; i < aCount; ++i)
 			mRoofAmbushPayloads.push_back(Cataclysm::RollRoofAmbushZombie());
 	}
@@ -6716,10 +6716,7 @@ void Board::DrawGameObjects(Graphics* g)
 	}
 	if (StageHasFog())
 	{
-		const bool aFullScreenFog = HasFullScreenFog();
-		const auto aFogLayer = aFullScreenFog ?
-			RenderLayer::RENDER_LAYER_ABOVE_UI : RenderLayer::RENDER_LAYER_FOG;
-		AddUIRenderItem(aRenderList, RenderObjectType::RENDER_ITEM_FOG, MakeRenderOrder(aFogLayer, 0, aFullScreenFog ? 1 : 0));
+		AddUIRenderItem(aRenderList, RenderObjectType::RENDER_ITEM_FOG, MakeRenderOrder(RenderLayer::RENDER_LAYER_FOG, 0, 0));
 	}
 	if (mApp->IsStormyNightLevel() || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_RAINING_SEEDS)
 	{
@@ -7681,7 +7678,7 @@ void Board::ClearFogAroundPlant(Plant* thePlant, int theSize)
 	}
 
 	int aLeft = LeftFogColumn();
-	int aFogOffsetX = HasFullScreenFog() ?
+	int aFogOffsetX = HasFullBoardFog() ?
 		static_cast<int>((mFogOffset + 40) / 80) : static_cast<int>((mFogOffset + 50) / 100);
 	int aStartX = thePlant->mPlantCol - theSize - aFogOffsetX;
 	int aEndX = thePlant->mPlantCol + theSize - aFogOffsetX;
@@ -7737,8 +7734,8 @@ void Board::UpdateFog()
 	}
 
 	int aLeft = LeftFogColumn();
-	const bool aFullScreenFog = HasFullScreenFog();
-	if (!aFullScreenFog)
+	const bool aFullBoardFog = HasFullBoardFog();
+	if (!aFullBoardFog)
 	{
 		for (int x = 0; x < aLeft; ++x)
 			for (int y = 0; y < MAX_GRID_SIZE_Y + 1; ++y)
@@ -7748,7 +7745,7 @@ void Board::UpdateFog()
 	{
 		for (int y = 0; y < MAX_GRID_SIZE_Y + 1; y++)
 		{
-			int aFogMax = x == aLeft && !aFullScreenFog ? 200 : 255;
+			int aFogMax = x == aLeft && !aFullBoardFog ? 200 : 255;
 			mGridCelFog[x][y] = std::min(mGridCelFog[x][y] + aFogFadeInSpeed, aFogMax);
 		}
 	}
@@ -7805,9 +7802,12 @@ void Board::UpdateFogDamage()
 
 void Board::DrawFog(Graphics* g)
 {
-	const bool aFullScreenFog = HasFullScreenFog();
-	const int aFirstCell = aFullScreenFog ? -1 : 0;
-	const int anEndColumn = aFullScreenFog ? (BOARD_WIDTH + 79) / 80 + 1 : MAX_GRID_SIZE_X;
+	Graphics aFogGraphics(*g);
+	g = &aFogGraphics;
+	g->ClipRect(LAWN_XMIN, LAWN_YMIN, MAX_GRID_SIZE_X * 80, MAX_GRID_SIZE_Y * 85);
+	const bool aFullBoardFog = HasFullBoardFog();
+	const int aFirstCell = aFullBoardFog ? -1 : 0;
+	const int anEndColumn = aFullBoardFog ? (BOARD_WIDTH + 79) / 80 + 1 : MAX_GRID_SIZE_X;
 	bool aIs3DAccelerated = mApp->Is3DAccelerated();
 	Image* aImageFog = aIs3DAccelerated ? Sexy::IMAGE_FOG : Sexy::IMAGE_FOG_SOFTWARE;
 	// the fog animation uses 900- and 500-frame periods; mod by their lcm (4500) to avoid float precision loss on large counters
@@ -7816,7 +7816,7 @@ void Board::DrawFog(Graphics* g)
 	g->SetColorizeImages(true);
 	for (int x = aFirstCell; x < anEndColumn; x++)
 	{
-		if (!aFullScreenFog && x < LeftFogColumn())
+		if (!aFullBoardFog && x < LeftFogColumn())
 			continue;
 		for (int y = aFirstCell; y < MAX_GRID_SIZE_Y + 1; y++)
 		{
@@ -7849,7 +7849,7 @@ void Board::DrawFog(Graphics* g)
 			g->SetColor(Color(aColorVariant, aColorVariant, aLightnessVariant, aFadeAmount));
 			g->DrawImageCel(aImageFog, aPosX, aPosY, aCelCol, 0);
 
-			if (!aFullScreenFog && x == MAX_GRID_SIZE_X - 1)
+			if (!aFullBoardFog && x == MAX_GRID_SIZE_X - 1)
 			{
 				g->DrawImageCel(aImageFog, aPosX + 80, aPosY, aCelCol, 0);
 			}
@@ -9247,14 +9247,14 @@ bool Board::StageIsDayWithPool() {
 	return mBackground == BackgroundType::BACKGROUND_3_POOL;
 }
 
-bool Board::HasFullScreenFog() const
+bool Board::HasFullBoardFog() const
 {
 	return Cataclysm::ForBoard(this).number != 0 && !(mApp->IsAdventureMode() && mLevel == 31);
 }
 
 int Board::LeftFogColumn()
 {
-	if (HasFullScreenFog())											return 0;
+	if (HasFullBoardFog())											return 0;
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_AIR_RAID)		return 6;
 	if (!mApp->IsAdventureMode())										return 5;
 	if (mLevel == 31)													return 6;
@@ -9520,10 +9520,21 @@ void Board::KillAllPlantsInRadius(int theX, int theY, int theRadius)
 	}
 }
 
+bool Board::SeedShouldSleep(SeedType theSeedType)
+{
+	if (!Plant::IsNocturnal(theSeedType) || StageIsNight())
+		return false;
+	if (Cataclysm::HasZombieAbilities(this) && StageHasRoof() &&
+		(theSeedType == SEED_FUMESHROOM || theSeedType == SEED_GLOOMSHROOM ||
+		 theSeedType == SEED_SCAREDYSHROOM || theSeedType == SEED_HYPNOSHROOM))
+		return false;
+	return true;
+}
+
 unsigned int Board::SeedNotRecommendedForLevel(SeedType theSeedType)
 {
 	unsigned int aNotRec = 0;
-	if (Plant::IsNocturnal(theSeedType) && !StageIsNight())
+	if (SeedShouldSleep(theSeedType))
 	{
 		SetBit(aNotRec, NotRecommend::NOT_RECOMMENDED_NOCTURNAL, true);
 	}

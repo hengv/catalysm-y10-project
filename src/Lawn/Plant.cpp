@@ -198,7 +198,7 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 		mBlinkCountdown = 400 + Sexy::Rand(400);
 	}
 
-	if (IsNocturnal(mSeedType) && mBoard && !mBoard->StageIsNight())
+	if (mBoard && mBoard->SeedShouldSleep(mSeedType))
 		SetSleeping(true);
 
 	if (mLaunchRate > 0)
@@ -2805,6 +2805,10 @@ void Plant::UpdateAbilities()
 {
 	if (!IsInPlay())
 		return;
+
+	if (mIsAsleep && Cataclysm::HasZombieAbilities(mBoard) && mBoard->StageHasRoof() &&
+		!mBoard->SeedShouldSleep(mSeedType))
+		SetSleeping(false);
 
 	if (mState == PlantState::STATE_DOINGSPECIAL || mSquished)
 	{

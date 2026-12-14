@@ -33,6 +33,7 @@ harness = r"""
 #include <vector>
 #define PVZP_ASSERT(condition) assert(condition)
 constexpr int MAX_GRID_SIZE_X = 9, MAX_GRID_SIZE_Y = 6, BOARD_WIDTH = 800, BOARD_HEIGHT = 600;
+constexpr int LAWN_XMIN = 40, LAWN_YMIN = 80;
 constexpr float PI = 3.14159265358979323846f;
 [[noreturn]] void unreachable() { std::abort(); }
 struct Image { int mNumCols = 8; };
@@ -45,14 +46,25 @@ struct Color {
     int alpha;
     Color(int, int, int, int a) : alpha(a) {}
 };
-struct Draw { float x, y; int alpha; };
+struct Draw { float x, y; int alpha, left, top, right, bottom; };
 struct Graphics {
     bool colorized = false;
     int alpha = 255;
-    std::vector<Draw> draws;
+    int left = 0, top = 0, right = BOARD_WIDTH, bottom = BOARD_HEIGHT;
+    std::vector<Draw> storage;
+    std::vector<Draw>& draws;
+    Graphics() : draws(storage) {}
+    Graphics(const Graphics& other) : colorized(other.colorized), alpha(other.alpha),
+        left(other.left), top(other.top), right(other.right), bottom(other.bottom), draws(other.draws) {}
+    void ClipRect(int x, int y, int width, int height) {
+        left = std::max(left,x); top = std::max(top,y);
+        right = std::min(right,x+width); bottom = std::min(bottom,y+height);
+    }
     void SetColorizeImages(bool value) { colorized = value; }
     void SetColor(Color color) { alpha = color.alpha; }
-    void DrawImageCel(Image*, float x, float y, int, int) { draws.push_back({x,y,alpha}); }
+    void DrawImageCel(Image*, float x, float y, int, int) {
+        draws.push_back({x,y,alpha,left,top,right,bottom});
+    }
 };
 struct App {
     GameScenes mGameScene = SCENE_PLAYING;
@@ -85,7 +97,7 @@ struct Board {
     std::vector<Plant*> mPlants;
     bool HasLevelAwardDropped() { return award; }
     bool StageHasFog();
-    bool HasFullScreenFog() const;
+    bool HasFullBoardFog() const;
     int LeftFogColumn();
     void ClearFogAroundPlant(Plant*, int);
     void UpdateFog();
@@ -110,7 +122,7 @@ const World& ForBoard(const Board* board) {
 }
 }
 """ + "\n".join(block(source, marker) for marker in (
-    "bool Board::StageHasFog()", "bool Board::HasFullScreenFog()", "int Board::LeftFogColumn()",
+    "bool Board::StageHasFog()", "bool Board::HasFullBoardFog()", "int Board::LeftFogColumn()",
     "void Board::ClearFogAroundPlant(", "void Board::UpdateFog()",
     "void Board::UpdateFogDamage()", "void Board::DrawFog(",
     "int Board::MakeRenderOrder(",
@@ -122,7 +134,7 @@ int main() {
         clear.mPlantCol = 5; edge.mPlantCol = 6; fogged.mPlantCol = 8;
         first.mPlants = {&clear,&edge,&fogged};
         first.FillFog();
-        assert(!first.HasFullScreenFog() && first.LeftFogColumn() == 6);
+        assert(!first.HasFullBoardFog() && first.LeftFogColumn() == 6);
         Graphics g;
         first.DrawFog(&g);
         assert(!g.draws.empty());
@@ -138,7 +150,7 @@ int main() {
         first.mFogOffset = 1065; first.mMainCounter = 200; first.UpdateFog();
         assert(edge.mPlantHealth == 200 && fogged.mPlantHealth == 200);
         first.app.adventure = false; first.app.mGameMode = GAMEMODE_CHALLENGE_BUNGEE_BLITZ;
-        assert(first.HasFullScreenFog() && first.LeftFogColumn() == 0);
+        assert(first.HasFullBoardFog() && first.LeftFogColumn() == 0);
     }
     Board fog;
     std::vector<Plant> plants(54);
@@ -267,20 +279,26 @@ int main() {
         std::vector<bool> covered(BOARD_WIDTH * BOARD_HEIGHT);
         for (auto draw : g.draws) {
             assert(draw.alpha == 255);
-            for (int y = std::max(0,static_cast<int>(draw.y)); y < std::min(BOARD_HEIGHT,static_cast<int>(draw.y)+85); ++y)
-                for (int x = std::max(0,static_cast<int>(draw.x)); x < std::min(BOARD_WIDTH,static_cast<int>(draw.x)+80); ++x)
+            for (int y = std::max(draw.top,static_cast<int>(draw.y)); y < std::min(draw.bottom,static_cast<int>(draw.y)+85); ++y)
+                for (int x = std::max(draw.left,static_cast<int>(draw.x)); x < std::min(draw.right,static_cast<int>(draw.x)+80); ++x)
                     covered[y*BOARD_WIDTH+x] = true;
         }
-        assert(std::all_of(covered.begin(),covered.end(),[](bool value) { return value; }));
+        for (int y=0;y<BOARD_HEIGHT;++y) for (int x=0;x<BOARD_WIDTH;++x)
+            assert(covered[y*BOARD_WIDTH+x] ==
+                   (x>=LAWN_XMIN && x<LAWN_XMIN+9*80 && y>=LAWN_YMIN && y<LAWN_YMIN+6*85));
+        assert(g.left==0 && g.top==0 && g.right==BOARD_WIDTH && g.bottom==BOARD_HEIGHT);
+        Graphics clipped; clipped.ClipRect(100,100,100,100); screen.DrawFog(&clipped);
+        for (auto draw:clipped.draws)
+            assert(draw.left==100 && draw.top==100 && draw.right==200 && draw.bottom==200);
         std::vector<RenderItem> render;
         screen.RegisterFog(render);
-        assert(render.size() == 1 && render[0].order > Board::MakeRenderOrder(RENDER_LAYER_ABOVE_UI,0,0));
+        assert(render.size() == 1 && render[0].order == Board::MakeRenderOrder(RENDER_LAYER_FOG,0,0));
         screen.world = 0; screen.app.adventure = false;
         assert(screen.LeftFogColumn() == 5);
         render.clear(); screen.RegisterFog(render);
         assert(render[0].order == Board::MakeRenderOrder(RENDER_LAYER_FOG,0,0));
     }
-    std::cout << "Passed: Adventure 4-1 restores normal right-side fog below the UI while retaining damage only inside fog, including old full-fog saves; other stages retain full-screen fog covering all 800x600 pixels above the UI in both renderers; "
+    std::cout << "Passed: Adventure 4-1 retains right-side fog; other stages cover the full lawn, never the UI or outside the board, in both renderers, including existing saves; "
                  "100 plant damage exactly every 100 active ticks, all columns/rows and stacked plants; "
                  "Plantern/Torchwood clear damage, Blover retreat and return track exposure; "
                  "pause, intros, awards, non-fog/non-Adventure modes, deaths and saved-clock cadence.\n";
