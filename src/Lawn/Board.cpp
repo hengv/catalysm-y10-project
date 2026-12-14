@@ -7678,7 +7678,7 @@ void Board::ClearFogAroundPlant(Plant* thePlant, int theSize)
 	}
 
 	int aLeft = LeftFogColumn();
-	int aFogOffsetX = HasFullBoardFog() ?
+	int aFogOffsetX = Cataclysm::ForBoard(this).number != 0 ?
 		static_cast<int>((mFogOffset + 40) / 80) : static_cast<int>((mFogOffset + 50) / 100);
 	int aStartX = thePlant->mPlantCol - theSize - aFogOffsetX;
 	int aEndX = thePlant->mPlantCol + theSize - aFogOffsetX;
@@ -7734,18 +7734,14 @@ void Board::UpdateFog()
 	}
 
 	int aLeft = LeftFogColumn();
-	const bool aFullBoardFog = HasFullBoardFog();
-	if (!aFullBoardFog)
-	{
-		for (int x = 0; x < aLeft; ++x)
-			for (int y = 0; y < MAX_GRID_SIZE_Y + 1; ++y)
-				mGridCelFog[x][y] = 0;
-	}
+	for (int x = 0; x < aLeft; ++x)
+		for (int y = 0; y < MAX_GRID_SIZE_Y + 1; ++y)
+			mGridCelFog[x][y] = 0;
 	for (int x = aLeft; x < MAX_GRID_SIZE_X; x++)
 	{
 		for (int y = 0; y < MAX_GRID_SIZE_Y + 1; y++)
 		{
-			int aFogMax = x == aLeft && !aFullBoardFog ? 200 : 255;
+			int aFogMax = x == aLeft ? 200 : 255;
 			mGridCelFog[x][y] = std::min(mGridCelFog[x][y] + aFogFadeInSpeed, aFogMax);
 		}
 	}
@@ -7802,32 +7798,22 @@ void Board::UpdateFogDamage()
 
 void Board::DrawFog(Graphics* g)
 {
-	Graphics aFogGraphics(*g);
-	g = &aFogGraphics;
-	g->ClipRect(LAWN_XMIN, LAWN_YMIN, MAX_GRID_SIZE_X * 80, MAX_GRID_SIZE_Y * 85);
-	const bool aFullBoardFog = HasFullBoardFog();
-	const int aFirstCell = aFullBoardFog ? -1 : 0;
-	const int anEndColumn = aFullBoardFog ? (BOARD_WIDTH + 79) / 80 + 1 : MAX_GRID_SIZE_X;
 	bool aIs3DAccelerated = mApp->Is3DAccelerated();
 	Image* aImageFog = aIs3DAccelerated ? Sexy::IMAGE_FOG : Sexy::IMAGE_FOG_SOFTWARE;
 	// the fog animation uses 900- and 500-frame periods; mod by their lcm (4500) to avoid float precision loss on large counters
 	constexpr uint32_t FOG_ANIM_PERIOD = 4500;
 	float aTime = static_cast<float>(mMainCounter % FOG_ANIM_PERIOD) * PI * 2;
 	g->SetColorizeImages(true);
-	for (int x = aFirstCell; x < anEndColumn; x++)
+	for (int x = 0; x < MAX_GRID_SIZE_X; x++)
 	{
-		if (!aFullBoardFog && x < LeftFogColumn())
-			continue;
-		for (int y = aFirstCell; y < MAX_GRID_SIZE_Y + 1; y++)
+		for (int y = 0; y < MAX_GRID_SIZE_Y + 1; y++)
 		{
-			const int aGridX = std::clamp(x, 0, MAX_GRID_SIZE_X - 1);
-			const int aGridY = std::max(y, 0);
-			int aFadeAmount = mGridCelFog[aGridX][aGridY];
+			int aFadeAmount = mGridCelFog[x][y];
 			if (aFadeAmount == 0)
 				continue;
 
 			// fog shape of the cell; the extra row 6 reuses row 0's shape
-			int aCelLook = mGridCelLook[aGridX][aGridY % MAX_GRID_SIZE_Y];
+			int aCelLook = mGridCelLook[x][y % MAX_GRID_SIZE_Y];
 			int aCelCol = aCelLook % 8;
 			float aPosX = x * 80 + mFogOffset - 15;
 			float aPosY = y * 85 + 20;
@@ -7849,7 +7835,7 @@ void Board::DrawFog(Graphics* g)
 			g->SetColor(Color(aColorVariant, aColorVariant, aLightnessVariant, aFadeAmount));
 			g->DrawImageCel(aImageFog, aPosX, aPosY, aCelCol, 0);
 
-			if (!aFullBoardFog && x == MAX_GRID_SIZE_X - 1)
+			if (x == MAX_GRID_SIZE_X - 1)
 			{
 				g->DrawImageCel(aImageFog, aPosX + 80, aPosY, aCelCol, 0);
 			}
@@ -9247,14 +9233,9 @@ bool Board::StageIsDayWithPool() {
 	return mBackground == BackgroundType::BACKGROUND_3_POOL;
 }
 
-bool Board::HasFullBoardFog() const
-{
-	return Cataclysm::ForBoard(this).number != 0 && !(mApp->IsAdventureMode() && mLevel == 31);
-}
-
 int Board::LeftFogColumn()
 {
-	if (HasFullBoardFog())											return 0;
+	if (Cataclysm::ForBoard(this).number != 0)							return 0;
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_AIR_RAID)		return 6;
 	if (!mApp->IsAdventureMode())										return 5;
 	if (mLevel == 31)													return 6;

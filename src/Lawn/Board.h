@@ -327,7 +327,6 @@ public:
 	bool					StageHasPool();
 	bool					StageHas6Rows();
 	bool					StageHasFog();
-	bool							HasFullBoardFog() const;
 	bool							SeedShouldSleep(SeedType theSeedType);
 	bool					StageIsDayWithoutPool();
 	bool					StageIsDayWithPool();
