@@ -2759,7 +2759,7 @@ void Plant::UpdateTallnut(int theAttackTicks)
 		if (aCol < 0 || aCol >= MAX_GRID_SIZE_X || std::abs(aCol - mPlantCol) > 1)
 			continue;
 		const bool aMelee = aZombie->mRow == mRow && (aCol == mPlantCol || aCol == mPlantCol + 1);
-		aZombie->TakeDamage(DamageWithScaredyPulse(aMelee ? 40 : 20), 0U);
+		aZombie->TakeDamage(DamageWithScaredyPulse(aMelee ? 100 : 50), 0U);
 	}
 }
 
@@ -4308,7 +4308,7 @@ void Plant::DrawTallnutOrbit(Graphics* g, float theHeightOffset)
 		return;
 	for (int i = 0; i < 3; ++i)
 	{
-		const float anAngle = (mBoard->mMainCounter % 360 + i * 120) * (2.0f * PI / 360.0f);
+		const float anAngle = (mBoard->mMainCounter % 144 + i * 48) * (2.0f * PI / 144.0f);
 		Graphics aNut(*g);
 		aNut.mScaleX *= 0.5f;
 		aNut.mScaleY *= 0.5f;

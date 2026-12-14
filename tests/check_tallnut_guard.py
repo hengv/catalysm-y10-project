@@ -137,7 +137,7 @@ int main() {
         Plant::draws.clear(); protector.DrawTallnutOrbit(&graphics,0);
         assert(recipient.mPlantHealth == (active ? 300 : 260));
         assert(protector.mPlantHealth == (active ? 7960 : 8000));
-        assert(enemy.damage == (active ? 40 : 0));
+        assert(enemy.damage == (active ? 100 : 0));
         assert(Plant::draws.size() == (active ? 3 : 0));
     }
     Plant::draws.clear();
@@ -200,7 +200,7 @@ int main() {
             const bool inRange = z.mRow >= 1 && z.mRow <= 3 && z.col >= 3 && z.col <= 5;
             const bool melee = z.mRow == 2 && (z.col == 4 || z.col == 5);
             assert(z.hits == (inRange ? 100 : 0));
-            assert(z.damage == (inRange ? (melee ? 4000 : 2000) * (boosted ? 2 : 1) : 0));
+            assert(z.damage == (inRange ? (melee ? 10000 : 5000) * (boosted ? 2 : 1) : 0));
         }
     }
     for (int invalid = 0; invalid < 8; ++invalid) {
@@ -229,11 +229,17 @@ int main() {
     assert(Plant::draws.size() == 3 && graphics.mScaleX == 1 && graphics.mScaleY == 1);
     const auto first = Plant::draws;
     for (auto draw : first) assert(draw.scaleX == 0.5f && draw.scaleY == 0.5f);
-    Plant::draws.clear(); resumed.mMainCounter = 90; saved.DrawTallnutOrbit(&graphics,7);
-    assert(Plant::draws.size() == 3 && std::abs(Plant::draws[0].x - first[0].x) > 10);
+    Plant::draws.clear(); resumed.mMainCounter = 36; saved.DrawTallnutOrbit(&graphics,7);
+    assert(Plant::draws.size() == 3);
+    assert(std::abs(Plant::draws[0].x-20) < 0.001f && std::abs(Plant::draws[0].y-92) < 0.001f);
+    Plant::draws.clear(); resumed.mMainCounter = 144; saved.DrawTallnutOrbit(&graphics,7);
+    for (int i=0;i<3;++i) {
+        assert(std::abs(Plant::draws[i].x-first[i].x) < 0.001f);
+        assert(std::abs(Plant::draws[i].y-first[i].y) < 0.001f);
+    }
     Plant::draws.clear(); saved.mDead = true; saved.DrawTallnutOrbit(&graphics,7);
     assert(Plant::draws.empty());
-    std::cout << "Passed: real Adventure/minigame activation and unsupported-mode exclusions; centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; Peashooter DPS to every nearby target, doubled only on own/front tiles, amplification, saved cooldown and three rotating normal Wall-nuts.\n";
+    std::cout << "Passed: real Adventure/minigame activation and unsupported-mode exclusions; centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; 2.5x previous DPS to every nearby target, doubled only on own/front tiles, amplification, saved cooldown and three normal Wall-nuts orbiting 2.5x faster with a 144-tick period.\n";
 }
 """
 

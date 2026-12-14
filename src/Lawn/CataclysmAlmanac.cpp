@@ -33,7 +33,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_JALAPENO: return "Single-use fire across its lane. Clears the lane's ice and ladders; normal targeting and fire-resistance rules apply.";
     case SEED_SPIKEWEED: return "Damages grounded enemies walking over it and punctures vehicles. Cannot be eaten; is sacrificed when destroying a vehicle.";
     case SEED_TORCHWOOD: return "Thaws frozen peas; ignites normal peas for double direct damage. Threepeater, Repeater and straight Gatling fire peas deal 60 direct damage; angled Gatling fire peas deal 30. All use normal fire-pea splash without piercing. Clears nearby fog, protecting plants in the cleared area from fog damage.";
-    case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Absorbs normal HP damage for plants in its centered 3x3 area. Overlapping protection uses only the nearest Tall-nut; excess damage spills through when it dies. Crushing, instant removal and self-costs bypass protection. Three normal Wall-nuts orbit it, damaging every hostile zombie in the centered 3x3 at Peashooter DPS, including flying, submerged and underground enemies. Damage doubles on its own tile and the tile directly ahead in its lane. Armor and immunity still apply.";
+    case SEED_TALLNUT: return "Blocks grounded zombies and ordinary vaults. Absorbs normal HP damage for plants in its centered 3x3 area. Overlapping protection uses only the nearest Tall-nut; excess damage spills through when it dies. Crushing, instant removal and self-costs bypass protection. Three normal Wall-nuts orbit it once every 1.44 seconds, damaging every hostile zombie in the centered 3x3 at 2.5x Peashooter DPS, including flying, submerged and underground enemies. Damage doubles on its own tile and the tile directly ahead in its lane. Armor and immunity still apply.";
     case SEED_SEASHROOM: return "Costs 50 sun and immediately credits 350 sun when planted, including Imitater copies. Recharges in 50 seconds. Keeps its water-only short-range spores and daytime sleep.";
     case SEED_PLANTERN: return "Costs 125 sun. Ready immediately at level start, including Imitater copies; normal recharge after planting is unchanged. While active, clears fog across the entire field in Adventure and minigames, protecting all plants from fog damage. Fog returns after the last active Plantern is removed. Support plant with no attack.";
     case SEED_CACTUS: return "Shoots spikes down its lane and extends to target flying Balloons.";
@@ -107,8 +107,8 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     case SEED_TALLNUT:
     {
         const double aPeriod = GetPlantDefinition(SEED_PEASHOOTER).mLaunchRate - 7.0;
-        aDamage = "20 per target; 40 on own/front tiles";
-        aDPS = std::format("~{:.1f} per target; ~{:.1f} in melee", 2000 / aPeriod, 4000 / aPeriod);
+        aDamage = "50 per target; 100 on own/front tiles";
+        aDPS = std::format("~{:.1f} per target; ~{:.1f} in melee", 5000 / aPeriod, 10000 / aPeriod);
         aCadence = std::format("Orbit pulse: {:.2f} s\n", aPeriod / 100);
         break;
     }
