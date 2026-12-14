@@ -48,6 +48,7 @@ enum class ParticleEffect { PARTICLE_DOOM, PARTICLE_POWIE };
 enum class FoleyType { FOLEY_CHERRYBOMB, FOLEY_JUICY };
 constexpr int SOUND_DOOMSHROOM = 1;
 constexpr int DAMAGE_SUPPRESSES_BUCKET_SPLIT = 6;
+constexpr int DAMAGE_INSTANT_USE_PLANT = 8;
 
 struct CutScene { bool ShouldRunUpsellBoard() { return false; } };
 struct Plant;
@@ -66,7 +67,7 @@ struct Board {
         int rows, bool burn, int, unsigned flags, int damage) {
         assert(burn && damage == 1800);
         assert(radius ? (*radius == 115 && rows == 1) : rows == 3);
-        assert(flags == (1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT));
+        assert(flags == ((1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT) | (1U << DAMAGE_INSTANT_USE_PLANT)));
         ++blasts;
         return 1;
     }

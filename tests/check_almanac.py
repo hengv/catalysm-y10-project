@@ -219,9 +219,13 @@ int main() {
     assert(std::abs(DPS(SEED_STARFRUIT) - 3400 / 143.0) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "1800 per zombie in a 1x3 blast");
     auto jack = Cataclysm::ZombieAlmanacDescription(ZOMBIE_JACK_IN_THE_BOX);
-    Has(jack, "one life"); Has(jack, "permanent death"); Has(jack, "155 for Doom Box");
+    Has(jack, "one life"); Has(jack, "permanent death"); Has(jack, "90-pixel plant blast");
     Has(jack, "no orbiting life boxes"); Has(jack, "entire ordinary collapsing death animation");
-    Has(jack, "never revives or starts a countdown bomb");
+    Has(jack, "never revive or start a countdown bomb");
+    Has(jack, "Doom Box (15%)"); Has(jack, "three lives with orbiting boxes");
+    Has(jack, "five-second countdown bomb"); Has(jack, "centered 5x5 final blast");
+    Has(jack, "Lethal instant-use plant hits permanently kill Doom Box");
+    Has(jack, "Nonlethal instant-use hits do not affect later deaths");
     Has(jack, "Plant contact and random fuses never trigger explosions");
     Has(Cataclysm::PlantAlmanacDescription(SEED_REPEATER), "30 per pea; 2 peas / burst");
     assert(std::abs(DPS(SEED_REPEATER) - 60 / 1.43) < 0.06);

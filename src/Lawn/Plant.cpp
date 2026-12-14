@@ -1288,7 +1288,7 @@ void Plant::KillTangleKelpTargets()
 	{
 		Zombie* aZombie = mBoard->ZombieTryToGet(aTarget);
 		if (aZombie && !aZombie->IsDeadOrDying() && aZombie->CataclysmDamageReductionPercent() < 100)
-			aZombie->DieWithLoot();
+			aZombie->DieWithLoot(1U << DAMAGE_INSTANT_USE_PLANT);
 	}
 	mTargetZombieID = ZOMBIEID_NULL;
 	for (ZombieID& aTarget : mKelpExtraTargetIDs)
@@ -1495,7 +1495,7 @@ void Plant::DoSquashDamage()
 		if (aAftershockHit)
 			aZombie->HitIceTrap(400);
 		if (aDirectHit)
-			aZombie->TakeDamage(DamageWithScaredyPulse(1800), 18U);
+			aZombie->TakeDamage(DamageWithScaredyPulse(1800), 18U | (1U << DAMAGE_INSTANT_USE_PLANT));
 	}
 }
 
@@ -2579,7 +2579,7 @@ void Plant::UpdateBowling()
 			mApp->PlaySample(SOUND_BOWLINGIMPACT2);
 
 			int aDamageRangeFlags = GetDamageRangeFlags(PlantWeapon::WEAPON_PRIMARY) | 32U;
-			mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, 90, 1, true, aDamageRangeFlags, 18U, DamageWithScaredyPulse(1800));
+			mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, 90, 1, true, aDamageRangeFlags, 18U | (1U << DAMAGE_INSTANT_USE_PLANT), DamageWithScaredyPulse(1800));
 			mApp->AddPvzpParticle(aPosX, aPosY, static_cast<int>(RenderLayer::RENDER_LAYER_TOP), ParticleEffect::PARTICLE_POWIE);
 			mBoard->ShakeBoard(3, -4);
 
@@ -4628,7 +4628,7 @@ void Plant::BurnRow(int theRow)
 		if ((aZombie->mZombieType == ZombieType::ZOMBIE_BOSS || aZombie->mRow == theRow) && aZombie->EffectedByDamage(aDamageRangeFlags))
 		{
 			aZombie->RemoveColdEffects();
-			aZombie->ApplyBurn(DamageWithScaredyPulse(1800));
+			aZombie->ApplyBurn(DamageWithScaredyPulse(1800), 18U | (1U << DAMAGE_INSTANT_USE_PLANT));
 		}
 	}
 
@@ -4663,7 +4663,7 @@ void Plant::BlowAwayFliers()
 			if (aRect.mX < BOARD_WIDTH && aRect.mX + aRect.mWidth > 0)
 			{
 				aZombie->ApplyBloverGust();
-				aZombie->TakeDamage(DamageWithScaredyPulse(80), 1U << DAMAGE_BYPASSES_BALLOON);
+				aZombie->TakeDamage(DamageWithScaredyPulse(80), (1U << DAMAGE_BYPASSES_BALLOON) | (1U << DAMAGE_INSTANT_USE_PLANT));
 			}
 		}
 		if (!aZombie->IsDeadOrDying())
@@ -4716,7 +4716,7 @@ void Plant::DoSpecial()
 		mApp->PlayFoley(FoleyType::FOLEY_JUICY);
 
 		const bool aWiderBlast = Cataclysm::PlantTuningFor(mBoard, mSeedType) != nullptr;
-		if (mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, aWiderBlast ? 140 : 115, 1, true, aDamageRangeFlags, 1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT, DamageWithScaredyPulse(1800)) >= 10)
+		if (mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, aWiderBlast ? 140 : 115, 1, true, aDamageRangeFlags, (1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT) | (1U << DAMAGE_INSTANT_USE_PLANT), DamageWithScaredyPulse(1800)) >= 10)
 			ReportAchievement::GiveAchievement(mApp, Explodonator, true);
 
 		mApp->AddPvzpParticle(aPosX, aPosY, static_cast<int>(RenderLayer::RENDER_LAYER_TOP), ParticleEffect::PARTICLE_POWIE);
@@ -4729,7 +4729,7 @@ void Plant::DoSpecial()
 	{
 		mApp->PlaySample(SOUND_DOOMSHROOM);
 
-		mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, std::nullopt, 3, true, aDamageRangeFlags, 1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT, DamageWithScaredyPulse(1800));
+		mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, std::nullopt, 3, true, aDamageRangeFlags, (1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT) | (1U << DAMAGE_INSTANT_USE_PLANT), DamageWithScaredyPulse(1800));
 		KillAllPlantsNearDoom();
 
 		mApp->AddPvzpParticle(aPosX, aPosY, static_cast<int>(RenderLayer::RENDER_LAYER_TOP), ParticleEffect::PARTICLE_DOOM);
@@ -4789,14 +4789,14 @@ void Plant::DoSpecial()
 					continue;
 				if (!IsInPotatoMineRange(aZombie))
 					continue;
-				aZombie->TakeDamage(DamageWithScaredyPulse(1800), 18U);
+				aZombie->TakeDamage(DamageWithScaredyPulse(1800), 18U | (1U << DAMAGE_INSTANT_USE_PLANT));
 				++aHits;
 			}
 		}
 		else
 		{
 			const int aRadius = Cataclysm::PlantTuningFor(mBoard, mSeedType) ? 80 : 60;
-			aHits = mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, aRadius, 0, false, aDamageRangeFlags, 18U, DamageWithScaredyPulse(1800));
+			aHits = mBoard->KillAllZombiesInRadius(mRow, aPosX, aPosY, aRadius, 0, false, aDamageRangeFlags, 18U | (1U << DAMAGE_INSTANT_USE_PLANT), DamageWithScaredyPulse(1800));
 		}
 		if (aHits > 0)
 			ReportAchievement::GiveAchievement(mApp, Spudow, true);

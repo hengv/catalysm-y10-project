@@ -111,7 +111,8 @@ struct Zombie {
     Rect GetZombieRect() { return {static_cast<int>(x), 200, 40, 100}; }
     float ZombieTargetLeadX(float time) { return x + 20 - speed * time; }
     void TakeDamage(int damage, unsigned flags) {
-        assert(flags == 18U || flags == (1U | (1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT)));
+        assert(flags == (18U | (1U << DAMAGE_INSTANT_USE_PLANT)) ||
+            flags == (1U | (1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT) | (1U << DAMAGE_INSTANT_USE_PLANT)));
         lastDamageFlags = flags;
         health -= damage; ++hits;
     }

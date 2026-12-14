@@ -9859,7 +9859,7 @@ int Board::KillAllZombiesInRadius(int theRow, int theX, int theY, std::optional<
 		}
 
 		if (theBurn)
-			aZombie->ApplyBurn(theDamage);
+			aZombie->ApplyBurn(theDamage, 18U | (theDamageFlags & (1U << DAMAGE_INSTANT_USE_PLANT)));
 		else
 			aZombie->TakeDamage(theDamage, theDamageFlags);
 

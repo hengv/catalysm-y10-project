@@ -137,12 +137,16 @@ int main() {
         for (ZombieType type : {ZOMBIE_NORMAL, ZOMBIE_TRAFFIC_CONE, ZOMBIE_POLEVAULTER,
                                ZOMBIE_PAIL, ZOMBIE_NEWSPAPER, ZOMBIE_DOOR, ZOMBIE_FOOTBALL,
                                ZOMBIE_DANCER, ZOMBIE_ZAMBONI, ZOMBIE_BOBSLED, ZOMBIE_DOLPHIN_RIDER,
-                               ZOMBIE_BALLOON, ZOMBIE_BUNGEE, ZOMBIE_LADDER, ZOMBIE_GARGANTUAR, ZOMBIE_IMP}) {
+                               ZOMBIE_JACK_IN_THE_BOX, ZOMBIE_BALLOON, ZOMBIE_BUNGEE, ZOMBIE_LADDER, ZOMBIE_GARGANTUAR, ZOMBIE_IMP}) {
             assert(Cataclysm::VariantAllowed(&board, type));
             nextRoll = 0;
             assert(Cataclysm::RollVariant(board, type).variant);
             nextRoll = 99;
             assert(!Cataclysm::RollVariant(board, type).variant);
+        }
+        for(int roll=0;roll<100;++roll) {
+            nextRoll=roll;
+            assert(Cataclysm::RollVariant(board,ZOMBIE_JACK_IN_THE_BOX).variant==(roll<15));
         }
         nextRoll = 20;
         assert(Cataclysm::RollVariant(board, ZOMBIE_TRAFFIC_CONE).role == CataclysmZombieRole::CONE_THROWER);
@@ -231,13 +235,21 @@ int main() {
     assert(board.mSunMoney == 475);
     app.mGameMode = GAMEMODE_ADVENTURE; board.mLevel = 1;
     assert(!Cataclysm::VariantAllowed(&board, ZOMBIE_NORMAL));
+    assert(!Cataclysm::VariantAllowed(&board, ZOMBIE_JACK_IN_THE_BOX));
+    board.mLevel = 2; assert(!Cataclysm::VariantAllowed(&board, ZOMBIE_JACK_IN_THE_BOX));
     board.mLevel = 3; assert(Cataclysm::VariantAllowed(&board, ZOMBIE_TRAFFIC_CONE));
+    assert(Cataclysm::VariantAllowed(&board, ZOMBIE_JACK_IN_THE_BOX));
+    for(int roll=0;roll<100;++roll) {
+        nextRoll=roll;
+        assert(Cataclysm::RollVariant(board,ZOMBIE_JACK_IN_THE_BOX).variant==(roll<15));
+    }
     assert(!Cataclysm::VariantAllowed(&board, ZOMBIE_NORMAL));
     board.mLevel = 24; assert(!Cataclysm::VariantAllowed(&board, ZOMBIE_PAIL));
     app.mGameMode = GAMEMODE_VASEBREAKER_VERSUS;
     Zombie versus{&app, &board};
     assert(!versus.HasOpeningSlow() && Cataclysm::ForBoard(&board).number == 1);
     assert(Cataclysm::VariantAllowed(&board, ZOMBIE_PAIL));
+    assert(Cataclysm::VariantAllowed(&board, ZOMBIE_JACK_IN_THE_BOX));
     std::cout << "Passed: all minigame IDs activate Adventure plant tuning, variants, health, speeds, "
                  "sun values, 8x wave budgets, opening slow and wave graves/breaches at level zero; "
                  "terrain worlds selected correctly; progression and non-minigame modes preserved.\n";

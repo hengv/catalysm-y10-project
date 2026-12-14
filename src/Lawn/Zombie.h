@@ -179,7 +179,7 @@ public:
 	bool                            mCataclysmDolphinEnteredPool = false;
 	int32_t                         mCataclysmJackDeaths = 0;
 	int32_t                         mCataclysmJackCountdown = 0;
-	int32_t                         mCataclysmJackDeathAnimation = 0; // 1: death blast, 2: legacy final blast, 3: defused.
+	int32_t                         mCataclysmJackDeathAnimation = 0; // 1: normal blast (Doom Box revives), 2: final blast, 3: defused.
 	bool                            mCataclysmJackExploding = false;
 
 public:
@@ -193,7 +193,7 @@ public:
 	void                            EatPlant(Plant* thePlant);
 	void                            Update();
 	void                            DieNoLoot();
-	void                 DieWithLoot();
+	void                 DieWithLoot(unsigned int theDamageFlags = 0);
 	void                            Draw(Graphics* g);
 //  void                            DrawZombie(Graphics* g, const ZombieDrawPosition& theDrawPos);
 //  void                            DrawZombieWithParts(Graphics* g, const ZombieDrawPosition& theDrawPos);
@@ -205,10 +205,11 @@ public:
 	void                            ApplyChill(bool theIsIceTrap, int theDuration = 0);
 	void                            ApplyBloverGust();
 	bool                            HasCataclysmJackDeathBlast() const;
-	bool                            TryCataclysmJackDeath();
+	bool                            TryCataclysmJackDeath(unsigned int theDamageFlags = 0);
 	void                            StartCataclysmJackDeathAnimation(int theAnimation);
 	void                            ExplodeCataclysmJack(bool theFinalBlast);
 	bool                            UpdateCataclysmJackCountdown();
+	void                            DrawCataclysmJackLives(Graphics* g);
 	void                            UpdateZombieBungee();
 	void                            BungeeLanding();
 	bool                            EffectedByDamage(unsigned int theDamageRangeFlags);
@@ -311,7 +312,7 @@ public:
 	bool                            UpdateCataclysmFlight();
 	bool                            RaiseCataclysmGrave(int theCol);
 	int                             GetBodyDamageIndex();
-	void                            ApplyBurn(int theDamage = 1800);
+	void                            ApplyBurn(int theDamage = 1800, unsigned int theDamageFlags = 18U);
 	void                            UpdateBurn();
 	bool                            ZombieNotWalking();
 	Zombie*                         FindZombieTarget();

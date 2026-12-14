@@ -170,7 +170,9 @@ struct Zombie {
     void PoolSplash(bool) {}
     Reanimation* AddAttachedReanim(float, float, ReanimationType) { ++vines; return &mApp->reanim; }
     void DragUnder() { ++drags; }
-    void DieWithLoot() { ++kills; mDead = true; }
+    void DieWithLoot(unsigned flags) {
+        assert(flags == (1U << DAMAGE_INSTANT_USE_PLANT)); ++kills; mDead = true;
+    }
 };
 namespace Cataclysm {
 const PlantTuning* PlantTuningFor(const Board*, SeedType) { return nullptr; }

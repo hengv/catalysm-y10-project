@@ -164,7 +164,7 @@ struct Zombie {
     int TakeHelmDamage(int damage, unsigned) { return damage; }
     void TakeBodyDamage(int damage, unsigned) { mBodyHealth -= damage; }
     void TakeDamage(int, unsigned);
-    void ApplyBurn(int);
+    void ApplyBurn(int,unsigned = 18U);
     bool EffectedByDamage(unsigned);
     int CataclysmDamageReductionPercent();
     void TestStats();

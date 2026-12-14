@@ -47,7 +47,7 @@ constexpr std::array ACTIVE_PLANT_MODS{SEED_SNOWPEA, SEED_CHOMPER, SEED_REPEATER
 constexpr std::array ADVENTURE_VARIANTS{ZOMBIE_NORMAL, ZOMBIE_TRAFFIC_CONE, ZOMBIE_POLEVAULTER,
     ZOMBIE_PAIL, ZOMBIE_NEWSPAPER, ZOMBIE_DOOR,
     ZOMBIE_FOOTBALL, ZOMBIE_DANCER, ZOMBIE_ZAMBONI, ZOMBIE_BOBSLED, ZOMBIE_DOLPHIN_RIDER,
-    ZOMBIE_BALLOON, ZOMBIE_BUNGEE, ZOMBIE_LADDER, ZOMBIE_GARGANTUAR, ZOMBIE_IMP};
+    ZOMBIE_JACK_IN_THE_BOX, ZOMBIE_BALLOON, ZOMBIE_BUNGEE, ZOMBIE_LADDER, ZOMBIE_GARGANTUAR, ZOMBIE_IMP};
 
 // Times are in centiseconds. Zero health or launch rate uses the stock value.
 constexpr auto PLANTS = [] {
@@ -117,7 +117,7 @@ constexpr Variant VARIANTS[] = {
     {ZOMBIE_SNORKEL, "Riptide", "A blue Snorkel Zombie moves twice as fast and has 50% more body health. It bites twice as hard when it surfaces.", 85, 143, 255, 150, 100, 200, 200},
     {ZOMBIE_DOLPHIN_RIDER, "Golden Dolphin", "Has 1,000 health, moves at 1.5x vanilla speed and bites at 1.2x its normal rate. Its four-tile jump crushes all plants it passes over, including plants on its landing tile.", 255, 225, 124},
     {ZOMBIE_ZAMBONI, "Black Ice", "A dark-blue Zomboni with a Threepeater for its driver's head and 2,000 health. Moves at 8 times vanilla speed and randomly switches to a legal adjacent lane every second, including water lanes. Can spawn and drive in water. After crushing in column 3, dies and releases four regular Screen Door Zombies on adjacent tiles regardless of the level roster. Still lays ice; the Threepeater head is cosmetic.", 64, 105, 190, 200},
-    {ZOMBIE_JACK_IN_THE_BOX, "Doom Box", "An amber single-life Jack-in-the-Box. No contact or random-fuse explosions. Its first lethal hit finishes the full collapsing death animation before a 155-pixel plant blast and permanent death. It never revives or starts a countdown bomb.", 255, 177, 58, 130},
+    {ZOMBIE_JACK_IN_THE_BOX, "Doom Box", "An amber three-life Jack-in-the-Box with orbiting life boxes. The first two lethal hits finish the full collapsing death animation before a 155-pixel plant blast and full-health revival without loot. The third lethal hit starts a stationary full-health five-second bomb: kill it again to defuse it, or it finishes collapsing before a centered 5x5 explosion. Lethal instant-use plant hits end all lives and defuse it without a blast. No contact or random-fuse explosions.", 255, 177, 58, 130},
     {ZOMBIE_BALLOON, "Enraged Balloon", "Moves at 8.5 times vanilla speed and crushes plants on every tile it flies over. Losing its balloon ends the crushing.", 255, 75, 90},
     {ZOMBIE_DIGGER, "Tunnel King", "An ochre Digger tunnels twice as fast. It has 50% more body health and bites twice as hard after climbing out.", 234, 175, 91, 150, 100, 200, 200},
     {ZOMBIE_POGO, "Ricochet", "A mint Pogo Zombie moves 80% faster and has 50% more body health. Tall-nut and Magnet-shroom still counter its pogo stick.", 104, 255, 174, 150, 100, 180},

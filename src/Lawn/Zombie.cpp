@@ -5560,7 +5560,7 @@ void Zombie::AnimateChewSound()
 			mApp->PlayFoley(FoleyType::FOLEY_FLOOP);
 			aPlant->Die();
 
-			DieWithLoot();
+			DieWithLoot(1U << DAMAGE_INSTANT_USE_PLANT);
 		}
 		else if (aPlant->mSeedType == SeedType::SEED_GARLIC)
 		{
@@ -7196,6 +7196,7 @@ void Zombie::Draw(Graphics* g)
 	}
 
 	g->ClearClipRect();
+	DrawCataclysmJackLives(g);
 	if (mCataclysmJackCountdown > 0)
 	{
 		Graphics aTimer(*g);
@@ -8236,9 +8237,9 @@ void Zombie::DropLoot()
 	}
 }
 
-void Zombie::DieWithLoot()
+void Zombie::DieWithLoot(unsigned int theDamageFlags)
 {
-	if (TryCataclysmJackDeath())
+	if (TryCataclysmJackDeath(theDamageFlags))
 		return;
 	ReleaseCataclysmReinforcements();
 	DieNoLoot();
@@ -8768,7 +8769,7 @@ void Zombie::TakeBodyDamage(int theDamage, unsigned int theDamageFlags)
 	int aBodyHealthOrigin = mBodyHealth;
 	int aDamageIndexBeforeDamage = GetBodyDamageIndex();
 	mBodyHealth -= theDamage;
-	if (mBodyHealth <= 0 && TryCataclysmJackDeath())
+	if (mBodyHealth <= 0 && TryCataclysmJackDeath(theDamageFlags))
 		return;
 	int aDamageIndexAfterDamage = GetBodyDamageIndex();
 	if (mZombieType == ZombieType::ZOMBIE_ZAMBONI)
@@ -9387,7 +9388,7 @@ void Zombie::HitIceTrap(int theDuration)
 	}
 
 	if (theDuration <= 0)
-		TakeDamage(20, 1U | (1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT));
+		TakeDamage(20, 1U | (1U << DAMAGE_SUPPRESSES_BUCKET_SPLIT) | (1U << DAMAGE_INSTANT_USE_PLANT));
 	UpdateAnimSpeed();
 }
 
@@ -9621,11 +9622,11 @@ void Zombie::RemoveColdEffects()
 	}
 }
 
-void Zombie::ApplyBurn(int theDamage)
+void Zombie::ApplyBurn(int theDamage, unsigned int theDamageFlags)
 {
 	if (HasCataclysmJackDeathBlast())
 	{
-		TakeDamage(theDamage, 18U);
+		TakeDamage(theDamage, theDamageFlags);
 		return;
 	}
 	if (CataclysmDamageReductionPercent() > 0)
@@ -9878,7 +9879,7 @@ void Zombie::ReanimShowTrack(const char* theTrackName, int theRenderGroup)
 
 void Zombie::PlayDeathAnim(unsigned int theDamageFlags)
 {
-	if (TryCataclysmJackDeath())
+	if (TryCataclysmJackDeath(theDamageFlags))
 		return;
 	if (mZombiePhase == ZombiePhase::PHASE_ZOMBIE_DYING || mZombiePhase == ZombiePhase::PHASE_ZOMBIE_BURNED || mZombiePhase == ZombiePhase::PHASE_ZOMBIE_MOWERED)
 		return;
