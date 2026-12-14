@@ -14,6 +14,7 @@ projectile = (root / "src/Lawn/Projectile.cpp").read_text()
 projectile_header = (root / "src/Lawn/Projectile.h").read_text()
 save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
 tuning = (root / "src/Lawn/Cataclysm.cpp").read_text()
+zombie_source = (root / "src/Lawn/Zombie.cpp").read_text()
 
 
 def block(text, marker):
@@ -41,12 +42,14 @@ snow_tuning = next(line.split("=", 1)[1].strip() for line in tuning.splitlines()
 impact = block(projectile, "void Projectile::DoImpact(")
 impact_body = impact[impact.index("\tif ((mDamageRangeFlags & CATACLYSM_THREEPEATER)"):
                      impact.index("\n\tfloat aLastPosX")]
-star_impact = block(impact, "if (theZombie && IsCataclysmPiercingStar())")
+star_impact = block(impact, "if (theZombie && (IsCataclysmPiercingStar()")
 save_tail = block(save, "static void SyncPlantTailPortable(")
 gatling_save = save_tail[save_tail.rfind("\tif (!theContext.mReading", 0,
                                       save_tail.index("thePlant.mGatlingFireTicks")):-1]
 projectile_save = block(save, "static void SyncProjectileTailPortable(")
 projectile_save = projectile_save[projectile_save.index("\tif (!theContext.mReading"):-1]
+balloon_save_start = save.rfind("\tif (!theContext.mReading", 0, save.index("theZombie.mCataclysmCactusBalloonHits"))
+balloon_save = block(save[balloon_save_start:], "if (!theContext.mReading")
 assert "DrawGatlingSpeedMeter(g, aOffsetY);" in block(plant, "void Plant::Draw(")
 definition = next(line for line in plant.splitlines() if ".mSeedType = SeedType::SEED_GATLINGPEA," in line)
 assert ".mSeedCost = 325," in definition and ".mRefreshTime = 5000," in definition
@@ -79,6 +82,7 @@ void SetBit(unsigned& flags, int bit, bool enabled) {
     if (enabled) flags |= 1U << bit;
     else flags &= ~(1U << bit);
 }
+bool TestBit(unsigned flags, int bit) { return (flags & (1U << bit)) != 0; }
 struct Color {
     Color(int = 0, int = 0, int = 0, int = 255) {}
     static const Color White;
@@ -100,9 +104,13 @@ struct Coin {
     int mCoinAge = 0;
 };
 struct Zombie {
+    Board* mBoard = nullptr;
     bool mDead = false, eligible = true, cold = true, fireResistant = false;
     bool mOnHighGround = false, immuneAfterHit = false;
     int mX = 0, mY = 0, mRow = 2, health = 1000, hits = 0, generation = 1;
+    int mFlyingHealth = 20, mJustGotShotCounter = 0, mCataclysmCactusBalloonHits = 0;
+    int TakeFlyingDamage(int,unsigned);
+    void LandFlyer(unsigned) { mZombiePhase=PHASE_BALLOON_POPPING; }
     std::vector<int> damage;
     std::vector<unsigned> flags;
     ZombieType mZombieType = ZOMBIE_NORMAL;
@@ -111,8 +119,11 @@ struct Zombie {
     Rect GetZombieRect() { return {mX,0,20,20}; }
     unsigned lastDamageFlags = 0;
     void TakeDamage(int amount, unsigned flags) {
-        lastDamageFlags = flags; health -= amount; ++hits;
+        lastDamageFlags = flags; ++hits;
         damage.push_back(amount); this->flags.push_back(flags);
+        if(mZombiePhase==PHASE_BALLOON_FLYING && !TestBit(flags,DAMAGE_BYPASSES_BALLOON))
+            amount=TakeFlyingDamage(amount,flags);
+        health-=amount;
         if (immuneAfterHit) eligible = false;
     }
     bool IsDeadOrDying() { return mDead || health <= 0; }
@@ -168,6 +179,7 @@ int Rand(int count) { return std::min(randomOffset, count - 1); }
 }
 int Rand(int count) { return Sexy::Rand(count); }
 namespace Cataclysm {
+bool HasZombieAbilities(const Board* board) { return board && board->world!=0; }
 const World& ForBoard(const Board* board) {
     static World world{};
     world.number = board->world;
@@ -183,6 +195,7 @@ const PlantTuning* PlantTuningFor(const Board* board, SeedType seed) {
 bool IsDay(const Board*) { return false; }
 """ + block(tuning, "int ScaredyPulseDamage(") + block(tuning, "int PlantDamage(") + r"""
 }
+""" + block(zombie_source, "int Zombie::TakeFlyingDamage(") + r"""
 """ + block(projectile_header, "class ProjectileDefinition") + ";\n" + block(projectile, "constinit const ProjectileDefinition gProjectileDefinition[]") + r""";
 struct Projectile {
 """ + "\n".join(line for line in projectile_header.splitlines() if "static constexpr int CATACLYSM_" in line) + r"""
@@ -207,6 +220,7 @@ struct Projectile {
     Rect GetProjectileRect() { return {static_cast<int>(mPosX),0,100,20}; }
     Zombie* FindCollisionTarget();
     bool IsCataclysmPiercingStar() const;
+    bool IsCataclysmPiercingCactus() const;
     void CheckForCollision();
     bool CantHitHighGround();
     Plant* FindCollisionTargetPlant() { return nullptr; }
@@ -233,7 +247,8 @@ Projectile* Board::AddProjectile(int x, int y, int order, int row, ProjectileTyp
     return &pea;
 }
 """ + "\n".join(block(projectile, marker) for marker in (
-    "bool Projectile::IsCataclysmPiercingStar() const", "bool Projectile::CantHitHighGround()",
+    "bool Projectile::IsCataclysmPiercingStar() const", "bool Projectile::IsCataclysmPiercingCactus() const",
+    "bool Projectile::CantHitHighGround()",
     "Zombie* Projectile::FindCollisionTarget()", "bool Projectile::IsSplashDamage(",
     "unsigned int Projectile::GetDamageFlags(", "bool Projectile::IsZombieHitBySplash(",
     "const ProjectileDefinition& Projectile::GetProjectileDef()", "void Projectile::DoSplashDamage(")) + r"""
@@ -316,6 +331,9 @@ struct PortableSaveContext {
         if (!mReading) { output.push_back(value); return; }
         assert(!reader.AtEnd()); value = reader.values.front(); reader.values.pop_front();
     }
+    void SyncInt32(int& value) {
+        uint32_t bits=static_cast<uint32_t>(value); SyncUInt32(bits); value=static_cast<int>(bits);
+    }
 };
 void SyncGatling(PortableSaveContext& theContext, Plant& thePlant) {
 """ + gatling_save + r"""
@@ -327,6 +345,9 @@ void SyncEnumU32(PortableSaveContext& context, int& id) {
 }
 void SyncProjectileExtras(PortableSaveContext& theContext, Projectile& theProjectile) {
 """ + projectile_save + r"""
+}
+void SyncBalloonHits(PortableSaveContext& theContext, Zombie& theZombie) {
+""" + balloon_save + r"""
 }
 int main() {
     Board board; App app; Plant gun{&board, &app};
@@ -630,6 +651,67 @@ int main() {
     amplified.Hit(&boosted); assert(boosted.health == 730 && splash.health == 940);
     board.mCoins.clear();
 
+    for (bool boosted : {false,true}) for (auto weapon : {WEAPON_PRIMARY,WEAPON_SECONDARY}) {
+        board.mCoins=boosted?std::vector<Coin*>{&diamond}:std::vector<Coin*>{};
+        Plant cactus{&board,&app}; cactus.mSeedType=SEED_CACTUS;
+        cactus.Fire(nullptr,2,weapon);
+        Projectile shot=cactus.shots.front(); shot.mProjectileType=PROJECTILE_SPIKE;
+        assert(shot.IsCataclysmPiercingCactus() && shot.GetProjectileDef().mDamage==14);
+        Zombie first, second, third, fourth;
+        board.mZombies={&first}; shot.Hit(&first);
+        shot.Hit(&first); assert(first.hits==1 && !shot.mDead);
+        PortableSaveContext saved; saved.mReading=false; SyncProjectileExtras(saved,shot);
+        Projectile resumed{&board,&app}; resumed.mProjectileType=PROJECTILE_SPIKE;
+        resumed.mDamageRangeFlags=shot.mDamageRangeFlags;
+        PortableSaveContext loaded; loaded.reader.values=saved.output; SyncProjectileExtras(loaded,resumed);
+        assert(!loaded.mFailed && !resumed.mDead && resumed.FindCollisionTarget()==nullptr);
+        board.mZombies={&first,&second,&third,&fourth};
+        resumed.mPosY=200; resumed.mShadowY=220;
+        resumed.CheckForCollision();
+        assert(resumed.mDead && resumed.mStarHitZombieIDs.size()==3);
+        PortableSaveContext exhausted; exhausted.mReading=false; SyncProjectileExtras(exhausted,resumed);
+        Projectile exhaustedReload{&board,&app}; exhaustedReload.mProjectileType=PROJECTILE_SPIKE;
+        exhaustedReload.mDamageRangeFlags=resumed.mDamageRangeFlags;
+        PortableSaveContext reload; reload.reader.values=exhausted.output;
+        SyncProjectileExtras(reload,exhaustedReload);
+        assert(!reload.mFailed && exhaustedReload.mDead);
+        for(auto* z:{&first,&second,&third})
+            assert(z->hits==1 && z->health==1000-(boosted?28:14));
+        assert(fourth.hits==0);
+        Projectile cactusTerrain=cactus.shots.front(); cactusTerrain.mProjectileType=PROJECTILE_SPIKE;
+        cactusTerrain.Hit(nullptr); assert(cactusTerrain.mDead);
+        Zombie balloon; balloon.mBoard=&board; balloon.mZombieType=ZOMBIE_BALLOON;
+        balloon.mZombiePhase=PHASE_BALLOON_FLYING; board.mZombies={&balloon};
+        for(int hit=1;hit<=5;++hit) {
+            Projectile needle=cactus.shots.front(); needle.mProjectileType=PROJECTILE_SPIKE;
+            needle.Hit(&balloon); needle.Hit(&balloon);
+            assert(balloon.mCataclysmCactusBalloonHits==hit && balloon.health==1000);
+            assert(balloon.mZombiePhase==(hit<5?PHASE_BALLOON_FLYING:PHASE_BALLOON_POPPING));
+            if(hit==3) {
+                PortableSaveContext saveHits; saveHits.mReading=false; SyncBalloonHits(saveHits,balloon);
+                balloon.mCataclysmCactusBalloonHits=0;
+                PortableSaveContext loadHits; loadHits.reader.values=saveHits.output;
+                SyncBalloonHits(loadHits,balloon);
+                assert(!loadHits.mFailed && balloon.mCataclysmCactusBalloonHits==3);
+            }
+        }
+        Zombie cattailTarget; cattailTarget.mBoard=&board;
+        cattailTarget.mZombieType=ZOMBIE_BALLOON; cattailTarget.mZombiePhase=PHASE_BALLOON_FLYING;
+        board.mZombies={&cattailTarget};
+        Projectile cattail{&board,&app}; cattail.mProjectileType=PROJECTILE_SPIKE;
+        cattail.Hit(&cattailTarget);
+        assert(cattail.mDead && cattailTarget.mZombiePhase==PHASE_BALLOON_POPPING);
+        assert(cattailTarget.mCataclysmCactusBalloonHits==0 && cattail.GetProjectileDef().mDamage==20);
+    }
+    board.mCoins.clear();
+    {
+        Zombie legacy; PortableSaveContext old; SyncBalloonHits(old,legacy);
+        assert(!old.mFailed && legacy.mCataclysmCactusBalloonHits==0);
+        for(int invalid:{-1,6}) {
+            PortableSaveContext bad; bad.reader.values={static_cast<uint32_t>(invalid)};
+            SyncBalloonHits(bad,legacy); assert(bad.mFailed);
+        }
+    }
     for (float direction : {-3.33f, 0.0f, 2.88f}) {
         std::vector<Zombie> crowd(3);
         board.mZombies = {&crowd.front()};
@@ -764,7 +846,7 @@ int main() {
     draws.clear(); gun.onBoard = false; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.onBoard = true; gun.mSquished = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
-    std::cout << "Passed: Gatling fires six straight 30-damage and six angled 15-damage peas per burst, crosses lanes on five/six-lane lawns, leaves lawn edges; Torchwood deals 60 straight / 30 angled damage with normal fire splash; diamond doubles direct and splash damage once; two-shot Repeater unchanged; "
+    std::cout << "Passed: Cactus ground/anti-air spikes deal 14 damage and pierce two enemies without repeat hits; Balloon requires five Cactus hits even when boosted; Cattail unchanged; saved pierce and Balloon progress; Gatling fires six straight 30-damage and six angled 15-damage peas per burst, crosses lanes on five/six-lane lawns, leaves lawn edges; Torchwood deals 60 straight / 30 angled damage with normal fire splash; diamond doubles direct and splash damage once; two-shot Repeater unchanged; "
                  "60 Torchwood damage with normal fire splash, radius, armor flags, resistance and crowd cap for all three shooters; Snow Peas pierce once with save/load preserving remaining hits; Peashooter piercing preserved; "
                  "vanilla Gatling speed with or without a Twin Sunflower; "
                  "complete Repeater pairs across target loss, planting phases and save/reload; "

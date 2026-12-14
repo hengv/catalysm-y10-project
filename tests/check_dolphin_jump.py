@@ -132,7 +132,7 @@ struct Zombie {
     ShieldType mShieldType = SHIELDTYPE_NONE;
     HelmType mHelmType = HELMTYPE_NONE;
     int mBodyHealth = 500, mBodyMaxHealth = 500, mZombieAge = 0, mCataclysmGrantedDoorHealth = 0;
-    int burns = 0, mFlyingHealth = 20, mJustGotShotCounter = 0;
+    int burns = 0, mFlyingHealth = 20, mJustGotShotCounter = 0, mCataclysmCactusBalloonHits = 0;
     int mFromWave = 1, mCataclysmJumpStart = -1, mTargetCol = -1, mPhaseCounter = 0;
     int mRow = 3, mX = 615, mY = 335, mRenderOrder = 0, mBodyReanimID = 0, mYuckyFaceCounter = 0;
     float mPosX = 615, mAltitude = 0, mVelX = 0.5f, mOriginalAnimRate = 10, mScaleZombie = 1;

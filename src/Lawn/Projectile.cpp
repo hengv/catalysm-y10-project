@@ -265,6 +265,12 @@ bool Projectile::IsCataclysmPiercingStar() const
 	return mProjectileType == PROJECTILE_STAR && Cataclysm::ForBoard(mBoard).number != 0;
 }
 
+bool Projectile::IsCataclysmPiercingCactus() const
+{
+	return mProjectileType == PROJECTILE_SPIKE && (mDamageRangeFlags & CATACLYSM_CACTUS) != 0 &&
+		Cataclysm::ForBoard(mBoard).number != 0;
+}
+
 Zombie* Projectile::FindCollisionTarget()
 {
 	if (PeaAboutToHitTorchwood())  // a pea about to hit a torchwood skips zombie collision ("torchwood clip" trick)
@@ -273,12 +279,12 @@ Zombie* Projectile::FindCollisionTarget()
 	Rect aProjectileRect = GetProjectileRect();
 	Zombie* aBestZombie = nullptr;
 	int aMinX = 0;
-	const bool aPiercingStar = IsCataclysmPiercingStar();
+	const bool aPiercingProjectile = IsCataclysmPiercingStar() || IsCataclysmPiercingCactus();
 
 	for (Zombie* aZombie : mBoard->mZombies)
 	{
 		if (aZombie->mDead ||
-			(aPiercingStar && std::find(mStarHitZombieIDs.begin(), mStarHitZombieIDs.end(),
+			(aPiercingProjectile && std::find(mStarHitZombieIDs.begin(), mStarHitZombieIDs.end(),
 				static_cast<uint32_t>(mBoard->ZombieGetID(aZombie))) != mStarHitZombieIDs.end()) ||
 			((mDamageRangeFlags & CATACLYSM_PIERCED) != 0 &&
 			 (mBoard->ZombieGetID(aZombie) == mTargetZombieID || mBoard->ZombieGetID(aZombie) == mFirstPiercedZombieID)))
@@ -377,7 +383,7 @@ void Projectile::CheckForCollision()
 		return;
 	}
 
-	const bool aPiercingStar = IsCataclysmPiercingStar();
+	const bool aPiercingProjectile = IsCataclysmPiercingStar() || IsCataclysmPiercingCactus();
 	do
 	{
 		Zombie* aZombie = FindCollisionTarget();
@@ -390,7 +396,7 @@ void Projectile::CheckForCollision()
 
 		DoImpact(aZombie);
 	}
-	while (aPiercingStar && !mDead);
+	while (aPiercingProjectile && !mDead);
 }
 
 bool Projectile::CantHitHighGround()
@@ -460,6 +466,8 @@ bool Projectile::IsSplashDamage(Zombie* theZombie)
 unsigned int Projectile::GetDamageFlags(Zombie* theZombie)
 {
 	unsigned int aDamageFlags = 0U;
+	if (IsCataclysmPiercingCactus())
+		SetBit(aDamageFlags, DAMAGE_CACTUS, true);
 
 	if (IsSplashDamage(theZombie))
 	{
@@ -922,9 +930,11 @@ void Projectile::DoThreepeaterDamage(Zombie* theZombie)
 
 void Projectile::DoImpact(Zombie* theZombie)
 {
-	if (theZombie && IsCataclysmPiercingStar())
+	if (theZombie && (IsCataclysmPiercingStar() || IsCataclysmPiercingCactus()))
 	{
-		if (mStarHitZombieIDs.size() >= 2)
+		const bool aCactus = IsCataclysmPiercingCactus();
+		const size_t aMaxTargets = aCactus ? 3 : 2;
+		if (mStarHitZombieIDs.size() >= aMaxTargets)
 		{
 			Die();
 			return;
@@ -932,16 +942,17 @@ void Projectile::DoImpact(Zombie* theZombie)
 		const uint32_t anID = static_cast<uint32_t>(mBoard->ZombieGetID(theZombie));
 		if (std::find(mStarHitZombieIDs.begin(), mStarHitZombieIDs.end(), anID) != mStarHitZombieIDs.end())
 			return;
-		// Record the pair before damage can trigger chain reactions.
+		// Record the target before damage can trigger chain reactions.
 		mStarHitZombieIDs.push_back(anID);
 		PlayImpactSound(theZombie);
 		const int aDamage = Cataclysm::PlantDamage(mBoard,
 			Cataclysm::ScaredyPulseDamage(GetProjectileDef().mDamage, mScaredyPulseStacks));
 		theZombie->TakeDamage(aDamage, GetDamageFlags(theZombie));
-		if (!theZombie->IsDeadOrDying() && theZombie->EffectedByDamage(mDamageRangeFlags))
+		if (!aCactus && !theZombie->IsDeadOrDying() && theZombie->EffectedByDamage(mDamageRangeFlags))
 			theZombie->TakeDamage(static_cast<int>(static_cast<int64_t>(aDamage) * 7 / 10), GetDamageFlags(theZombie));
-		mApp->AddPvzpParticle(mPosX + 12.0f, mPosY + 10.0f, mRenderOrder + 1, PARTICLE_STAR_SPLAT);
-		if (mStarHitZombieIDs.size() == 2)
+		if (!aCactus)
+			mApp->AddPvzpParticle(mPosX + 12.0f, mPosY + 10.0f, mRenderOrder + 1, PARTICLE_STAR_SPLAT);
+		if (mStarHitZombieIDs.size() == aMaxTargets)
 			Die();
 		return;
 	}
@@ -1441,6 +1452,11 @@ const ProjectileDefinition& Projectile::GetProjectileDef()
 {
 	const ProjectileDefinition& aProjectileDef = gProjectileDefinition[mProjectileType];
 	PVZP_ASSERT(aProjectileDef.mProjectileType == mProjectileType);
+	if (IsCataclysmPiercingCactus())
+	{
+		static constexpr ProjectileDefinition aCactusSpike{PROJECTILE_SPIKE, 0, 14};
+		return aCactusSpike;
+	}
 
 	if ((mDamageRangeFlags & CATACLYSM_SCAREDY) != 0)
 	{

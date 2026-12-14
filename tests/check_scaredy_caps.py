@@ -139,6 +139,7 @@ Plant* Plants::DataArrayTryToGet(uint32_t id) {
 }
 uint32_t Plants::DataArrayGetID(Plant* plant) { return plant->id; }
 namespace Cataclysm {
+bool HasZombieAbilities(const Board*) { return true; }
 int PlantDamage(const Board*, int damage) { return damage; }
 const World& ForBoard(const Board*) {
     static const World world{1, 100, 100, 100, 150, 15};
@@ -210,6 +211,7 @@ struct Projectile {
     bool mDead = false;
     void Die() { mDead = true; }
     bool IsSplashDamage(Zombie*) { return false; }
+    bool IsCataclysmPiercingCactus() const;
     const ProjectileDefinition& GetProjectileDef();
     unsigned GetDamageFlags(Zombie*);
     void ConvertForTest(int);
@@ -218,7 +220,8 @@ struct Projectile {
             "if (theZombie && (mDamageRangeFlags & CATACLYSM_SCAREDY)") + r"""
     }
 };
-""" + block(projectile, "const ProjectileDefinition& Projectile::GetProjectileDef()") + "\n"
+""" + block(projectile, "bool Projectile::IsCataclysmPiercingCactus() const") + "\n"
+harness += block(projectile, "const ProjectileDefinition& Projectile::GetProjectileDef()") + "\n"
 harness += block(projectile, "unsigned int Projectile::GetDamageFlags(") + "\n"
 harness += torchwood_guard.replace("Projectile::ConvertToFireball", "Projectile::ConvertForTest") + r"""
     mProjectileType = PROJECTILE_FIREBALL;

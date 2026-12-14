@@ -167,6 +167,10 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "Ready immediately at level start");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "Cost: 125 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "clears fog along five full columns");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "stuns every living hostile zombie on the field for 2 seconds");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "14 per spike; up to 3 targets");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "five distinct Cactus hits");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "Five distinct Cactus hits");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SPIKEWEED), "Cost: 6969 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUFFSHROOM), "gain 25 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TANGLEKELP), "Recharge: 20 s");

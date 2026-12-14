@@ -69,6 +69,7 @@ struct App {
     bool IsWallnutBowlingLevel() { return false; }
     Reanimation body;
     Reanimation* ReanimationGet(ReanimationID) { return &body; }
+    Reanimation* ReanimationTryToGet(ReanimationID) { return &body; }
 };
 int RandRangeFloat(float low,float) { return static_cast<int>(low); }
 void AttachmentUpdateAndMove(AttachmentID,float,float) {}
@@ -106,6 +107,9 @@ struct Zombie {
     int mBodyHealth=270,mBodyMaxHealth=270,mPhaseCounter=1,mJustGotShotCounter=0;
     int mX=300,mY=200,mWidth=80,mHeight=80,mRow=2,mTargetCol=3,mChilledCounter=0;
     int hits=0,damage=0,animUpdates=0,loot=0;
+    int mButteredCounter=0,mIceTrapCounter=0,stunRemovals=0;
+    bool propeller=true,soundStopped=false;
+    ReanimationID mSpecialHeadReanimID=REANIMATIONID_NULL;
     float mPosX=300,mPosY=200,mCataclysmFlightStartX=100,mCataclysmFlightEndX=200;
     float mCataclysmJumpOffsetX=15;
     AttachmentID mAttachmentID=ATTACHMENTID_NULL;
@@ -117,7 +121,7 @@ struct Zombie {
     bool IsChilled() { return mChilledCounter>0; }
     bool IsBobsledTeamWithSled() { return mZombieType==ZOMBIE_BOBSLED; }
     void StopEating() {}
-    void StopZombieSound() {}
+    void StopZombieSound() { soundStopped=true; }
     void UpdateAnimSpeed() { ++animUpdates; }
     void UpdateReanim() {}
     void PlayZombieReanim(const char* name,ReanimLoopType,int,float) { animation=name; mApp->body.mLoopCount=0; }
@@ -131,6 +135,14 @@ struct Zombie {
     void DrawCataclysmJackLives(Graphics*);
     void UpdateZombieJackInTheBox();
     void ApplyBloverGust();
+    void ApplyStun(int);
+    bool IsImmobilizied();
+    static bool IsZombotany(ZombieType type) { return type==ZOMBIE_PEA_HEAD || type==ZOMBIE_GATLING_HEAD; }
+    void BalloonPropellerHatSpin(bool spinning) { propeller=spinning; }
+    void RemoveButter() { ++stunRemovals; propeller=true; soundStopped=false; }
+    void TickStun() {
+""" + block(block(zombie, "void Zombie::UpdatePlaying()"), "if (mButteredCounter > 0)") + r"""
+    }
     void UpdateDamageStates(unsigned);
     bool CanLoseBodyParts() { return true; }
     void DropArm(unsigned) { mHasArm=false; }
@@ -186,6 +198,8 @@ harness += "\n".join(block(abilities, marker) for marker in (
     "void Zombie::DrawCataclysmJackLives(",
 ))
 harness += "\n" + block(zombie, "void Zombie::ApplyBloverGust()")
+harness += "\n" + block(zombie, "void Zombie::ApplyStun(")
+harness += "\n" + block(zombie, "bool Zombie::IsImmobilizied()")
 harness += "\n" + block(zombie, "void Zombie::UpdateZombieJackInTheBox()")
 harness += "\n" + block(zombie, "void Zombie::UpdateDamageStates(")
 harness += "\nvoid Zombie::ApplyBurn(int theDamage,unsigned theDamageFlags) {\n" + block(
@@ -215,7 +229,55 @@ struct Context {
 void SyncJack(Context& theContext,Zombie& theZombie) {
 """ + jack_save + r"""
 }
+void SyncStun(Context& theContext,Zombie& theZombie) {
+""" + next(line for line in save.splitlines() if "SyncInt32(theZombie.mButteredCounter)" in line) + r"""
+}
 int main() {
+    {
+        Board b; Plant p(b); Zombie z(b); b.mZombies={&z};
+        b.GrantPlantSun(&p,SEED_PLANTERN);
+        for(int tick=0;tick<75;++tick) z.TickStun();
+        Context saved; SyncStun(saved,z);
+        Zombie resumed(b); Context loaded; loaded.mReading=true; loaded.reader.data=saved.reader.data;
+        SyncStun(loaded,resumed);
+        assert(resumed.mButteredCounter==125);
+        for(int tick=0;tick<124;++tick) { resumed.TickStun(); assert(resumed.IsImmobilizied()); }
+        resumed.TickStun(); assert(!resumed.IsImmobilizied() && resumed.damage==0);
+    }
+    for(bool copy:{false,true}) {
+        Board b; Plant plantern(b); plantern.mSeedType=copy?SEED_IMITATER:SEED_PLANTERN;
+        std::vector<Zombie> targets;
+        targets.reserve(NUM_ZOMBIE_TYPES);
+        for(int type=ZOMBIE_NORMAL;type<NUM_ZOMBIE_TYPES;++type) {
+            targets.emplace_back(b); targets.back().mZombieType=static_cast<ZombieType>(type);
+            b.mZombies.push_back(&targets.back());
+        }
+        Zombie offRight(b),offLeft(b),friendly(b),dead(b),dying(b),preview(b),cargo(b),longer(b);
+        offRight.mX=800; offLeft.mX=-40; friendly.mMindControlled=true;
+        dead.mDead=true; dying.dying=true; preview.onBoard=false;
+        cargo.mZombieHeight=HEIGHT_GETTING_BUNGEE_DROPPED; longer.mButteredCounter=350;
+        for(auto* z:{&offRight,&offLeft,&friendly,&dead,&dying,&preview,&cargo,&longer}) b.mZombies.push_back(z);
+        b.GrantPlantSun(&plantern,plantern.mSeedType,copy?SEED_PLANTERN:SEED_NONE);
+        for(auto& z:targets) {
+            assert(z.mButteredCounter==200 && z.IsImmobilizied());
+            assert(z.damage==0 && z.mChilledCounter==0 && z.soundStopped);
+            if(z.mZombieType==ZOMBIE_BALLOON) assert(!z.propeller);
+            for(int tick=0;tick<199;++tick) { z.TickStun(); assert(z.IsImmobilizied()); }
+            z.TickStun(); assert(!z.IsImmobilizied() && z.stunRemovals==1);
+        }
+        for(auto* z:{&offRight,&offLeft,&friendly,&dead,&dying,&preview,&cargo})
+            assert(z->mButteredCounter==0);
+        assert(longer.mButteredCounter==350 && b.sun==50);
+    }
+    for(int invalid=0;invalid<4;++invalid) {
+        Board b; Plant p(b); Zombie z(b); b.mZombies={&z};
+        if(invalid==0) b.app.mGameScene=SCENE_LEVEL_INTRO;
+        if(invalid==1) b.app.mGameMode=GAMEMODE_CHALLENGE_ZEN_GARDEN;
+        if(invalid==2) p.mDead=true;
+        if(invalid==3) p.inPlay=false;
+        b.GrantPlantSun(&p,SEED_PLANTERN);
+        assert(z.mButteredCounter==0);
+    }
     for(bool copy:{false,true}) {
         Board b; Plant sea(b); sea.mSeedType=copy?SEED_IMITATER:SEED_SEASHROOM;
         b.GrantPlantSun(&sea,sea.mSeedType,copy?SEED_SEASHROOM:SEED_NONE);
@@ -497,7 +559,7 @@ int main() {
         Zombie oldPair(b); Context pair; pair.mReading=true; pair.reader.data={2,0};
         SyncJack(pair,oldPair); assert(!pair.mFailed && oldPair.mCataclysmJackDeathAnimation==0);
     }
-    std::cout<<"Passed: instant Sea-shroom sun; boardwide Blover damage, push and slow; combat-only 1x3 Pumpkin blasts; regular Jack single-life; Doom Box two revivals, rotating life boxes, 500-tick defusable final bomb, clipped 5x5 plant/zombie blasts and save/resume; lethal instant-use damage/burn/execution bypass lives without sticky nonlethal attribution; legacy ordinary lives and armed bombs preserved.\n";
+    std::cout<<"Passed: Plantern/Imitater placement stuns every on-field hostile type for exactly 200 ticks without damage/slow, preserves longer stuns and excludes inactive/off-field targets; saved stun time resumes without a new pulse; instant Sea-shroom sun; boardwide Blover damage, push and slow; combat-only 1x3 Pumpkin blasts; regular Jack single-life; Doom Box two revivals, rotating life boxes, 500-tick defusable final bomb, clipped 5x5 plant/zombie blasts and save/resume; lethal instant-use damage/burn/execution bypass lives without sticky nonlethal attribution; legacy ordinary lives and armed bombs preserved.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="utility-plants-jack-") as directory:

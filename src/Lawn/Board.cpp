@@ -2247,6 +2247,19 @@ Plant* Board::AddPlant(int theGridX, int theGridY, SeedType theSeedType, SeedTyp
 	if (aPlantedSeed == SEED_SEASHROOM && !aPlant->mDead && aPlant->IsInPlay() &&
 		mApp->mGameScene == SCENE_PLAYING && Cataclysm::HasZombieAbilities(this))
 		AddSunMoney(350);
+	if (aPlantedSeed == SEED_PLANTERN && !aPlant->mDead && aPlant->IsInPlay() &&
+		mApp->mGameScene == SCENE_PLAYING && Cataclysm::HasZombieAbilities(this))
+	{
+		for (Zombie* aZombie : mZombies)
+		{
+			if (aZombie->mDead || aZombie->IsDeadOrDying() || aZombie->mMindControlled ||
+				!aZombie->IsOnBoard() || aZombie->mZombieHeight == HEIGHT_GETTING_BUNGEE_DROPPED)
+				continue;
+			const Rect aRect = aZombie->GetZombieRect();
+			if (aRect.mX < BOARD_WIDTH && aRect.mX + aRect.mWidth > 0)
+				aZombie->ApplyStun(200);
+		}
+	}
 
 	return aPlant;
 }

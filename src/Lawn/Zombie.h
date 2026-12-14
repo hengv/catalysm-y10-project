@@ -181,6 +181,7 @@ public:
 	int32_t                         mCataclysmJackCountdown = 0;
 	int32_t                         mCataclysmJackDeathAnimation = 0; // 1: normal blast (Doom Box revives), 2: final blast, 3: defused.
 	bool                            mCataclysmJackExploding = false;
+	int32_t                         mCataclysmCactusBalloonHits = 0;
 
 public:
 	Zombie();
@@ -329,6 +330,7 @@ public:
 	void                            DrawButter(Graphics* g, const ZombieDrawPosition& theDrawPos);
 	bool                            IsImmobilizied();
 	void                            ApplyButter();
+	void                            ApplyStun(int theDuration);
 	float                           ZombieTargetLeadX(float theTime);
 	void                            UpdateZombieImp();
 	void                            SquishAllInSquare(int theX, int theY, ZombieAttackType theAttackType, bool theIncludeSpikeRock = false);

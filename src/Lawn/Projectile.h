@@ -56,6 +56,7 @@ public:
 	static constexpr int CATACLYSM_REPEATER = 1 << 21;
 	static constexpr int CATACLYSM_SCAREDY = 1 << 22;
 	static constexpr int CATACLYSM_GATLING_SIDE = 1 << 23;
+	static constexpr int CATACLYSM_CACTUS = 1 << 24;
 
 	int32_t                 mFrame;
 	int32_t                 mNumFrames;
@@ -86,7 +87,7 @@ public:
 	int32_t                 mLastPortalX;
 	uint32_t                mScaredyPulseStacks = 0;
 	ZombieID                mFirstPiercedZombieID = ZombieID::ZOMBIEID_NULL;
-	std::vector<uint32_t>    mStarHitZombieIDs;
+	std::vector<uint32_t>    mStarHitZombieIDs; // Shared hit history for piercing stars and Cactus spikes.
 
 public:
 	Projectile();
@@ -99,6 +100,7 @@ public:
 	void                    Die();
 	void                    DoImpact(Zombie* theZombie);
 	bool                    IsCataclysmPiercingStar() const;
+	bool                    IsCataclysmPiercingCactus() const;
 	void                    UpdateMotion();
 	void                    CheckForCollision();
 	Zombie*                 FindCollisionTarget();

@@ -926,6 +926,12 @@ static void SyncZombieTailPortable(PortableSaveContext& theContext, Zombie& theZ
 			(aDeath >= 2 && theZombie.mCataclysmJackDeaths != 4))
 			theContext.mFailed = true;
 	}
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+	{
+		theContext.SyncInt32(theZombie.mCataclysmCactusBalloonHits);
+		if (theZombie.mCataclysmCactusBalloonHits < 0 || theZombie.mCataclysmCactusBalloonHits > 5)
+			theContext.mFailed = true;
+	}
 }
 
 static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePlant)
@@ -1131,8 +1137,10 @@ static void SyncProjectileTailPortable(PortableSaveContext& theContext, Projecti
 				theContext.mFailed = true;
 		}
 	}
-	if (theContext.mReading && theProjectile.mProjectileType == PROJECTILE_STAR &&
-		theProjectile.mStarHitZombieIDs.size() >= 2)
+	if (theContext.mReading &&
+		((theProjectile.mProjectileType == PROJECTILE_STAR && theProjectile.mStarHitZombieIDs.size() >= 2) ||
+		 ((theProjectile.mDamageRangeFlags & Projectile::CATACLYSM_CACTUS) != 0 &&
+		  theProjectile.mStarHitZombieIDs.size() >= 3)))
 		theProjectile.mDead = true;
 }
 

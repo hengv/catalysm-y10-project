@@ -202,6 +202,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	mCataclysmJumpOffsetX = 0.0f;
 	mCataclysmDolphinEnteredPool = false;
 	mCataclysmJackDeaths = 0;
+	mCataclysmCactusBalloonHits = 0;
 	mCataclysmJackCountdown = 0;
 	mCataclysmJackDeathAnimation = 0;
 	mCataclysmJackExploding = false;
@@ -8742,6 +8743,13 @@ int Zombie::TakeFlyingDamage(int theDamage, unsigned int theDamageFlags)
 	{
 		mJustGotShotCounter = 25;
 	}
+	if (TestBit(theDamageFlags, DAMAGE_CACTUS) && mZombieType == ZOMBIE_BALLOON &&
+		mZombiePhase == PHASE_BALLOON_FLYING && Cataclysm::HasZombieAbilities(mBoard))
+	{
+		if (++mCataclysmCactusBalloonHits < 5)
+			return 0;
+		theDamage = mFlyingHealth;
+	}
 
 	int aDamageActual = std::min(mFlyingHealth, theDamage);
 	int aDamageRemaining = theDamage - aDamageActual;
@@ -9483,7 +9491,6 @@ void Zombie::ApplyButter()
 	if (mZombieType == ZombieType::ZOMBIE_ZAMBONI || mZombieType == ZombieType::ZOMBIE_BOSS || IsTangleKelpTarget() || IsBobsledTeamWithSled() || IsFlying())
 		return;
 
-	mButteredCounter = 400;
 	Zombie* aZombie = mBoard->ZombieTryToGet(mRelatedZombieID);
 	if (aZombie)
 	{
@@ -9499,7 +9506,13 @@ void Zombie::ApplyButter()
 			mAltitude += HIGH_GROUND_HEIGHT;
 		}
 	}
-	else if (mZombieType == ZombieType::ZOMBIE_BALLOON)
+	ApplyStun(400);
+}
+
+void Zombie::ApplyStun(int theDuration)
+{
+	mButteredCounter = std::max(mButteredCounter, theDuration);
+	if (mZombieType == ZombieType::ZOMBIE_BALLOON)
 	{
 		BalloonPropellerHatSpin(false);
 	}
@@ -11211,6 +11224,11 @@ void Zombie::UpdateBoss()
 
 	Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
 	UpdateBossFireball();
+	if (mButteredCounter > 0)
+	{
+		aHeadReanim->mAnimRate = 0.0f;
+		return;
+	}
 	if (mIceTrapCounter == 0)
 	{
 		if (mSummonCounter > 0)
