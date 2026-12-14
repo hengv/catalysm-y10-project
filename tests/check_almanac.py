@@ -166,7 +166,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "pierces one zombie, hitting up to two zombies");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "Ready immediately at level start");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "Cost: 125 sun");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "clears fog across the entire field");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "clears fog along five full columns");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SPIKEWEED), "Cost: 6969 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUFFSHROOM), "gain 25 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TANGLEKELP), "Recharge: 20 s");

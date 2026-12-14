@@ -7755,10 +7755,15 @@ void Board::UpdateFog()
 
 		if (aPlant->mSeedType == SeedType::SEED_PLANTERN)
 		{
-			if (Cataclysm::HasZombieAbilities(this) && aPlant->IsOnBoard() && !aPlant->mSquished)
+			if (Cataclysm::HasZombieAbilities(this))
 			{
-				for (auto& aColumn : mGridCelFog)
-					for (int& aCell : aColumn)
+				if (!aPlant->IsOnBoard() || aPlant->mSquished)
+					continue;
+				const int aFogOffsetX = static_cast<int>((mFogOffset + 40) / 80);
+				const int aStartX = std::max(aLeft, aPlant->mPlantCol - 2 - aFogOffsetX);
+				const int anEndX = std::min(MAX_GRID_SIZE_X - 1, aPlant->mPlantCol + 2 - aFogOffsetX);
+				for (int x = aStartX; x <= anEndX; ++x)
+					for (int& aCell : mGridCelFog[x])
 						aCell = 0;
 			}
 			else

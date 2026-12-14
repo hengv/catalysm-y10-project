@@ -183,7 +183,7 @@ int main() {
             cleared.mMainCounter = tick; cleared.UpdateFog();
         }
         assert(light.mPlantHealth == 300 && near.mPlantHealth == 300);
-        assert(far.mPlantHealth == (seed == SEED_PLANTERN ? 300 : 200));
+        assert(far.mPlantHealth == 200);
         light.mDead = true;
         cleared.mMainCounter = 200; cleared.UpdateFog();
         assert(near.mPlantHealth == 200);
@@ -192,20 +192,61 @@ int main() {
         Board b; b.mLevel=level; b.app.accelerated=accelerated;
         Plant light, far;
         light.mSeedType=SEED_PLANTERN;
-        light.mPlantCol=0; light.mRow=0; far.mPlantCol=8; far.mRow=5;
+        light.mPlantCol=0; light.mRow=0; far.mPlantCol=2; far.mRow=5;
         light.mDead=inactive==1; light.mSquished=inactive==2;
         light.airborne=inactive==3; light.onBoard=inactive!=4;
         b.mPlants={&light,&far}; b.FillFog(); b.mMainCounter=100; b.UpdateFog();
         assert(far.mPlantHealth==(inactive==0?300:200));
         if(inactive==0) {
-            for(const auto& column:b.mGridCelFog) for(int cell:column) assert(cell==0);
-            Graphics g; b.DrawFog(&g);
-            for(auto draw:g.draws) assert(draw.alpha==0);
-            Plant backup=light; backup.mPlantCol=8; backup.mRow=5;
+            for(int col=0;col<9;++col) for(int cell:b.mGridCelFog[col])
+                assert((cell==0)==(col<=2));
+            Plant backup=light; backup.mPlantCol=4; backup.mRow=5;
             b.mPlants.push_back(&backup); light.mDead=true;
             b.mMainCounter=200; b.UpdateFog(); assert(far.mPlantHealth==300);
             backup.mDead=true; b.mMainCounter=300; b.UpdateFog();
             assert(far.mPlantHealth==200);
+        }
+        for (int level : {31,32}) for (bool accelerated : {false,true})
+            for (int lightCol=0;lightCol<9;++lightCol) for (int lightRow : {0,5})
+                for (int offset : {0,40,41,80,160}) {
+                    Board b; b.mLevel=level; b.app.accelerated=accelerated; b.mFogOffset=offset;
+                    Plant light; light.mSeedType=SEED_PLANTERN;
+                    light.mPlantCol=lightCol; light.mRow=lightRow;
+                    b.mPlants={&light};
+                    std::vector<Plant> targets(54);
+                    for(int col=0;col<9;++col) for(int row=0;row<6;++row) {
+                        auto& target=targets[col*6+row]; target.mPlantCol=col; target.mRow=row;
+                        b.mPlants.push_back(&target);
+                    }
+                    b.FillFog(); b.mMainCounter=100; b.UpdateFog();
+                    const int shift=(offset+40)/80;
+                    for(int col=0;col<9;++col) {
+                        for(int cell:b.mGridCelFog[col])
+                            assert((cell==0)==(std::abs(col+shift-lightCol)<=2));
+                        for(int row=0;row<6;++row) {
+                            const bool safe=col<shift || std::abs(col-lightCol)<=2;
+                            assert(targets[col*6+row].mPlantHealth==(safe?300:200));
+                        }
+                    }
+                }
+        {
+            Board b; Plant left, right;
+            left.mSeedType=right.mSeedType=SEED_PLANTERN;
+            left.mPlantCol=2; right.mPlantCol=6; right.mRow=5;
+            b.mPlants={&left,&right}; b.FillFog(); b.UpdateFog();
+            for(const auto& col:b.mGridCelFog) for(int cell:col) assert(cell==0);
+            left.mDead=true; b.UpdateFog();
+            for(int col=0;col<9;++col) for(int cell:b.mGridCelFog[col])
+                assert((cell==0)==(col>=4));
+            right.mDead=true; b.UpdateFog();
+            for(const auto& col:b.mGridCelFog) for(int cell:col) assert(cell>0);
+        }
+        {
+            Board vanilla; vanilla.world=0; Plant light;
+            light.mSeedType=SEED_PLANTERN; light.mPlantCol=6; light.mRow=2;
+            vanilla.mPlants={&light}; vanilla.FillFog();
+            for(int tick=0;tick<100;++tick) vanilla.UpdateFog();
+            assert(vanilla.mGridCelFog[6][2]==0 && vanilla.mGridCelFog[6][5]>0);
         }
     }
     {
@@ -311,7 +352,7 @@ int main() {
     }
     std::cout << "Passed: original fog sprite grid, soft left-edge opacity, right-edge extension and UI layering in both renderers, with no rectangular crop or extra off-screen tiles; all supported fog stages include column 1, including 4-1 and existing saves; unsupported modes keep original coverage; "
                  "100 plant damage exactly every 100 active ticks, all columns/rows and stacked plants; "
-                 "Plantern/Torchwood clear damage, Blover retreat and return track exposure; "
+                 "Plantern clears exactly five full columns with edge clipping, overlapping coverage, inactive guards and shifted fog; Torchwood retains local clearing; Blover retreat and return track exposure; "
                  "pause, intros, awards, non-fog/non-Adventure modes, deaths and saved-clock cadence.\n";
 }
 """
