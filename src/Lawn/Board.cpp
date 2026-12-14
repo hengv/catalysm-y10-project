@@ -7762,7 +7762,14 @@ void Board::UpdateFog()
 
 		if (aPlant->mSeedType == SeedType::SEED_PLANTERN)
 		{
-			ClearFogAroundPlant(aPlant, 4);
+			if (Cataclysm::HasZombieAbilities(this) && aPlant->IsOnBoard() && !aPlant->mSquished)
+			{
+				for (auto& aColumn : mGridCelFog)
+					for (int& aCell : aColumn)
+						aCell = 0;
+			}
+			else
+				ClearFogAroundPlant(aPlant, 4);
 		}
 		else if (aPlant->mSeedType == SeedType::SEED_TORCHWOOD)
 		{

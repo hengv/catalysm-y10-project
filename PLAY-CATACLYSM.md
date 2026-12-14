@@ -34,6 +34,8 @@ Starting at Adventure 2-4, each new wave adds one gravestone on a uniformly rand
 
 Adventure 3-9 starts with 2,000 sun on new attempts and restarts. Resuming a saved attempt preserves its current sun.
 
+Plantern costs 125 sun and clears fog across the entire field while a living, grounded Plantern is active in Adventure or minigames, including Adventure 4-1. All plants are protected from fog damage while the field is clear. Fog returns after the last active Plantern is removed. Imitater copies have the same effect; level-start readiness and the normal 30-second recharge after planting are unchanged.
+
 New graves cannot spawn in the first column nearest the house, on land or water. This applies to random wave graves, Flag Zombie trails, zombie abilities, and challenge grave placement. Existing first-column graves in saved boards remain.
 
 Land-only zombies delivered directly onto pool water by graves or Bungees can target plants there instead of ignoring the whole lane. This does not let them spawn in water through normal waves or target water plants from the bank, and flying zombies retain their usual behavior. Swimmers entering water during an Ice-shroom pool freeze still enter swimming state correctly.

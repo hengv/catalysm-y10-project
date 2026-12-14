@@ -103,6 +103,7 @@ struct Board {
     }
 };
 namespace Cataclysm {
+bool HasZombieAbilities(const Board* board) { return board->world == 4; }
 const World& ForBoard(const Board* board) {
     static const World custom{4}, vanilla{0};
     return board->world == 4 ? custom : vanilla;
@@ -169,10 +170,30 @@ int main() {
             cleared.mMainCounter = tick; cleared.UpdateFog();
         }
         assert(light.mPlantHealth == 300 && near.mPlantHealth == 300);
-        assert(far.mPlantHealth == 200);
+        assert(far.mPlantHealth == (seed == SEED_PLANTERN ? 300 : 200));
         light.mDead = true;
         cleared.mMainCounter = 200; cleared.UpdateFog();
         assert(near.mPlantHealth == 200);
+    }
+    for (int level : {31,32}) for (bool accelerated : {false,true}) for (int inactive=0; inactive<5; ++inactive) {
+        Board b; b.mLevel=level; b.app.accelerated=accelerated;
+        Plant light, far;
+        light.mSeedType=SEED_PLANTERN;
+        light.mPlantCol=0; light.mRow=0; far.mPlantCol=8; far.mRow=5;
+        light.mDead=inactive==1; light.mSquished=inactive==2;
+        light.airborne=inactive==3; light.onBoard=inactive!=4;
+        b.mPlants={&light,&far}; b.FillFog(); b.mMainCounter=100; b.UpdateFog();
+        assert(far.mPlantHealth==(inactive==0?300:200));
+        if(inactive==0) {
+            for(const auto& column:b.mGridCelFog) for(int cell:column) assert(cell==0);
+            Graphics g; b.DrawFog(&g);
+            for(auto draw:g.draws) assert(draw.alpha==0);
+            Plant backup=light; backup.mPlantCol=8; backup.mRow=5;
+            b.mPlants.push_back(&backup); light.mDead=true;
+            b.mMainCounter=200; b.UpdateFog(); assert(far.mPlantHealth==300);
+            backup.mDead=true; b.mMainCounter=300; b.UpdateFog();
+            assert(far.mPlantHealth==200);
+        }
     }
     {
         Board shifted;
