@@ -1695,7 +1695,7 @@ void Zombie::UpdateZombiePogo()
 	if (mZombiePhase == ZombiePhase::PHASE_POGO_FORWARD_BOUNCE_2 && mPhaseCounter == aBounceTime * 7 / 8)
 	{
 		Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_VAULT);
-		if (aPlant && aPlant->mSeedType == SeedType::SEED_TALLNUT)
+		if (aPlant && aPlant->mSeedType == SeedType::SEED_TALLNUT && !aCataclysm)
 		{
 			mApp->PlayFoley(FoleyType::FOLEY_BONK);
 			mApp->AddPvzpParticle(aPlant->mX + 60, aPlant->mY - 20, mRenderOrder + 1, ParticleEffect::PARTICLE_TALL_NUT_BLOCK);
@@ -1942,6 +1942,7 @@ void Zombie::UpdateZombieNewspaper()
 
 void Zombie::UpdateZombiePolevaulter()
 {
+	const bool aCataclysm = mFromWave >= 0 && !mMindControlled && Cataclysm::HasZombieAbilities(mBoard);
 	if (mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_PRE_VAULT && mHasHead && mZombieHeight == ZombieHeight::HEIGHT_ZOMBIE_NORMAL)
 	{
 		Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_VAULT);
@@ -1995,7 +1996,7 @@ void Zombie::UpdateZombiePolevaulter()
 		if (aBodyReanim->mAnimTime > 0.6f && aBodyReanim->mAnimTime <= 0.7f)
 		{
 			Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_VAULT);
-			if (aPlant && aPlant->mSeedType == SeedType::SEED_TALLNUT)
+			if (aPlant && aPlant->mSeedType == SeedType::SEED_TALLNUT && !aCataclysm)
 			{
 				mApp->PlayFoley(FoleyType::FOLEY_BONK);
 				aJumpEnds = true;

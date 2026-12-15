@@ -44,6 +44,8 @@ transport_tail_end += len(block(save[transport_tail_end:], "\n\tif (!theContext.
 transport_tail = save[transport_tail_start:transport_tail_end]
 pole_landing = block(block(source, "void Zombie::UpdateZombiePolevaulter()"),
                      "if (aBodyReanim->mLoopCount > 0)")
+pogo_update = block(source, "void Zombie::UpdateZombiePogo()")
+pole_update = block(source, "void Zombie::UpdateZombiePolevaulter()")
 mower_collision = block(mower, "void LawnMower::Update()")
 mower_collision = mower_collision[mower_collision.index("\tRect aAttackRect"):
                                   mower_collision.index("\n\tif (mMowerState != LawnMowerState::MOWER_TRIGGERED")]
@@ -58,6 +60,7 @@ harness = r"""
 #include <iostream>
 #include <vector>
 constexpr int DOLPHIN_JUMP_TIME = 120, CATACLYSM_POGO_BOUNCE_TIME = 60, MAX_GRID_SIZE_X = 9;
+constexpr int POGO_BOUNCE_TIME = 80;
 constexpr int TICKS_BETWEEN_EATS = 4, WIDE_BOARD_WIDTH = 800;
 constexpr float CHILLED_SPEED_FACTOR = 0.5f;
 bool TestBit(unsigned flags, int bit) { return flags & (1U << bit); }
@@ -128,6 +131,7 @@ struct Zombie {
     bool mCataclysmDolphinEnteredPool = false;
     bool mCataclysmJackExploding = false;
     int mCataclysmJackDeathAnimation = 0;
+    int pogoBreaks = 0;
     CataclysmZombieRole mCataclysmRole = CataclysmZombieRole::NONE;
     ShieldType mShieldType = SHIELDTYPE_NONE;
     HelmType mHelmType = HELMTYPE_NONE;
@@ -202,6 +206,9 @@ struct Zombie {
     float GetPosYBasedOnRow(int row) { return mBoard->GridToPixelY(0, row); }
     bool UpdateCataclysmFlight();
     void TestPoleLanding();
+    void TestPogoTallnutCollision();
+    bool TestPoleTallnutCollision();
+    void PogoBreak(unsigned) { ++pogoBreaks; mZombiePhase = PHASE_ZOMBIE_NORMAL; }
     float TestJumpDraw();
 };
 namespace Cataclysm {
@@ -256,6 +263,18 @@ void Zombie::TestPoleLanding() {
     bool aJumpEnds = false;
     int aCrushCol = -1;
 """ + pole_landing + r"""
+}
+void Zombie::TestPogoTallnutCollision() {
+""" + "\n".join(line for line in pogo_update.splitlines()
+    if "const bool aCataclysm =" in line or "const int aBounceTime =" in line) + "\n" + \
+    block(pogo_update, "if (mZombiePhase == ZombiePhase::PHASE_POGO_FORWARD_BOUNCE_2 && mPhaseCounter == aBounceTime * 7 / 8)") + r"""
+}
+bool Zombie::TestPoleTallnutCollision() {
+    auto* aBodyReanim = &mApp->body;
+    bool aJumpEnds = false;
+""" + next(line for line in pole_update.splitlines() if "const bool aCataclysm =" in line) + "\n" + \
+    block(pole_update, "if (aBodyReanim->mAnimTime > 0.6f && aBodyReanim->mAnimTime <= 0.7f)") + r"""
+    return aJumpEnds;
 }
 float Zombie::TestJumpDraw() {
     struct { float mImageOffsetX = 0, mClipHeight = 0; } theDrawPos;
@@ -373,6 +392,30 @@ int Flight(bool golden, int frames, int chillMode, bool opening, int col = 6, bo
     return ticks;
 }
 int main() {
+    for (bool variant : {false,true}) for (int scenario = 0; scenario < 4; ++scenario) {
+        LawnApp app; Board board{&app}; Zombie z{&app,&board};
+        z.golden = variant; z.target.mSeedType = SEED_TALLNUT;
+        if (scenario == 1) board.adventure = false;
+        if (scenario == 2) z.mMindControlled = true;
+        if (scenario == 3) z.mFromWave = -1;
+        const bool passes = scenario == 0;
+        z.mZombieType = ZOMBIE_POGO; z.mZombiePhase = PHASE_POGO_FORWARD_BOUNCE_2;
+        z.mPhaseCounter = (passes ? CATACLYSM_POGO_BOUNCE_TIME : POGO_BOUNCE_TIME) * 7 / 8;
+        z.TestPogoTallnutCollision();
+        assert(z.pogoBreaks == (passes ? 0 : 1));
+        assert(z.mZombiePhase == (passes ? PHASE_POGO_FORWARD_BOUNCE_2 : PHASE_ZOMBIE_NORMAL));
+        z.mZombieType = ZOMBIE_POLEVAULTER; z.mZombiePhase = PHASE_POLEVAULTER_IN_VAULT;
+        z.mPosX = 615; z.mZombieHeight = HEIGHT_ZOMBIE_NORMAL;
+        app.body.mAnimTime = 0.65f;
+        assert(z.TestPoleTallnutCollision() == !passes);
+        assert(z.mZombieHeight == (passes ? HEIGHT_ZOMBIE_NORMAL : HEIGHT_FALLING));
+        assert(z.mPosX == (passes ? 615 : z.target.mX));
+        if (passes) {
+            z.mTargetCol = 2; app.body.mLoopCount = 1;
+            z.TestPoleLanding();
+            assert(z.mPosX == board.GridToPixelX(2,z.mRow) - 20);
+        }
+    }
     const unsigned damageFlags = (1U << DAMAGES_GROUND) | (1U << DAMAGES_OFF_GROUND);
     for (bool golden : {false,true}) for (bool inPool : {false,true}) {
         LawnApp app; Board board{&app};

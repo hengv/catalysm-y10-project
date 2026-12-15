@@ -172,6 +172,10 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "five distinct Cactus hits");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "Five distinct Cactus hits");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "650 when grounded");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TALLNUT), "does not stop Pogo jumps or Pole Vaulter vaults");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TALLNUT), "Still blocks Dolphin jumps");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_POLEVAULTER), "Tall-nut does not interrupt the vault");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_POGO), "Tall-nut does not block its jumps");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "crushes every plant layer beneath it and leaves a grave");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "8.5x normal rate");
     Has(Cataclysm::PlantAlmanacDescription(SEED_BLOVER), "Does not blow away Balloon Zombies");

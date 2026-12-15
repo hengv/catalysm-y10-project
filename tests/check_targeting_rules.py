@@ -154,6 +154,17 @@ harness += "\nvoid Plant::FireBurst() {\n" + block(
 ) + "\n}\n"
 harness += r"""
 int main() {
+    {
+        Board lawn;
+        Plant nut{&lawn,&lawn.app}; nut.mSeedType = SEED_TALLNUT;
+        lawn.mPlants = {&nut}; lawn.top = &nut;
+        for (auto type : {ZOMBIE_BALLOON,ZOMBIE_POGO,ZOMBIE_POLEVAULTER}) {
+            Zombie grounded{&lawn,&lawn.app}; grounded.mZombieType = type;
+            grounded.mZombiePhase = type == ZOMBIE_BALLOON ? PHASE_BALLOON_WALKING :
+                type == ZOMBIE_POLEVAULTER ? PHASE_POLEVAULTER_POST_VAULT : PHASE_ZOMBIE_NORMAL;
+            assert(grounded.FindPlantTarget(ATTACKTYPE_CHEW) == &nut);
+        }
+    }
     Board water;
     for (auto& col : water.mGridSquareType) col[2] = GRIDSQUARE_POOL;
     Plant padPlant{&water, &water.app};
