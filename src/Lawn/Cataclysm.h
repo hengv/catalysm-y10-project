@@ -82,6 +82,7 @@ inline constexpr int VARIANT_CHANCE = 15;
 inline constexpr int ADVENTURE_SPAWN_MULTIPLIER = 8;
 inline constexpr int VANILLA_WALLNUT_HEALTH = 4000;
 inline constexpr int WALLNUT_MAX_HEALTH = 6000;
+inline constexpr int TALLNUT_MAX_HEALTH = 12000;
 inline constexpr int VANILLA_GARGANTUAR_HEALTH = 3000;
 inline constexpr int VANILLA_BUCKETHEAD_HEALTH = 1370;
 inline constexpr int BUCKETHEAD_TOTAL_HEALTH = 2700;

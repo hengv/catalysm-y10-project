@@ -162,6 +162,7 @@ int main() {
         Has(text, Cataclysm::PlantAbilityDescription(seed));
     }
     Has(Cataclysm::PlantAlmanacDescription(SEED_WALLNUT), "Health: 6000 HP");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TALLNUT), "Health: 12000 HP");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "Cost: 250 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "pierces one zombie, hitting up to two zombies");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "Ready immediately at level start");

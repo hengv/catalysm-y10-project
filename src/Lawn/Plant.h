@@ -277,7 +277,7 @@ public:
 	uint32_t                AttackSpeedUnits() const;
 	float                   AttackAnimationSpeedMultiplier() const;
 	void                    UpdateAttackAnimationSpeed(uint32_t theRate);
-	void                    ApplyWallnutHealthBalance();
+	void                    ApplyNutHealthBalance();
 	void                    RollDestroyedWallnut();
 	void                    ExplodePumpkin();
 	void                    Squish();

@@ -512,7 +512,7 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
 	if (aTuning && aTuning->health)
 		mPlantHealth = aTuning->health;
 	mPlantMaxHealth = mPlantHealth;
-	ApplyWallnutHealthBalance();
+	ApplyNutHealthBalance();
 
 	if (mSeedType != SeedType::SEED_FLOWERPOT && IsOnBoard())
 	{
@@ -5401,12 +5401,12 @@ int Plant::DistanceToClosestZombie()
 	return aClosestDistance;
 }
 
-void Plant::ApplyWallnutHealthBalance()
+void Plant::ApplyNutHealthBalance()
 {
-	constexpr int aMaxHealth = Cataclysm::WALLNUT_MAX_HEALTH;
-	if (mSeedType != SEED_WALLNUT || mPlantMaxHealth <= 0 || mPlantMaxHealth == aMaxHealth ||
+	const int aMaxHealth = mSeedType == SEED_TALLNUT ? Cataclysm::TALLNUT_MAX_HEALTH : Cataclysm::WALLNUT_MAX_HEALTH;
+	if ((mSeedType != SEED_WALLNUT && mSeedType != SEED_TALLNUT) || mPlantMaxHealth <= 0 || mPlantMaxHealth == aMaxHealth ||
 		mDead || mPlantHealth <= 0 || !IsInPlay() || Cataclysm::ForBoard(mBoard).number == 0 ||
-		mApp->IsWallnutBowlingLevel())
+		(mSeedType == SEED_WALLNUT && mApp->IsWallnutBowlingLevel()))
 		return;
 
 	const int64_t aScaledHealth = static_cast<int64_t>(mPlantHealth) * aMaxHealth / mPlantMaxHealth;

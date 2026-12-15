@@ -2368,7 +2368,7 @@ static void FixBoardAfterLoad(Board* theBoard)
 			aPlant->mBoard = theBoard;
 			if (aPlant->IsScaredySupport() && aPlant->mOnBungeeState == NOT_ON_BUNGEE)
 				aPlant->mRenderOrder = aPlant->CalcRenderOrder();
-			aPlant->ApplyWallnutHealthBalance();
+			aPlant->ApplyNutHealthBalance();
 			aPlant->ApplyInstantPotatoMineArming();
 		}
 	}

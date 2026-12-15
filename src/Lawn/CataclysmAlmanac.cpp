@@ -76,7 +76,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     const int aCost = aTuning ? aTuning->cost : aDefinition.mSeedCost;
     int aHealth = 300;
     if (theSeed == SEED_WALLNUT) aHealth = WALLNUT_MAX_HEALTH;
-    else if (theSeed == SEED_TALLNUT) aHealth = 8000;
+    else if (theSeed == SEED_TALLNUT) aHealth = TALLNUT_MAX_HEALTH;
     else if (theSeed == SEED_PUMPKINSHELL) aHealth = 4000;
     else if (theSeed == SEED_GARLIC) aHealth = 400;
     else if (theSeed == SEED_SPIKEROCK) aHealth = 450;
