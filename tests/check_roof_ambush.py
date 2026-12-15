@@ -182,14 +182,14 @@ int main() {
         Board b; b.mLevel=level; b.Schedule();
         for(int tick=1;tick<=840;++tick) {
             b.Tick();
-            int count=(level<=42?12:18);
+            int count=(level<=42?16:24);
             assert(b.deliveries == (tick<240?0:tick<540?count*2:tick<840?count*4:count*6));
             if(tick==400 || tick==700) RoundTrip(b);
         }
         for(int tick=0;tick<600;++tick) b.Tick();
         assert(b.mRoofAmbushCounter==0 && b.mRoofAmbushDropsRemaining==0 && b.graveEvents==1);
         b.Schedule(); for(int tick=0;tick<840;++tick) b.Tick();
-        assert(b.deliveries==(level<=42?144:216));
+        assert(b.deliveries==(level<=42?192:288));
     }
     Board nonflag; nonflag.flag=false; nonflag.Schedule();
     for(int tick=0;tick<600;++tick) nonflag.Tick();
@@ -206,29 +206,29 @@ int main() {
     assert(!ending.AreEnemyZombiesOnScreen());
     Sexy::nextRoll=0;
     Board full; full.capacity=2; full.SpawnZombiesFromSky();
-    assert(full.mRoofAmbushPayloads.size()==11 && full.mRoofAmbushDropsRemaining==3);
+    assert(full.mRoofAmbushPayloads.size()==15 && full.mRoofAmbushDropsRemaining==3);
     const auto pending=full.mRoofAmbushPayloads; int rolls=Sexy::nextRoll;
     full.Tick(); assert(full.mRoofAmbushPayloads==pending && Sexy::nextRoll==rolls);
     RoundTrip(full); full.capacity=1000; full.Tick();
-    assert(full.deliveries==24 && full.mRoofAmbushCounter==300);
+    assert(full.deliveries==32 && full.mRoofAmbushCounter==300);
     for(int tick=0;tick<300;++tick) full.Tick();
-    assert(full.deliveries==48);
+    assert(full.deliveries==64);
     for(int tick=0;tick<300;++tick) full.Tick();
-    assert(full.deliveries==72 && full.mRoofAmbushDropsRemaining==0);
+    assert(full.deliveries==96 && full.mRoofAmbushDropsRemaining==0);
     Board large; large.mLevel=43; large.capacity=0; large.SpawnZombiesFromSky();
-    assert(large.mRoofAmbushPayloads.size()==18);
+    assert(large.mRoofAmbushPayloads.size()==24);
     RoundTrip(large); large.capacity=1000; large.Tick();
-    assert(large.deliveries==36 && large.mRoofAmbushDropsRemaining==2);
+    assert(large.deliveries==48 && large.mRoofAmbushDropsRemaining==2);
     Board ice; ice.mIceTrapCounter=10; ice.SpawnZombiesFromSky(); ice.Tick();
     assert(ice.deliveries==0 && ice.mRoofAmbushDropsRemaining==3);
-    ice.mIceTrapCounter=0; ice.Tick(); assert(ice.deliveries==24);
+    ice.mIceTrapCounter=0; ice.Tick(); assert(ice.deliveries==32);
     Board vanilla; vanilla.app.mGameMode=GAMEMODE_SURVIVAL_NORMAL_STAGE_1;
     vanilla.SpawnZombiesFromSky();
     assert(vanilla.deliveries==4 && vanilla.mRoofAmbushDropsRemaining==0);
     Board minigame; minigame.app.mGameMode=GAMEMODE_CHALLENGE_BUNGEE_BLITZ;
-    minigame.mLevel=0; minigame.SpawnZombiesFromSky(); assert(minigame.deliveries==36);
-    for(int t=0;t<300;++t) minigame.Tick(); assert(minigame.deliveries==72);
-    for(int t=0;t<300;++t) minigame.Tick(); assert(minigame.deliveries==108);
+    minigame.mLevel=0; minigame.SpawnZombiesFromSky(); assert(minigame.deliveries==48);
+    for(int t=0;t<300;++t) minigame.Tick(); assert(minigame.deliveries==96);
+    for(int t=0;t<300;++t) minigame.Tick(); assert(minigame.deliveries==144);
     for(int type=ZOMBIE_NORMAL;type<NUM_ZOMBIE_TYPES;++type) {
         if(type==ZOMBIE_BOSS) continue;
         Board b; BungeeDropGrid grid; b.SetupBungeeDrop(&grid);
@@ -260,7 +260,7 @@ int main() {
     }
     Board invalid; PortableSaveContext corrupt{true,false,{1,2,1,ZOMBIE_BOSS}};
     saved.sync(corrupt,&invalid); assert(corrupt.mFailed);
-    std::cout << "Passed: three 6x Roof drops per flag at 240/540/840 ticks, every non-boss payload, Jalapeno, type-safe carrying/release, frozen/capacity deferral without rerolls, 18-payload and delay save/reload; vanilla and nonflag behavior preserved.\n";
+    std::cout << "Passed: three 8x Roof drops per flag at 240/540/840 ticks, every non-boss payload, Jalapeno, type-safe carrying/release, frozen/capacity deferral without rerolls, 24-payload and delay save/reload; vanilla and nonflag behavior preserved.\n";
 }
 """
 
