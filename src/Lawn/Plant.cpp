@@ -4666,7 +4666,7 @@ void Plant::BlowAwayFliers()
 				aZombie->TakeDamage(DamageWithScaredyPulse(80), (1U << DAMAGE_BYPASSES_BALLOON) | (1U << DAMAGE_INSTANT_USE_PLANT));
 			}
 		}
-		if (!aZombie->IsDeadOrDying())
+		if (!Cataclysm::HasZombieAbilities(mBoard) && !aZombie->IsDeadOrDying())
 		{
 			// Blow away only flying balloons here; balloons mid-pop are excluded
 			if (aZombie->mZombiePhase == ZombiePhase::PHASE_BALLOON_FLYING)

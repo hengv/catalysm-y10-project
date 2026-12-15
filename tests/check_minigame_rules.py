@@ -183,6 +183,15 @@ int main() {
             assert(Cataclysm::ChewSpeedPercent(dolphin) == 120);
         }
         Zombie ice{&app, &board}; ice.mZombieType = ZOMBIE_ZAMBONI;
+        for (bool variant : {false,true}) {
+            Zombie balloon{&app, &board}; balloon.mZombieType = ZOMBIE_BALLOON;
+            balloon.mVariant = variant;
+            for (auto phase : {PHASE_BALLOON_FLYING, PHASE_BALLOON_POPPING, PHASE_BALLOON_WALKING}) {
+                balloon.mZombiePhase = phase;
+                assert(Cataclysm::WalkMultiplier(balloon) == (variant ? 8.5f : 6.5f));
+                assert(Cataclysm::ChewSpeedPercent(balloon) == (variant ? 850 : 650));
+            }
+        }
         ice.ApplyCataclysmStats(true);
         assert(ice.mBodyHealth == 2000 && Cataclysm::WalkMultiplier(ice) == 8.0f);
         assert(Cataclysm::WalkMultiplier(ice) * ice.OpeningWalkMultiplier() == 4.0f);

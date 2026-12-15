@@ -497,6 +497,37 @@ int main() {
         z.mZombiePhase = PHASE_DOLPHIN_WALKING_IN_POOL;
         assert(Cataclysm::WalkMultiplier(z) == 1 && Cataclysm::ChewSpeedPercent(z) == 100);
     }
+    for (bool variant : {false,true}) {
+        LawnApp app; Board board{&app}; Zombie balloon{&app,&board};
+        balloon.mZombieType = ZOMBIE_BALLOON; balloon.golden = variant;
+        const float multiplier = variant ? 8.5f : 6.5f;
+        for (auto phase : {PHASE_BALLOON_FLYING, PHASE_BALLOON_POPPING, PHASE_BALLOON_WALKING}) {
+            balloon.mZombiePhase = phase;
+            assert(Cataclysm::WalkMultiplier(balloon) == multiplier);
+            assert(Cataclysm::ChewSpeedPercent(balloon) == static_cast<int>(multiplier * 100));
+            for (bool opening : {false,true}) for (bool chilled : {false,true}) {
+                balloon.opening = opening; balloon.chilled = chilled;
+                const float slow = (opening ? 0.5f : 1.0f) * (chilled ? 0.5f : 1.0f);
+                balloon.mPosX = 600; balloon.mVelX = 0.5f;
+                balloon.UpdateZombieWalking();
+                assert(std::abs(600 - balloon.mPosX - 0.5f * multiplier * slow) < 0.0001f);
+                int bites = 0;
+                for (balloon.mZombieAge = 1; balloon.mZombieAge <= 4000; ++balloon.mZombieAge)
+                    bites += BitesThisTick(balloon);
+                assert(bites == static_cast<int>(1000 * multiplier * slow));
+                balloon.mIsEating = true;
+                balloon.UpdateAnimSpeed();
+                assert(std::abs(app.body.mAnimRate - 20 * multiplier * slow) < 0.0001f);
+                balloon.mIsEating = false;
+            }
+        }
+        for (int excluded = 0; excluded < 3; ++excluded) {
+            board.adventure = excluded != 0;
+            balloon.mFromWave = excluded == 1 ? -1 : 1;
+            balloon.mMindControlled = excluded == 2;
+            assert(Cataclysm::ChewSpeedPercent(balloon) == 100);
+        }
+    }
     for (bool bodyOnly : {false,true}) {
         LawnApp app; Board board{&app}; Zombie balloon{&app,&board};
         balloon.mZombieType = ZOMBIE_BALLOON;

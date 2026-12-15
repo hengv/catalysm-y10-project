@@ -292,7 +292,7 @@ int main() {
         vehicle.mZombieType=ZOMBIE_ZAMBONI;
         jumper.mZombiePhase=PHASE_DOLPHIN_IN_JUMP; jumper.mChilledCounter=800;
         offscreen.mX=850; friendly.mMindControlled=true; dead.mDead=true;
-        balloon.mZombiePhase=PHASE_BALLOON_FLYING;
+        balloon.mZombieType=ZOMBIE_BALLOON; balloon.mZombiePhase=PHASE_BALLOON_FLYING;
         cargo.mZombieHeight=HEIGHT_GETTING_BUNGEE_DROPPED;
         b.mZombies={&normal,&vehicle,&jumper,&offscreen,&friendly,&dead,&balloon,&cargo};
         blover.BlowAwayFliers();
@@ -304,7 +304,23 @@ int main() {
         assert(jumper.mCataclysmJumpOffsetX==95 && jumper.mChilledCounter==800);
         assert(vehicle.VehicleSpeed()==1);
         for(auto* z:{&offscreen,&friendly,&dead,&cargo}) assert(z->damage==0 && z->mPosX==300);
-        assert(balloon.mBlowingAway && balloon.mZombiePhase==PHASE_BALLOON_FLYING && b.mFogBlownCountDown==4000);
+        assert(!balloon.mBlowingAway && balloon.mZombiePhase==PHASE_BALLOON_FLYING && b.mFogBlownCountDown==4000);
+    }
+    for(auto phase:{PHASE_BALLOON_FLYING,PHASE_BALLOON_POPPING,PHASE_BALLOON_WALKING}) {
+        for(bool variant:{false,true}) {
+            Board b; Plant blover(b); Zombie balloon(b);
+            balloon.mZombieType=ZOMBIE_BALLOON; balloon.mZombiePhase=phase; balloon.variant=variant;
+            b.mZombies={&balloon};
+            blover.BlowAwayFliers();
+            assert(!balloon.mBlowingAway && balloon.mZombiePhase==phase);
+            assert(balloon.damage==80 && balloon.mPosX==380 && balloon.mChilledCounter==500);
+        }
+        Board b; b.app.mGameMode=GAMEMODE_SURVIVAL_NORMAL_STAGE_1;
+        Plant blover(b); Zombie balloon(b);
+        balloon.mZombieType=ZOMBIE_BALLOON; balloon.mZombiePhase=phase; b.mZombies={&balloon};
+        blover.BlowAwayFliers();
+        assert(balloon.mBlowingAway==(phase==PHASE_BALLOON_FLYING));
+        assert(balloon.damage==0 && balloon.mPosX==300 && b.mFogBlownCountDown==4000);
     }
     for(bool crushed:{false,true}) {
         Board b; Plant pumpkin(b);
