@@ -1870,6 +1870,15 @@ void Zombie::LandFlyer(unsigned int theDamageFlags)
 		mApp->PlaySample(SOUND_BALLOON_POP);
 		mZombiePhase = ZombiePhase::PHASE_BALLOON_POPPING;
 		PlayZombieReanim("anim_pop", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 24.0f);
+		if (mZombieType == ZOMBIE_BALLOON && mFromWave >= 0 && !mMindControlled &&
+			mZombieHeight != HEIGHT_GETTING_BUNGEE_DROPPED && Cataclysm::HasZombieAbilities(mBoard) &&
+			mRow >= 0 && mRow < MAX_GRID_SIZE_Y)
+		{
+			const int aTileX = static_cast<int>(mPosX) + 60;
+			const int aCol = mBoard->PixelToGridX(aTileX, mY);
+			if (aCol >= 0 && aTileX < mBoard->GridToPixelX(MAX_GRID_SIZE_X - 1, mRow) + 80)
+				CrushSquareAndRaiseGrave(aCol, mRow, 0);
+		}
 	}
 
 	if (mBoard->mPlantRow[mRow] == PlantRowType::PLANTROW_POOL)

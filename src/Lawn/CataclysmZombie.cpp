@@ -246,23 +246,33 @@ void Zombie::UpdateCataclysmAbilities()
     }
 }
 
-bool Zombie::DeliverCataclysmBungee()
+bool Zombie::CrushSquareAndRaiseGrave(int theCol, int theRow, int theSpawnCooldown)
 {
-    PVZP_ASSERT(mTargetCol >= 0 && mTargetCol < MAX_GRID_SIZE_X && mRow >= 0 && mRow < MAX_GRID_SIZE_Y);
-    SquishAllInSquare(mTargetCol, mRow, ATTACKTYPE_CHEW, true);
+    PVZP_ASSERT(theCol >= 0 && theCol < MAX_GRID_SIZE_X && theRow >= 0 && theRow < MAX_GRID_SIZE_Y);
+    SquishAllInSquare(theCol, theRow, ATTACKTYPE_CHEW, true);
     for (GridItem* aItem : mBoard->mGridItems)
     {
-        if (!aItem->mDead && aItem->mGridX == mTargetCol && aItem->mGridY == mRow &&
+        if (!aItem->mDead && aItem->mGridX == theCol && aItem->mGridY == theRow &&
             (aItem->mGridItemType == GRIDITEM_CRATER || aItem->mGridItemType == GRIDITEM_LADDER))
             aItem->GridItemDie();
     }
-    if (!mBoard->GetGraveStoneAt(mTargetCol, mRow))
+    if (!mBoard->GetGraveStoneAt(theCol, theRow))
     {
         if (!mBoard->mGridItems.DataArrayCanFit(1))
+        {
+            PvzpTraceWithoutSpamming("Unable to raise crush grave: grid item array is full");
             return false;
-        mBoard->AddAGraveStone(mTargetCol, mRow)->mBungeeGraveSpawnCooldown = 1500;
+        }
+        mBoard->AddAGraveStone(theCol, theRow)->mBungeeGraveSpawnCooldown = theSpawnCooldown;
     }
     mBoard->mEnableGraveStones = true;
+    return true;
+}
+
+bool Zombie::DeliverCataclysmBungee()
+{
+    if (!CrushSquareAndRaiseGrave(mTargetCol, mRow, 1500))
+        return false;
     const bool aVariant = Cataclysm::ActiveVariant(*this) != nullptr;
     for (int i = 0; i < (aVariant ? 2 : 0); ++i)
         mBoard->SpawnZombieFromGrave(mTargetCol, mRow, mFromWave, i == 0);

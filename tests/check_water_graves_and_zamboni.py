@@ -51,6 +51,8 @@ harness = r"""
 #include <vector>
 #define PVZP_ASSERT(condition) assert(condition)
 constexpr int MAX_GRID_SIZE_X = 9, MAX_GRID_SIZE_Y = 6;
+constexpr int SOUND_BALLOON_POP = 1;
+bool TestBit(unsigned flags, int bit) { return (flags & (1U << bit)) != 0; }
 enum ZombieAttackType { ATTACKTYPE_CHEW, ATTACKTYPE_DRIVE_OVER };
 int choice = 0;
 int Rand(int count) { assert(count > 0); return choice % count; }
@@ -67,10 +69,12 @@ int logs = 0;
 void PvzpLogLn(const char*) { ++logs; }
 void PvzpTraceWithoutSpamming(const char*) { ++logs; }
 struct Plant {
-    bool mDead = false;
+    bool mDead = false, mSquished = false;
+    SeedType mSeedType = SEED_PEASHOOTER;
     int mPlantCol = 2, mRow = 2;
     Rect GetPlantRect() { return {mPlantCol * 80 + 10, mRow * 100, 60, 80}; }
     bool IsSpiky() { return false; }
+    void Squish() { mDead = mSquished = true; }
 };
 struct Zombie;
 struct Board;
@@ -109,6 +113,8 @@ struct LawnApp {
     GameScenes mGameScene = SCENE_PLAYING;
     bool whack = false;
     int graveParticles = 0;
+    int pops = 0;
+    void PlaySample(int sound) { assert(sound == SOUND_BALLOON_POP); ++pops; }
     void AddPvzpParticle(int, int, int, ParticleEffect) { ++graveParticles; }
     bool IsAdventureMode() { return mGameMode == GAMEMODE_ADVENTURE; }
     bool IsWhackAZombieLevel() { return whack; }
@@ -125,6 +131,7 @@ struct Board {
     LawnApp* mApp = &app;
     int mLevel = 21, mCurrentWave = 10, mNumWaves = 20;
     int spawnedZombies = 0;
+    int mPlantsEaten = 0;
     std::vector<bool> bungeePayloadRises;
     int addAttempts = 0, failAt = -1;
     bool room = true;
@@ -152,7 +159,7 @@ struct Board {
     void SpawnZombiesFromGraves();
     void UpdateGridItems();
     int GetNumWavesPerSurvivalStage() { return 10; }
-    int PixelToGridX(int x, int) { return x / 80; }
+    int PixelToGridX(int x, int) { return x < 0 ? -1 : std::min(x / 80, 8); }
     int PixelToGridXKeepOnBoard(int x, int y) { return std::clamp(PixelToGridX(x, y), 0, 8); }
     Zombie* AddZombieInRow(ZombieType, int, int, bool = false, int = -1);
     int GridToPixelX(int col, int) { return col * 80; }
@@ -195,6 +202,7 @@ struct Zombie {
     Board* mBoard;
     ZombieType mZombieType = ZOMBIE_ZAMBONI;
     ZombiePhase mZombiePhase = PHASE_ZOMBIE_NORMAL;
+    ZombieHeight mZombieHeight = HEIGHT_ZOMBIE_NORMAL;
     CataclysmZombieRole mCataclysmRole = CataclysmZombieRole::NONE;
     bool mHasHead = true, mMindControlled = false, mFlatTires = false;
     bool mVariant = true, mCataclysmFootballGiga = false;
@@ -203,6 +211,7 @@ struct Zombie {
     int mCataclysmBucketDepth = -1, eliteReleases = 0;
     int mFromWave = 1, mZombieAge = 1, mRow = 2, mX = 0, mY = 230, mRenderOrder = 0;
     int mCataclysmGraveCounter = 0, mBodyHealth = 1350, mBodyMaxHealth = 1350;
+    int mFlyingHealth = 20, mJustGotShotCounter = 0, mCataclysmCactusBalloonHits = 0;
     int mHelmMaxHealth = 0, mShieldMaxHealth = 0;
     int mCataclysmBalanceRevision = 1;
     int mTargetCol = -1, animUpdates = 0;
@@ -239,12 +248,12 @@ struct Zombie {
     bool IsBouncingPogo() { return false; }
     bool ZombieNotWalking() { return immobilized; }
     void UpdateAnimSpeed() { ++animUpdates; }
-    void SquishAllInSquare(int col, int row, int, bool = false) {
-        for (auto* p : mBoard->mPlants)
-            if (p->mPlantCol == col && p->mRow == row) p->mDead = true;
-    }
+    void SquishAllInSquare(int, int, ZombieAttackType, bool = false);
     bool RaiseCataclysmGrave(int) { return false; }
+    bool CrushSquareAndRaiseGrave(int, int, int);
     bool DeliverCataclysmBungee();
+    void LandFlyer(unsigned);
+    int TakeFlyingDamage(int, unsigned);
     void TestBungeeLanding();
     void ApplyDayVariantArt() {}
     void SetRow(int);
@@ -255,6 +264,7 @@ struct Zombie {
     void ReleaseCataclysmReinforcements(bool = false);
     void FinishCataclysmRetreat();
     void DieNoLoot() { dead = mDead = true; }
+    void DieWithLoot() { ++deaths; DieNoLoot(); }
     int GetBobsledPosition() { return 0; }
     void SpawnElitePassengers();
     static bool ZombieTypeCanGoInPool(ZombieType);
@@ -316,7 +326,11 @@ harness += "\n".join(
     )
 )
 harness += "\n}\n" + block(abilities, "void Zombie::UpdateCataclysmAbilities()")
+harness += "\n" + block(zombie, "void Zombie::SquishAllInSquare(")
+harness += "\n" + block(abilities, "bool Zombie::CrushSquareAndRaiseGrave(")
 harness += "\n" + block(abilities, "bool Zombie::DeliverCataclysmBungee()")
+harness += "\n" + block(zombie, "void Zombie::LandFlyer(")
+harness += "\n" + block(zombie, "int Zombie::TakeFlyingDamage(")
 harness += "\n" + block(board, "void Board::SpawnZombiesFromGraves()")
 harness += "\n" + block(board, "void Board::UpdateGridItems()")
 harness += r"""
@@ -371,6 +385,76 @@ void MigrateZamboni(Board* theBoard, Zombie* aZombie) {
 }
 
 int main() {
+    for (bool variant : {false,true}) for (int col : {0,4,8})
+        for (auto terrain : {GRIDSQUARE_GRASS,GRIDSQUARE_POOL,GRIDSQUARE_HIGH_GROUND})
+        for (auto obstacle : {GRIDITEM_NONE,GRIDITEM_CRATER,GRIDITEM_LADDER,GRIDITEM_GRAVESTONE}) {
+            Board lawn;
+            lawn.mGridSquareType[col][2] = terrain;
+            if (terrain == GRIDSQUARE_POOL) lawn.mPlantRow[2] = PLANTROW_POOL;
+            Plant lower, upper, pumpkin, spikes, neighbor;
+            lower.mSeedType = SEED_FLOWERPOT; pumpkin.mSeedType = SEED_PUMPKINSHELL;
+            spikes.mSeedType = SEED_SPIKEROCK;
+            for (auto* p : {&lower,&upper,&pumpkin,&spikes}) p->mPlantCol = col;
+            neighbor.mPlantCol = col == 8 ? 7 : col + 1;
+            lawn.mPlants = {&lower,&upper,&pumpkin,&spikes,&neighbor};
+            GridItem* old = nullptr;
+            if (obstacle != GRIDITEM_NONE) {
+                old = lawn.AddAGraveStone(col,2); old->mGridItemType = obstacle;
+                old->mBungeeGraveSpawnCooldown = 723;
+            }
+            Zombie balloon{lawn.mApp,&lawn}; balloon.mZombieType = ZOMBIE_BALLOON;
+            balloon.mVariant = variant; balloon.mZombiePhase = PHASE_BALLOON_FLYING;
+            balloon.mPosX = col * 80 + 40 - 60;
+            balloon.LandFlyer(0U);
+            assert(lower.mDead && upper.mDead && pumpkin.mDead && spikes.mDead && !neighbor.mDead);
+            assert(lawn.mPlantsEaten == 4 && lawn.mEnableGraveStones);
+            auto* grave = lawn.GetGraveStoneAt(col,2);
+            assert(grave && grave->mBungeeGraveSpawnCooldown == (obstacle == GRIDITEM_GRAVESTONE ? 723 : 0));
+            assert(lawn.bungeePayloadRises.empty() && lawn.app.pops == 1);
+            assert(balloon.mDead == (terrain == GRIDSQUARE_POOL));
+            assert(balloon.mZombiePhase == PHASE_BALLOON_POPPING);
+            if (terrain != GRIDSQUARE_POOL) assert(balloon.mZombieHeight == HEIGHT_FALLING);
+            if (old) assert(old->mDead == (obstacle != GRIDITEM_GRAVESTONE));
+            Plant replacement; replacement.mPlantCol = col; lawn.mPlants.push_back(&replacement);
+            balloon.LandFlyer(0U);
+            assert(!replacement.mDead && lawn.mPlantsEaten == 4 && lawn.app.pops == 1);
+            assert(std::count_if(lawn.mGridItems.begin(),lawn.mGridItems.end(),[](auto* item) {
+                return !item->mDead && item->mGridItemType == GRIDITEM_GRAVESTONE;
+            }) == 1);
+        }
+    {
+        Board lawn; Zombie balloon{lawn.mApp,&lawn};
+        balloon.mZombieType = ZOMBIE_BALLOON; balloon.mZombiePhase = PHASE_BALLOON_FLYING;
+        balloon.mPosX = 140;
+        for (int hit = 1; hit <= 5; ++hit) {
+            assert(balloon.TakeFlyingDamage(14,1U << DAMAGE_CACTUS) == 0);
+            assert((lawn.GetGraveStoneAt(2,2) != nullptr) == (hit == 5));
+            assert(balloon.mZombiePhase == (hit < 5 ? PHASE_BALLOON_FLYING : PHASE_BALLOON_POPPING));
+        }
+    }
+    for (int excluded = 0; excluded < 8; ++excluded) {
+        Board lawn; Plant plant; lawn.mPlants = {&plant};
+        Zombie balloon{lawn.mApp,&lawn}; balloon.mZombieType = ZOMBIE_BALLOON;
+        balloon.mZombiePhase = PHASE_BALLOON_FLYING; balloon.mPosX = 140;
+        if (excluded == 0) balloon.mMindControlled = true;
+        if (excluded == 1) balloon.mFromWave = -1;
+        if (excluded == 2) lawn.app.mGameMode = GAMEMODE_SURVIVAL_NORMAL_STAGE_1;
+        if (excluded == 3) balloon.mZombieHeight = HEIGHT_GETTING_BUNGEE_DROPPED;
+        if (excluded == 4) balloon.mPosX = -70;
+        if (excluded == 5) balloon.mPosX = 800;
+        if (excluded == 6) balloon.mZombiePhase = PHASE_BALLOON_WALKING;
+        balloon.LandFlyer(excluded == 7 ? 1U << DAMAGE_DOESNT_LEAVE_BODY : 0U);
+        assert(!plant.mDead && lawn.mGridItems.empty() && !lawn.mEnableGraveStones);
+    }
+    {
+        Board lawn; Plant plant; lawn.mPlants = {&plant}; lawn.mGridItems.room = false;
+        Zombie balloon{lawn.mApp,&lawn}; balloon.mZombieType = ZOMBIE_BALLOON;
+        balloon.mZombiePhase = PHASE_BALLOON_FLYING; balloon.mPosX = 140;
+        const int before = logs;
+        balloon.LandFlyer(0U);
+        assert(plant.mDead && logs == before + 1 && lawn.mGridItems.empty());
+        assert(balloon.mZombiePhase == PHASE_BALLOON_POPPING);
+    }
     for (bool variant : {false,true}) for (int col : {0,4})
         for (auto terrain : {GRIDSQUARE_GRASS,GRIDSQUARE_POOL,GRIDSQUARE_HIGH_GROUND})
         for (auto obstacle : {GRIDITEM_NONE,GRIDITEM_CRATER,GRIDITEM_LADDER,GRIDITEM_GRAVESTONE}) {

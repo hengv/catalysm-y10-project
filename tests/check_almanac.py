@@ -172,6 +172,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "five distinct Cactus hits");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "Five distinct Cactus hits");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "650 when grounded");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "crushes every plant layer beneath it and leaves a grave");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "8.5x normal rate");
     Has(Cataclysm::PlantAlmanacDescription(SEED_BLOVER), "Does not blow away Balloon Zombies");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SPIKEWEED), "Cost: 6969 sun");
