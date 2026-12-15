@@ -9253,10 +9253,10 @@ bool Board::StageIsDayWithPool() {
 
 int Board::LeftFogColumn()
 {
+	if (mApp->IsAdventureMode() && mLevel == 31)						return 6;
 	if (Cataclysm::ForBoard(this).number != 0)							return 0;
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_AIR_RAID)		return 6;
 	if (!mApp->IsAdventureMode())										return 5;
-	if (mLevel == 31)													return 6;
 	if (mLevel >= 32 && mLevel <= 36)									return 5;
 	if (mLevel >= 37 && mLevel <= 40)									return 4;
 	PVZP_ASSERT(false);

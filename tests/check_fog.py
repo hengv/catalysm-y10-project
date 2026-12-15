@@ -130,24 +130,27 @@ int main() {
         Board first; first.mLevel = level; first.app.accelerated = accelerated;
         Plant clear, edge, fogged;
         clear.mPlantCol = 5; edge.mPlantCol = 6; fogged.mPlantCol = 8;
+        const int left=level==31?6:0;
         first.mPlants = {&clear,&edge,&fogged};
         first.FillFog();
-        assert(first.LeftFogColumn() == 0);
+        assert(first.LeftFogColumn() == left);
         first.UpdateFog();
         Graphics g;
         first.DrawFog(&g);
-        assert(g.draws.size()==70);
+        assert(g.draws.size()==(level==31?28:70));
         for (auto draw : g.draws) {
-            assert(draw.x >= -15 && draw.x <= 715 && draw.y >= 20 && draw.y <= 533);
+            assert(draw.x >= left*80-15 && draw.x <= 715 && draw.y >= 20 && draw.y <= 533);
             assert(draw.left==0 && draw.top==0 && draw.right==BOARD_WIDTH && draw.bottom==BOARD_HEIGHT);
         }
         std::vector<RenderItem> render;
         first.RegisterFog(render);
         assert(render.size() == 1 && render[0].order == Board::MakeRenderOrder(RENDER_LAYER_FOG,0,0));
         first.mMainCounter = 100; first.UpdateFog();
-        assert(clear.mPlantHealth == 200 && edge.mPlantHealth == 200 && fogged.mPlantHealth == 200);
-        for (int row = 0; row <= MAX_GRID_SIZE_Y; ++row)
-            assert(first.mGridCelFog[0][row] == 200);
+        assert(clear.mPlantHealth == (level==31?300:200) && edge.mPlantHealth == 200 && fogged.mPlantHealth == 200);
+        for (int row = 0; row <= MAX_GRID_SIZE_Y; ++row) {
+            assert(first.mGridCelFog[left][row] == 200);
+            for(int col=0;col<left;++col) assert(first.mGridCelFog[col][row]==0);
+        }
         first.mFogOffset = 1065; first.mMainCounter = 200; first.UpdateFog();
         assert(edge.mPlantHealth == 200 && fogged.mPlantHealth == 200);
         first.app.adventure = false; first.app.mGameMode = GAMEMODE_CHALLENGE_BUNGEE_BLITZ;
@@ -196,15 +199,15 @@ int main() {
         light.mDead=inactive==1; light.mSquished=inactive==2;
         light.airborne=inactive==3; light.onBoard=inactive!=4;
         b.mPlants={&light,&far}; b.FillFog(); b.mMainCounter=100; b.UpdateFog();
-        assert(far.mPlantHealth==(inactive==0?300:200));
+        assert(far.mPlantHealth==(level==31 || inactive==0?300:200));
         if(inactive==0) {
             for(int col=0;col<9;++col) for(int cell:b.mGridCelFog[col])
-                assert((cell==0)==(col<=2));
+                assert((cell==0)==(col<=2 || (level==31 && col<6)));
             Plant backup=light; backup.mPlantCol=4; backup.mRow=5;
             b.mPlants.push_back(&backup); light.mDead=true;
             b.mMainCounter=200; b.UpdateFog(); assert(far.mPlantHealth==300);
             backup.mDead=true; b.mMainCounter=300; b.UpdateFog();
-            assert(far.mPlantHealth==200);
+            assert(far.mPlantHealth==(level==31?300:200));
         }
         for (int level : {31,32}) for (bool accelerated : {false,true})
             for (int lightCol=0;lightCol<9;++lightCol) for (int lightRow : {0,5})
@@ -220,11 +223,12 @@ int main() {
                     }
                     b.FillFog(); b.mMainCounter=100; b.UpdateFog();
                     const int shift=(offset+40)/80;
+                    const int left=level==31?6:0;
                     for(int col=0;col<9;++col) {
                         for(int cell:b.mGridCelFog[col])
-                            assert((cell==0)==(std::abs(col+shift-lightCol)<=2));
+                            assert((cell==0)==(col<left || std::abs(col+shift-lightCol)<=2));
                         for(int row=0;row<6;++row) {
-                            const bool safe=col<shift || std::abs(col-lightCol)<=2;
+                            const bool safe=col<left+shift || std::abs(col-lightCol)<=2;
                             assert(targets[col*6+row].mPlantHealth==(safe?300:200));
                         }
                     }
@@ -350,7 +354,7 @@ int main() {
         render.clear(); screen.RegisterFog(render);
         assert(render[0].order == Board::MakeRenderOrder(RENDER_LAYER_FOG,0,0));
     }
-    std::cout << "Passed: original fog sprite grid, soft left-edge opacity, right-edge extension and UI layering in both renderers, with no rectangular crop or extra off-screen tiles; all supported fog stages include column 1, including 4-1 and existing saves; unsupported modes keep original coverage; "
+    std::cout << "Passed: original fog sprite grid, soft left-edge opacity, right-edge extension and UI layering in both renderers, with no rectangular crop or extra off-screen tiles; Adventure 4-1 fog and damage cover only columns 7-9, including existing saves; other supported fog stages include column 1; unsupported modes keep original coverage; "
                  "100 plant damage exactly every 100 active ticks, all columns/rows and stacked plants; "
                  "Plantern clears exactly five full columns with edge clipping, overlapping coverage, inactive guards and shifted fog; Torchwood retains local clearing; Blover retreat and return track exposure; "
                  "pause, intros, awards, non-fog/non-Adventure modes, deaths and saved-clock cadence.\n";
