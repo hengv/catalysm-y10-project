@@ -375,7 +375,7 @@ int main() {
         cactus.mSeedType=SEED_CACTUS;
         for(auto state:{STATE_CACTUS_LOW,STATE_CACTUS_RISING,STATE_CACTUS_HIGH,STATE_CACTUS_LOWERING}) {
             cactus.mState=state;
-            assert(cactus.AttackSpeedUnits()==(world>0 && state==STATE_CACTUS_HIGH?400:200));
+            assert(cactus.AttackSpeedUnits()==(world>0 && state==STATE_CACTUS_HIGH?600:200));
         }
         cactus.mSeedType=SEED_PEASHOOTER; cactus.mState=STATE_CACTUS_HIGH;
         assert(cactus.AttackSpeedUnits()==200);
@@ -391,10 +391,12 @@ int main() {
             for(int tick=0;tick<4000 && cactus->shots.size()<20;++tick) cactus->Tick();
             assert(cactus->shots.size()==20);
         }
-        assert(normal.lastBodyAnimRate==35 && fast.lastBodyAnimRate==70);
+        assert(normal.lastBodyAnimRate==35 && fast.lastBodyAnimRate==105);
+        const int phaseOffset=fast.shotTicks.front()*3-normal.shotTicks.front();
+        assert(phaseOffset>=0 && phaseOffset<=4);
         for(int i=0;i<20;++i) {
-            assert(std::abs(fast.shotTicks[i]*2-normal.shotTicks[i])<=1);
-            if(i>1) assert(fast.shotTicks[i]-fast.shotTicks[i-2]==150-offset);
+            assert(std::abs(fast.shotTicks[i]*3-normal.shotTicks[i]-phaseOffset)<=2);
+            if(i>2) assert(fast.shotTicks[i]-fast.shotTicks[i-3]==150-offset);
         }
     }
     Sexy::randomOffset=0;
@@ -402,16 +404,16 @@ int main() {
         Board lawn; App localApp; Plant cactus{&lawn,&localApp};
         cactus.mSeedType=SEED_CACTUS; cactus.mState=STATE_CACTUS_HIGH;
         cactus.mLaunchCounter=100; cactus.mShootingCounter=20; cactus.Tick();
-        assert(cactus.mLaunchCounter==98 && cactus.mShootingCounter==18);
-        cactus.mState=STATE_CACTUS_LOW; cactus.Tick();
         assert(cactus.mLaunchCounter==97 && cactus.mShootingCounter==17);
-        cactus.mState=STATE_CACTUS_RISING; cactus.Tick();
+        cactus.mState=STATE_CACTUS_LOW; cactus.Tick();
         assert(cactus.mLaunchCounter==96 && cactus.mShootingCounter==16);
+        cactus.mState=STATE_CACTUS_RISING; cactus.Tick();
+        assert(cactus.mLaunchCounter==95 && cactus.mShootingCounter==15);
         cactus.mState=STATE_CACTUS_HIGH;
         Plant resumed=cactus; resumed.Tick();
-        assert(resumed.mLaunchCounter==94 && resumed.mShootingCounter==14 && resumed.AttackSpeedUnits()==400);
+        assert(resumed.mLaunchCounter==92 && resumed.mShootingCounter==12 && resumed.AttackSpeedUnits()==600);
         resumed.paused=true; resumed.Tick();
-        assert(resumed.mLaunchCounter==94 && resumed.mShootingCounter==14);
+        assert(resumed.mLaunchCounter==92 && resumed.mShootingCounter==12);
     }
     Board board; App app; Plant gun{&board, &app};
     gun.mShootingCounter = 100;

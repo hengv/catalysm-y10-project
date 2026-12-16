@@ -179,9 +179,9 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "stuns every living hostile zombie on the field for 2 seconds");
     Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "14 per spike; up to 3 targets");
     Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "Balloons have 70 HP");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "double attack speed while fully raised");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "~9.8 lowered; ~19.6 raised");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "Raised cycle: 0.68-0.75 s");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "triple attack speed while fully raised");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "~9.8 lowered; ~29.4 raised");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "Raised cycle: 0.45-0.50 s");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "balloon has 70 HP, separate from body health");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "650 when grounded");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TALLNUT), "does not stop Pogo jumps or Pole Vaulter vaults");
