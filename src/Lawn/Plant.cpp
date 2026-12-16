@@ -5621,7 +5621,7 @@ int Plant::GetRefreshTime(SeedType theSeedType, SeedType theImitaterType)
 	if (aSeed == SEED_CHERRYBOMB)
 		return 5000;
 	if (aSeed == SEED_POTATOMINE)
-		return 2000;
+		return 3000;
 	if (aSeed == SEED_WALLNUT)
 		return 1500;
 	if (aSeed == SEED_SNOWPEA)

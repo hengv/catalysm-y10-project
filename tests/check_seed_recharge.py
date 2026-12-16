@@ -76,14 +76,18 @@ int main() {
             packet.SetPacketType(imitater?SEED_IMITATER:type,imitater?type:SEED_NONE);
             const int initial=packet.mRefreshTime;
             assert(initial==(type==SEED_CHERRYBOMB?2100:2000));
-            const int duration=type==SEED_CHERRYBOMB?5000:2000;
+            const int duration=type==SEED_CHERRYBOMB?5000:3000;
             assert(Plant::GetRefreshTime(packet.mPacketType,packet.mImitaterType)==duration);
+            packet.mTimesUsed=0; packet.UpdateRechargeAfterLoad();
+            assert(packet.mRefreshTime==initial);
             packet.mActive=false; packet.mRefreshing=true; packet.mTimesUsed=1;
-            packet.mRefreshTime=type==SEED_CHERRYBOMB?4500:1500; packet.mRefreshCounter=500;
-            packet.UpdateRechargeAfterLoad();
-            assert(packet.mRefreshTime==duration && packet.mRefreshCounter==500);
-            packet.UpdateRechargeAfterLoad();
-            assert(packet.mRefreshTime==duration && packet.mRefreshCounter==500);
+            for(int oldDuration : {1500,2000,3000,4000}) {
+                packet.mRefreshTime=type==SEED_CHERRYBOMB?4500:oldDuration; packet.mRefreshCounter=500;
+                packet.UpdateRechargeAfterLoad();
+                assert(packet.mRefreshTime==duration && packet.mRefreshCounter==500);
+                packet.UpdateRechargeAfterLoad();
+                assert(packet.mRefreshTime==duration && packet.mRefreshCounter==500);
+            }
             packet.mRefreshTime=777; packet.UpdateRechargeAfterLoad(); assert(packet.mRefreshTime==777);
         }
         SeedPacket blover;
@@ -185,7 +189,7 @@ int main() {
         assert(gatling.mRefreshTime == 1000);
     }
     assert(Plant::GetRefreshTime(SEED_SNOWPEA, SEED_NONE) == 600);
-    assert(Plant::GetRefreshTime(SEED_POTATOMINE, SEED_NONE) == 2000);
+    assert(Plant::GetRefreshTime(SEED_POTATOMINE, SEED_NONE) == 3000);
     std::cout << "Passed: Plantern starts ready with unchanged post-planting recharge; Blover starts ready and recharges in 25 seconds, Kelp in 20 seconds, Sea-shroom in 50 seconds and Gatling in 40 seconds, including Imitater; old saved "
                  "cooldowns migrate without losing elapsed time or altering "
                  "initial waits, custom deadlines, or active packets.\n";

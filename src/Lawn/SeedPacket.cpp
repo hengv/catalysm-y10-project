@@ -1155,12 +1155,14 @@ void SeedPacket::UpdateRechargeAfterLoad()
 	const SeedType aSeed = mPacketType == SEED_IMITATER && mImitaterType != SEED_NONE ? mImitaterType : mPacketType;
 	// The old Wall-nut recharge and its opening wait were both 12 seconds.
 	const bool aPlantedWallnut = aSeed == SEED_WALLNUT && mTimesUsed > 0 && mRefreshTime == 1200;
+	const bool aPlantedPotatoMine = aSeed == SEED_POTATOMINE && mTimesUsed > 0 &&
+		(mRefreshTime == 1500 || mRefreshTime == 2000);
 	// Update recognized older deadlines while retaining the elapsed ticks.
-	if (!aPlantedWallnut && (mRefreshTime == aBaseInitialTime || mRefreshTime == Cataclysm::ScaleSeedRecharge(aBaseInitialTime)))
+	if (!aPlantedWallnut && !aPlantedPotatoMine &&
+		(mRefreshTime == aBaseInitialTime || mRefreshTime == Cataclysm::ScaleSeedRecharge(aBaseInitialTime)))
 		mRefreshTime = Cataclysm::SeedRechargeTime(mPacketType, mImitaterType, aBaseInitialTime);
-	else if (aPlantedWallnut || mRefreshTime == aBaseRefreshTime || mRefreshTime == Cataclysm::ScaleSeedRecharge(aBaseRefreshTime) ||
+	else if (aPlantedWallnut || aPlantedPotatoMine || mRefreshTime == aBaseRefreshTime || mRefreshTime == Cataclysm::ScaleSeedRecharge(aBaseRefreshTime) ||
 		(aSeed == SEED_POTATOMINE && mRefreshTime == 4000) || (aSeed == SEED_TANGLEKELP && mRefreshTime == 1250) ||
-		(aSeed == SEED_POTATOMINE && mTimesUsed > 0 && mRefreshTime == 1500) ||
 		(aSeed == SEED_CHERRYBOMB && mTimesUsed > 0 && mRefreshTime == 4500) ||
 		(aSeed == SEED_SEASHROOM && mTimesUsed > 0 && mRefreshTime == 1100) ||
 		(aSeed == SEED_GATLINGPEA && mTimesUsed > 0 && mRefreshTime == 1000))

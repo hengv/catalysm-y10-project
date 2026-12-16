@@ -168,7 +168,7 @@ int main() {
     }
     Has(Cataclysm::PlantAlmanacDescription(SEED_WALLNUT), "Health: 6000 HP");
     Has(Cataclysm::PlantAlmanacDescription(SEED_CHERRYBOMB), "Recharge: 50 s");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_POTATOMINE), "Recharge: 20 s");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_POTATOMINE), "Recharge: 30 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TALLNUT), "Health: 12000 HP");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "Cost: 250 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "pierces one zombie, hitting up to two zombies");
