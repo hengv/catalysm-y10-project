@@ -266,6 +266,8 @@ struct Plant {
     int mLaunches = 0, realTicks = 0;
     uint32_t mScaredyPulseStacks = 0, mGatlingFireTicks = 0, mGatlingIdleTicks = 500, remainder = 0;
     uint32_t mRepeaterFollowupCounter = 0;
+    uint32_t mAttackAnimationRate = ATTACK_RATE_SCALE;
+    float lastBodyAnimRate = 0;
     int mBodyReanimID = 0, mHeadReanimID = 1, mHeadReanimID2 = 2;
     bool mDead = false, mSquished = false, onBoard = true, paused = false;
     bool mIsOnBoard = true;
@@ -286,9 +288,9 @@ struct Plant {
         return mBoard->target ? &zombie : nullptr;
     }
     bool FindTargetAndFire(int, PlantWeapon, bool = true);
-    float AttackAnimationSpeedMultiplier() const { return 1; }
+    float AttackAnimationSpeedMultiplier() const;
     void EndBlink() {}
-    void PlayBodyReanim(const char*, ReanimLoopType, int, float) {}
+    void PlayBodyReanim(const char*, ReanimLoopType, int, float rate) { lastBodyAnimRate=rate; }
     unsigned GetDamageRangeFlags(PlantWeapon) { return 1; }
     void FireGatlingSidePeas(const Projectile&);
     void Fire(Zombie*, int, PlantWeapon thePlantWeapon) {
@@ -309,6 +311,7 @@ struct Plant {
     void Tick() {
         if (paused) return;
         ++realTicks;
+        mAttackAnimationRate=AttackSpeedUnits();
         remainder += AttackSpeedUnits();
         const int ticks = remainder / ATTACK_RATE_SCALE;
         remainder %= ATTACK_RATE_SCALE;
@@ -320,6 +323,7 @@ struct Plant {
     "\treturn true;", "\t++mLaunches;\n\treturn true;") + \
     "\n".join(block(plant, marker) for marker in (
     "uint32_t Plant::AttackSpeedUnits() const",
+    "float Plant::AttackAnimationSpeedMultiplier() const",
     "void Plant::UpdateShooter()", "void Plant::DrawGatlingSpeedMeter(")) + r"""
 """ + block(projectile, "void Projectile::CheckForCollision()") + r"""
 struct Reader {
@@ -366,6 +370,49 @@ void SyncBalloonHealth(PortableSaveContext& theContext,Zombie& theZombie) {
     if(theContext.mReading) ApplySavedBalloonBalance(theZombie.mBoard,&theZombie);
 }
 int main() {
+    for(int world=0;world<=5;++world) {
+        Board lawn; lawn.world=world; App localApp; Plant cactus{&lawn,&localApp};
+        cactus.mSeedType=SEED_CACTUS;
+        for(auto state:{STATE_CACTUS_LOW,STATE_CACTUS_RISING,STATE_CACTUS_HIGH,STATE_CACTUS_LOWERING}) {
+            cactus.mState=state;
+            assert(cactus.AttackSpeedUnits()==(world>0 && state==STATE_CACTUS_HIGH?400:200));
+        }
+        cactus.mSeedType=SEED_PEASHOOTER; cactus.mState=STATE_CACTUS_HIGH;
+        assert(cactus.AttackSpeedUnits()==200);
+    }
+    for(int offset:{0,7,14}) {
+        Sexy::randomOffset=offset;
+        Board normalBoard,fastBoard; normalBoard.world=0; fastBoard.world=1;
+        App normalApp,fastApp; normalApp.hasReanim=false; fastApp.hasReanim=false;
+        Plant normal{&normalBoard,&normalApp},fast{&fastBoard,&fastApp};
+        for(auto* cactus:{&normal,&fast}) {
+            cactus->mSeedType=SEED_CACTUS; cactus->mState=STATE_CACTUS_HIGH;
+            cactus->mLaunchCounter=150;
+            for(int tick=0;tick<4000 && cactus->shots.size()<20;++tick) cactus->Tick();
+            assert(cactus->shots.size()==20);
+        }
+        assert(normal.lastBodyAnimRate==35 && fast.lastBodyAnimRate==70);
+        for(int i=0;i<20;++i) {
+            assert(std::abs(fast.shotTicks[i]*2-normal.shotTicks[i])<=1);
+            if(i>1) assert(fast.shotTicks[i]-fast.shotTicks[i-2]==150-offset);
+        }
+    }
+    Sexy::randomOffset=0;
+    {
+        Board lawn; App localApp; Plant cactus{&lawn,&localApp};
+        cactus.mSeedType=SEED_CACTUS; cactus.mState=STATE_CACTUS_HIGH;
+        cactus.mLaunchCounter=100; cactus.mShootingCounter=20; cactus.Tick();
+        assert(cactus.mLaunchCounter==98 && cactus.mShootingCounter==18);
+        cactus.mState=STATE_CACTUS_LOW; cactus.Tick();
+        assert(cactus.mLaunchCounter==97 && cactus.mShootingCounter==17);
+        cactus.mState=STATE_CACTUS_RISING; cactus.Tick();
+        assert(cactus.mLaunchCounter==96 && cactus.mShootingCounter==16);
+        cactus.mState=STATE_CACTUS_HIGH;
+        Plant resumed=cactus; resumed.Tick();
+        assert(resumed.mLaunchCounter==94 && resumed.mShootingCounter==14 && resumed.AttackSpeedUnits()==400);
+        resumed.paused=true; resumed.Tick();
+        assert(resumed.mLaunchCounter==94 && resumed.mShootingCounter==14);
+    }
     Board board; App app; Plant gun{&board, &app};
     gun.mShootingCounter = 100;
     for (int i=0; i<100; ++i) gun.UpdateShooting();

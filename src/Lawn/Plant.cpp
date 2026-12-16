@@ -2765,6 +2765,8 @@ void Plant::UpdateTallnut(int theAttackTicks)
 
 uint32_t Plant::AttackSpeedUnits() const
 {
+	if (mSeedType == SEED_CACTUS && mState == STATE_CACTUS_HIGH && Cataclysm::HasZombieAbilities(mBoard))
+		return ATTACK_RATE_SCALE * 2;
 	return ATTACK_RATE_SCALE;
 }
 

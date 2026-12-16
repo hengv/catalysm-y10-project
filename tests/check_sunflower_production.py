@@ -57,6 +57,7 @@ struct App {
     void PlayFoley(FoleyType) { ++sounds; }
 };
 namespace Cataclysm {
+bool HasZombieAbilities(const Board*) { return true; }
 const PlantTuning* PlantTuningFor(const Board*, SeedType) { return nullptr; }
 const World& ForBoard(const Board*) {
     static const World world{1, 100, 100, 100, 150, 15};
