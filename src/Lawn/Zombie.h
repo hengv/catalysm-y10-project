@@ -181,7 +181,7 @@ public:
 	int32_t                         mCataclysmJackCountdown = 0;
 	int32_t                         mCataclysmJackDeathAnimation = 0; // 1: normal blast (Doom Box revives), 2: final blast, 3: defused.
 	bool                            mCataclysmJackExploding = false;
-	int32_t                         mCataclysmCactusBalloonHits = 0;
+	int32_t                         mCataclysmCactusBalloonHits = 0; // Legacy save migration only.
 
 public:
 	Zombie();

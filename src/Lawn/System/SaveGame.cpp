@@ -2378,6 +2378,17 @@ static void FixBoardAfterLoad(Board* theBoard)
 			aZombie->mApp = theBoard->mApp;
 			aZombie->mBoard = theBoard;
 
+			if (aZombie->mZombieType == ZOMBIE_BALLOON && aZombie->mZombiePhase == PHASE_BALLOON_FLYING &&
+				aZombie->mFlyingMaxHealth == 20 && aZombie->mFlyingHealth > 0 &&
+				!aZombie->IsDeadOrDying() && Cataclysm::HasZombieAbilities(theBoard))
+			{
+				// Old saves counted Cactus hits without reducing balloon HP.
+				const int aRemainingHealth = Cataclysm::BALLOON_FLYING_HEALTH - aZombie->mCataclysmCactusBalloonHits * 14;
+				aZombie->mFlyingHealth = std::max(1, aZombie->mFlyingHealth * aRemainingHealth / aZombie->mFlyingMaxHealth);
+				aZombie->mFlyingMaxHealth = Cataclysm::BALLOON_FLYING_HEALTH;
+				aZombie->mCataclysmCactusBalloonHits = 0;
+			}
+
 			if (aZombie->mCataclysmBalanceRevision == 0 &&
 				Cataclysm::HasZombieAbilities(theBoard) && aZombie->mFromWave >= 0 &&
 				aZombie->mBodyHealth > 0 && !aZombie->IsDeadOrDying())

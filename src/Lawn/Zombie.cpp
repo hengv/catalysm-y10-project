@@ -668,7 +668,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		aPropellerReanim->mLoopType = ReanimLoopType::REANIM_LOOP_FULL_LAST_FRAME;
 		aPropellerReanim->AttachToAnotherReanimation(aBodyReanim, "hat");
 
-		mFlyingHealth = 20;
+		mFlyingHealth = Cataclysm::HasZombieAbilities(mBoard) ? Cataclysm::BALLOON_FLYING_HEALTH : 20;
 		mZombieRect = Rect(36, 30, 42, 115);
 		mZombieAttackRect = Rect(20, 30, 50, 115);
 		mVariant = false;
@@ -8749,14 +8749,6 @@ int Zombie::TakeFlyingDamage(int theDamage, unsigned int theDamageFlags)
 	{
 		mJustGotShotCounter = 25;
 	}
-	if (TestBit(theDamageFlags, DAMAGE_CACTUS) && mZombieType == ZOMBIE_BALLOON &&
-		mZombiePhase == PHASE_BALLOON_FLYING && Cataclysm::HasZombieAbilities(mBoard))
-	{
-		if (++mCataclysmCactusBalloonHits < 5)
-			return 0;
-		theDamage = mFlyingHealth;
-	}
-
 	int aDamageActual = std::min(mFlyingHealth, theDamage);
 	int aDamageRemaining = theDamage - aDamageActual;
 	mFlyingHealth -= aDamageActual;

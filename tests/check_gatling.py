@@ -50,6 +50,8 @@ projectile_save = block(save, "static void SyncProjectileTailPortable(")
 projectile_save = projectile_save[projectile_save.index("\tif (!theContext.mReading"):-1]
 balloon_save_start = save.rfind("\tif (!theContext.mReading", 0, save.index("theZombie.mCataclysmCactusBalloonHits"))
 balloon_save = block(save[balloon_save_start:], "if (!theContext.mReading")
+balloon_init = next(line.strip() for line in zombie_source.splitlines() if "mFlyingHealth = Cataclysm::HasZombieAbilities" in line)
+balloon_balance = block(save, "if (aZombie->mZombieType == ZOMBIE_BALLOON && aZombie->mZombiePhase == PHASE_BALLOON_FLYING")
 assert "DrawGatlingSpeedMeter(g, aOffsetY);" in block(plant, "void Plant::Draw(")
 definition = next(line for line in plant.splitlines() if ".mSeedType = SeedType::SEED_GATLINGPEA," in line)
 assert ".mSeedCost = 325," in definition and ".mRefreshTime = 5000," in definition
@@ -108,7 +110,8 @@ struct Zombie {
     bool mDead = false, eligible = true, cold = true, fireResistant = false;
     bool mOnHighGround = false, immuneAfterHit = false;
     int mX = 0, mY = 0, mRow = 2, health = 1000, hits = 0, generation = 1;
-    int mFlyingHealth = 20, mJustGotShotCounter = 0, mCataclysmCactusBalloonHits = 0;
+    int mFlyingHealth = 20, mFlyingMaxHealth=20, mJustGotShotCounter = 0, mCataclysmCactusBalloonHits = 0;
+    void InitBalloon();
     int TakeFlyingDamage(int,unsigned);
     void LandFlyer(unsigned) { mZombiePhase=PHASE_BALLOON_POPPING; }
     std::vector<int> damage;
@@ -348,6 +351,19 @@ void SyncProjectileExtras(PortableSaveContext& theContext, Projectile& theProjec
 }
 void SyncBalloonHits(PortableSaveContext& theContext, Zombie& theZombie) {
 """ + balloon_save + r"""
+}
+void Zombie::InitBalloon() {
+""" + balloon_init + r"""
+    mFlyingMaxHealth=mFlyingHealth;
+}
+void ApplySavedBalloonBalance(Board* theBoard,Zombie* aZombie) {
+""" + balloon_balance + r"""
+}
+void SyncBalloonHealth(PortableSaveContext& theContext,Zombie& theZombie) {
+    theContext.SyncInt32(theZombie.mFlyingHealth);
+    theContext.SyncInt32(theZombie.mFlyingMaxHealth);
+    SyncBalloonHits(theContext,theZombie);
+    if(theContext.mReading) ApplySavedBalloonBalance(theZombie.mBoard,&theZombie);
 }
 int main() {
     Board board; App app; Plant gun{&board, &app};
@@ -681,29 +697,71 @@ int main() {
         Projectile cactusTerrain=cactus.shots.front(); cactusTerrain.mProjectileType=PROJECTILE_SPIKE;
         cactusTerrain.Hit(nullptr); assert(cactusTerrain.mDead);
         Zombie balloon; balloon.mBoard=&board; balloon.mZombieType=ZOMBIE_BALLOON;
+        balloon.InitBalloon();
         balloon.mZombiePhase=PHASE_BALLOON_FLYING; board.mZombies={&balloon};
-        for(int hit=1;hit<=5;++hit) {
+        const int balloonShots=boosted?3:5;
+        for(int hit=1;hit<=balloonShots;++hit) {
             Projectile needle=cactus.shots.front(); needle.mProjectileType=PROJECTILE_SPIKE;
             needle.Hit(&balloon); needle.Hit(&balloon);
-            assert(balloon.mCataclysmCactusBalloonHits==hit && balloon.health==1000);
-            assert(balloon.mZombiePhase==(hit<5?PHASE_BALLOON_FLYING:PHASE_BALLOON_POPPING));
-            if(hit==3) {
-                PortableSaveContext saveHits; saveHits.mReading=false; SyncBalloonHits(saveHits,balloon);
-                balloon.mCataclysmCactusBalloonHits=0;
+            const int damage=hit*(boosted?28:14);
+            assert(balloon.mCataclysmCactusBalloonHits==0 && balloon.health==1000-std::max(0,damage-70));
+            assert(balloon.mFlyingHealth==std::max(0,70-damage));
+            assert(balloon.mZombiePhase==(hit<balloonShots?PHASE_BALLOON_FLYING:PHASE_BALLOON_POPPING));
+            if(hit==2) {
+                const int remaining=balloon.mFlyingHealth;
+                PortableSaveContext saveHits; saveHits.mReading=false; SyncBalloonHealth(saveHits,balloon);
+                balloon.mFlyingHealth=20; balloon.mFlyingMaxHealth=20;
                 PortableSaveContext loadHits; loadHits.reader.values=saveHits.output;
-                SyncBalloonHits(loadHits,balloon);
-                assert(!loadHits.mFailed && balloon.mCataclysmCactusBalloonHits==3);
+                SyncBalloonHealth(loadHits,balloon);
+                assert(!loadHits.mFailed && balloon.mFlyingHealth==remaining && balloon.mFlyingMaxHealth==70);
             }
         }
         Zombie cattailTarget; cattailTarget.mBoard=&board;
         cattailTarget.mZombieType=ZOMBIE_BALLOON; cattailTarget.mZombiePhase=PHASE_BALLOON_FLYING;
+        cattailTarget.InitBalloon();
         board.mZombies={&cattailTarget};
-        Projectile cattail{&board,&app}; cattail.mProjectileType=PROJECTILE_SPIKE;
-        cattail.Hit(&cattailTarget);
-        assert(cattail.mDead && cattailTarget.mZombiePhase==PHASE_BALLOON_POPPING);
-        assert(cattailTarget.mCataclysmCactusBalloonHits==0 && cattail.GetProjectileDef().mDamage==20);
+        const int cattailShots=boosted?2:4;
+        for(int hit=1;hit<=cattailShots;++hit) {
+            Projectile cattail{&board,&app}; cattail.mProjectileType=PROJECTILE_SPIKE;
+            cattail.Hit(&cattailTarget);
+            assert(cattail.mDead && cattail.GetProjectileDef().mDamage==20);
+            assert(cattailTarget.mFlyingHealth==std::max(0,70-hit*(boosted?40:20)));
+            assert(cattailTarget.mZombiePhase==(hit<cattailShots?PHASE_BALLOON_FLYING:PHASE_BALLOON_POPPING));
+        }
+        assert(cattailTarget.health==990 && cattailTarget.mCataclysmCactusBalloonHits==0);
     }
     board.mCoins.clear();
+    for(int hits=0;hits<5;++hits) for(int health:{10,20}) {
+        Zombie legacy; legacy.mBoard=&board; legacy.mZombieType=ZOMBIE_BALLOON;
+        legacy.mZombiePhase=PHASE_BALLOON_FLYING;
+        legacy.mFlyingHealth=health; legacy.mFlyingMaxHealth=20; legacy.mCataclysmCactusBalloonHits=hits;
+        ApplySavedBalloonBalance(&board,&legacy);
+        const int expected=std::max(1,health*(70-hits*14)/20);
+        assert(legacy.mFlyingHealth==expected && legacy.mFlyingMaxHealth==70 && legacy.mCataclysmCactusBalloonHits==0);
+        ApplySavedBalloonBalance(&board,&legacy);
+        assert(legacy.mFlyingHealth==expected);
+    }
+    {
+        Zombie mixed; mixed.mBoard=&board; mixed.mZombieType=ZOMBIE_BALLOON;
+        mixed.mZombiePhase=PHASE_BALLOON_FLYING; mixed.InitBalloon();
+        for(int damage:{14,20,28}) mixed.TakeDamage(damage,0);
+        assert(mixed.mFlyingHealth==8 && mixed.mZombiePhase==PHASE_BALLOON_FLYING);
+        mixed.TakeDamage(40,0);
+        assert(mixed.mFlyingHealth==0 && mixed.mZombiePhase==PHASE_BALLOON_POPPING && mixed.health==968);
+        Board vanilla; vanilla.world=0; Zombie ordinary; ordinary.mBoard=&vanilla;
+        ordinary.mZombieType=ZOMBIE_BALLOON; ordinary.mZombiePhase=PHASE_BALLOON_FLYING;
+        ordinary.InitBalloon(); ApplySavedBalloonBalance(&vanilla,&ordinary);
+        assert(ordinary.mFlyingHealth==20 && ordinary.mFlyingMaxHealth==20);
+        ordinary.TakeDamage(20,0);
+        assert(ordinary.mZombiePhase==PHASE_BALLOON_POPPING && ordinary.health==1000);
+    }
+    for(bool dead:{false,true}) {
+        Zombie landed; landed.mBoard=&board; landed.mZombieType=ZOMBIE_BALLOON;
+        landed.mZombiePhase=dead?PHASE_BALLOON_FLYING:PHASE_BALLOON_WALKING;
+        landed.mFlyingHealth=dead?20:0; landed.mFlyingMaxHealth=20; landed.mDead=dead;
+        ApplySavedBalloonBalance(&board,&landed);
+        assert(landed.mFlyingHealth==(dead?20:0) && landed.mFlyingMaxHealth==20);
+    }
     {
         Zombie legacy; PortableSaveContext old; SyncBalloonHits(old,legacy);
         assert(!old.mFailed && legacy.mCataclysmCactusBalloonHits==0);
@@ -846,7 +904,7 @@ int main() {
     draws.clear(); gun.onBoard = false; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.onBoard = true; gun.mSquished = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
     gun.mSquished = false; gun.mDead = true; gun.DrawGatlingSpeedMeter(&graphics,0); assert(draws.empty());
-    std::cout << "Passed: Cactus ground/anti-air spikes deal 14 damage and pierce two enemies without repeat hits; Balloon requires five Cactus hits even when boosted; Cattail unchanged; saved pierce and Balloon progress; Gatling fires six straight 30-damage and six angled 15-damage peas per burst, crosses lanes on five/six-lane lawns, leaves lawn edges; Torchwood deals 60 straight / 30 angled damage with normal fire splash; diamond doubles direct and splash damage once; two-shot Repeater unchanged; "
+    std::cout << "Passed: Cactus ground/anti-air spikes deal 14 damage and pierce two enemies without repeat hits; balloons have 70 damage-based HP (5 normal / 3 boosted Cactus shots, 4 normal / 2 boosted Cattail shots), mixed attacks and overkill work normally; remaining balloon HP saves without healing, old hit counts migrate once and vanilla keeps 20 balloon HP; saved pierce; Gatling fires six straight 30-damage and six angled 15-damage peas per burst, crosses lanes on five/six-lane lawns, leaves lawn edges; Torchwood deals 60 straight / 30 angled damage with normal fire splash; diamond doubles direct and splash damage once; two-shot Repeater unchanged; "
                  "60 Torchwood damage with normal fire splash, radius, armor flags, resistance and crowd cap for all three shooters; Snow Peas pierce once with save/load preserving remaining hits; Peashooter piercing preserved; "
                  "vanilla Gatling speed with or without a Twin Sunflower; "
                  "complete Repeater pairs across target loss, planting phases and save/reload; "

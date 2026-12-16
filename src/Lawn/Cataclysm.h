@@ -81,6 +81,7 @@ const char* ZombieAbility(ZombieType theType);
 inline constexpr int VARIANT_CHANCE = 15;
 inline constexpr int ADVENTURE_SPAWN_MULTIPLIER = 8;
 inline constexpr int MAX_BUNGEES_PER_WAVE = 3;
+inline constexpr int BALLOON_FLYING_HEALTH = 70;
 inline constexpr int VANILLA_WALLNUT_HEALTH = 4000;
 inline constexpr int WALLNUT_MAX_HEALTH = 6000;
 inline constexpr int TALLNUT_MAX_HEALTH = 12000;

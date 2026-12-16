@@ -425,6 +425,7 @@ int main() {
     {
         Board lawn; Zombie balloon{lawn.mApp,&lawn};
         balloon.mZombieType = ZOMBIE_BALLOON; balloon.mZombiePhase = PHASE_BALLOON_FLYING;
+        balloon.mFlyingHealth = 70;
         balloon.mPosX = 140;
         for (int hit = 1; hit <= 5; ++hit) {
             assert(balloon.TakeFlyingDamage(14,1U << DAMAGE_CACTUS) == 0);
