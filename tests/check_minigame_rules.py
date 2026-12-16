@@ -137,7 +137,7 @@ int main() {
         for (ZombieType type : {ZOMBIE_NORMAL, ZOMBIE_TRAFFIC_CONE, ZOMBIE_POLEVAULTER,
                                ZOMBIE_PAIL, ZOMBIE_NEWSPAPER, ZOMBIE_DOOR, ZOMBIE_FOOTBALL,
                                ZOMBIE_DANCER, ZOMBIE_ZAMBONI, ZOMBIE_BOBSLED, ZOMBIE_DOLPHIN_RIDER,
-                               ZOMBIE_JACK_IN_THE_BOX, ZOMBIE_BALLOON, ZOMBIE_BUNGEE, ZOMBIE_LADDER, ZOMBIE_GARGANTUAR, ZOMBIE_IMP}) {
+                               ZOMBIE_JACK_IN_THE_BOX, ZOMBIE_BALLOON, ZOMBIE_LADDER, ZOMBIE_GARGANTUAR, ZOMBIE_IMP}) {
             assert(Cataclysm::VariantAllowed(&board, type));
             nextRoll = 0;
             assert(Cataclysm::RollVariant(board, type).variant);
@@ -147,6 +147,8 @@ int main() {
         for(int roll=0;roll<100;++roll) {
             nextRoll=roll;
             assert(Cataclysm::RollVariant(board,ZOMBIE_JACK_IN_THE_BOX).variant==(roll<15));
+            assert(!Cataclysm::RollVariant(board,ZOMBIE_BUNGEE).variant);
+            assert(!Cataclysm::FindVariant(ZOMBIE_BUNGEE));
         }
         nextRoll = 20;
         assert(Cataclysm::RollVariant(board, ZOMBIE_TRAFFIC_CONE).role == CataclysmZombieRole::CONE_THROWER);

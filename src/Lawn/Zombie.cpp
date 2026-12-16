@@ -2405,6 +2405,14 @@ void Zombie::UpdateZombieJackInTheBox()
 		return;
 	if (HasCataclysmJackDeathBlast())
 	{
+		if (Cataclysm::ActiveVariant(*this) && mCataclysmJackCountdown == 0 &&
+			mApp->mGameScene == SCENE_PLAYING && !IsImmobilizied() &&
+			mCataclysmFlightDuration == 0 && mZombieHeight == HEIGHT_ZOMBIE_NORMAL &&
+			FindPlantTarget(ATTACKTYPE_CHEW))
+		{
+			TryCataclysmJackDeath(0U, true);
+			return;
+		}
 		if (mZombiePhase == PHASE_JACK_IN_THE_BOX_POPPING)
 		{
 			mZombiePhase = PHASE_JACK_IN_THE_BOX_RUNNING;
@@ -6522,7 +6530,8 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 	if (mZombieType == ZombieType::ZOMBIE_BOBSLED)
 	{
 		DrawBobsledReanim(g, theDrawPos, true);
-		aBodyReanim->DrawRenderGroup(g, theBaseRenderGroup);
+		if (!DrawCataclysmVariantHead(g, *aBodyReanim, theBaseRenderGroup))
+			aBodyReanim->DrawRenderGroup(g, theBaseRenderGroup);
 		DrawBobsledReanim(g, theDrawPos, false);
 	}
 	else if (mZombieType == ZombieType::ZOMBIE_BUNGEE)
@@ -6535,29 +6544,8 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 	}
 	else
 	{
-		if (mZombieType == ZOMBIE_DOOR && Cataclysm::ActiveVariant(*this) && IMAGE_ZOMBIEYETIHEAD &&
-			mHasHead && mZombiePhase != PHASE_ZOMBIE_BURNED && theBaseRenderGroup == RENDER_GROUP_NORMAL)
-		{
-			// The Yeti sprite includes its jaw and hair. Hide the stock head layers only while drawing.
-			ReanimatorTrackInstance* aHeadTracks[] = {
-				aBodyReanim->GetTrackInstanceByName("anim_head1"),
-				aBodyReanim->GetTrackInstanceByName("anim_head2"),
-				aBodyReanim->GetTrackInstanceByName("anim_hair"),
-			};
-			int aRenderGroups[std::size(aHeadTracks)];
-			for (size_t i = 0; i < std::size(aHeadTracks); ++i)
-			{
-				aRenderGroups[i] = aHeadTracks[i]->mRenderGroup;
-				aHeadTracks[i]->mRenderGroup = RENDER_GROUP_HIDDEN;
-			}
+		if (!DrawCataclysmVariantHead(g, *aBodyReanim, theBaseRenderGroup))
 			aBodyReanim->DrawRenderGroup(g, theBaseRenderGroup);
-			for (size_t i = 0; i < std::size(aHeadTracks); ++i)
-				aHeadTracks[i]->mRenderGroup = aRenderGroups[i];
-		}
-		else
-		{
-			aBodyReanim->DrawRenderGroup(g, theBaseRenderGroup);
-		}
 	}
 
 	if (theBaseRenderGroup == RENDER_GROUP_NORMAL && (aBucketBoi || aFootballAllStar ||
@@ -6632,9 +6620,6 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
 		}
 		g->mTransX -= aShieldHitOffset;
 	}
-
-	if (theBaseRenderGroup == RENDER_GROUP_NORMAL && mZombieType == ZOMBIE_ZAMBONI)
-		DrawCataclysmVariantAccessory(g, *aBodyReanim, aFadeAlpha);
 
 	if (theBaseRenderGroup == RENDER_GROUP_NORMAL && mZombiePhase != PHASE_ZOMBIE_BURNED)
 	{

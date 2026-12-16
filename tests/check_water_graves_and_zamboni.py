@@ -474,7 +474,7 @@ int main() {
             assert(lawn.GetGraveStoneAt(col,2) && bungee.mZombiePhase == PHASE_BUNGEE_RISING);
             assert(lawn.GetGraveStoneAt(col,2)->mBungeeGraveSpawnCooldown ==
                 (obstacle == GRIDITEM_GRAVESTONE ? 0 : 1500));
-            assert(lawn.bungeePayloadRises == (variant ? std::vector<bool>{true,false} : std::vector<bool>{}));
+            assert(lawn.bungeePayloadRises.empty());
             if (old) assert(old->mDead == (obstacle != GRIDITEM_GRAVESTONE));
             assert(std::count_if(lawn.mGridItems.begin(),lawn.mGridItems.end(),[](auto* item) {
                 return !item->mDead && item->mGridItemType == GRIDITEM_GRAVESTONE;
@@ -531,7 +531,7 @@ int main() {
         bungee.TestBungeeLanding(); bungee.TestBungeeLanding();
         assert(bungee.mZombiePhase == PHASE_BUNGEE_DIVING && lawn.bungeePayloadRises.empty());
         lawn.mGridItems.room = true; bungee.TestBungeeLanding();
-        assert(bungee.mZombiePhase == PHASE_BUNGEE_RISING && lawn.bungeePayloadRises.size() == 2);
+        assert(bungee.mZombiePhase == PHASE_BUNGEE_RISING && lawn.bungeePayloadRises.empty());
     }
     for (bool variant : {false,true}) {
         Board lawn; Plant plant; lawn.mPlants = {&plant};
@@ -884,7 +884,7 @@ int main() {
     const auto previousGraves = land.mGridItems.size();
     land.SpawnAdventureWaveGrave();
     assert(land.mGridItems.size() == previousGraves + 1);
-    std::cout << "Passed: regular grave restrictions preserved; Bungees leave graves on every target, replace craters/ladders, kill plant layers, and only variants drop two zombies; new graves skip ambushes for exactly 1500 active ticks with saved cooldowns; full-array retry and ambush exemption; "
+    std::cout << "Passed: regular grave restrictions preserved; Bungees leave graves on every target, replace craters/ladders and kill plant layers without immediate payloads, including formerly variant saves; new graves skip ambushes for exactly 1500 active ticks with saved cooldowns; full-array retry and ambush exemption; "
                  "column-3 Zomboni deployment after real crushing checks; four regular Screen Doors regardless of roster, edge/terrain redirects, water-only delivery, unchanged Elite Sled cargo, capacity wait/retry and no early-death cargo; restored walking Flag trails, 8x Zombonis with 1350/2000 health and one-time save migration, "
                  "water-lane Zomboni eligibility and deployment, unchanged early-pool/high-ground/inactive-row restrictions, 15% Black Ice rolls and one-second legal adjacent-lane switches across pool banks.\n";
 }

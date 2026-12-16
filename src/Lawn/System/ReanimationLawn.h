@@ -50,6 +50,7 @@ public:
 	std::array<std::unique_ptr<MemoryImage>, SeedType::NUM_SEED_TYPES> mPlantImages;
 	ImageVariationList      mImageVariationList;
 	std::array<std::unique_ptr<MemoryImage>, LawnMowerType::NUM_MOWER_TYPES> mLawnMowers;
+	std::array<std::unique_ptr<MemoryImage>, NUM_ZOMBIE_TYPES> mVariantHeadImages;
 	std::array<std::unique_ptr<MemoryImage>, ZombieType::NUM_CACHED_ZOMBIE_TYPES> mZombieImages;
 	LawnApp*                mApp;
 
@@ -65,6 +66,7 @@ public:
 	std::unique_ptr<MemoryImage> MakeCachedPlantFrame(SeedType theSeedType, DrawVariation theDrawVariation);
 	std::unique_ptr<MemoryImage> MakeCachedMowerFrame(LawnMowerType theMowerType);
 	std::unique_ptr<MemoryImage> MakeCachedZombieFrame(ZombieType theZombieType);
+	MemoryImage*             GetVariantHeadImage(ZombieType theZombieType);
 	void         GetPlantImageSize(SeedType theSeedType, int& theOffsetX, int& theOffsetY, int& theWidth, int& theHeight);
 	void                    DrawReanimatorFrame(Graphics* g, float thePosX, float thePosY, ReanimationType theReanimationType, const char* theTrackName, DrawVariation theDrawVariation);
 	void                    UpdateReanimationForVariation(Reanimation* theReanim, DrawVariation theDrawVariation);

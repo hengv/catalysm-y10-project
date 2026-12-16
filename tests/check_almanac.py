@@ -144,7 +144,12 @@ struct AlmanacDialog : LawnDialog {
     block(dialog, "void AlmanacDialog::KeyDown(") + \
     block(dialog, "void AlmanacDialog::ClearPlantsAndZombies(") + \
     block(dialog, "void AlmanacDialog::MouseDown(").split("\n\tif (mPlantButton")[0] + "}\n" + r"""
-void Has(const std::string& text, const std::string& part) { assert(text.find(part) != std::string::npos); }
+void Has(const std::string& text, const std::string& part) {
+    if (text.find(part)==std::string::npos) {
+        std::cerr << "Missing Almanac text: " << part << "\nIn:\n" << text << '\n';
+        assert(false);
+    }
+}
 double DPS(SeedType seed) {
     auto text = Cataclysm::PlantAlmanacDescription(seed);
     return std::stod(text.substr(text.find("DPS: ~") + 6));
@@ -162,6 +167,8 @@ int main() {
         Has(text, Cataclysm::PlantAbilityDescription(seed));
     }
     Has(Cataclysm::PlantAlmanacDescription(SEED_WALLNUT), "Health: 6000 HP");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_CHERRYBOMB), "Recharge: 50 s");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_POTATOMINE), "Recharge: 20 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TALLNUT), "Health: 12000 HP");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "Cost: 250 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "pierces one zombie, hitting up to two zombies");
@@ -210,12 +217,14 @@ int main() {
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_LADDER), "without stopping to place ladders or eat plants");
     auto dolphin = Cataclysm::ZombieAlmanacDescription(ZOMBIE_DOLPHIN_RIDER);
     Has(dolphin, "Health: 800 HP total"); Has(dolphin, "Immune only until entering the pool");
-    Has(dolphin, "1000 HP. Immune only until pool entry");
+    Has(dolphin, "1000 HP. Sunflower head. Immune only until pool entry");
     Has(dolphin, "1.5x vanilla before and after jumping"); Has(dolphin, "120 plant HP/s");
     Has(dolphin, "every other living zombie");
     Has(dolphin, "exactly four tiles (320 pixels) from takeoff");
     Has(dolphin, "Swimming never carries zombies");
     auto bungee = Cataclysm::ZombieAlmanacDescription(ZOMBIE_BUNGEE);
+    Has(bungee, "Bungees have no variant");
+    assert(bungee.find("Grave Bungee")==std::string::npos && bungee.find("VARIANT")==std::string::npos);
     Has(bungee, "Regular Bungees drop no zombies immediately");
     Has(bungee, "Craters and ladders on the tile are replaced");
     Has(bungee, "full 32-type non-Zomboss roster, including Jalapeno");
@@ -239,7 +248,10 @@ int main() {
     Has(jack, "five-second countdown bomb"); Has(jack, "centered 5x5 final blast");
     Has(jack, "Lethal instant-use plant hits permanently kill Doom Box");
     Has(jack, "Nonlethal instant-use hits do not affect later deaths");
-    Has(jack, "Plant contact and random fuses never trigger explosions");
+    Has(jack, "Plant contact and random fuses never trigger regular Jack explosions");
+    Has(jack, "Doom-shroom head");
+    Has(jack, "first two plant contacts immediately explode and revive");
+    Has(jack, "third contact or lethal hit");
     Has(Cataclysm::PlantAlmanacDescription(SEED_REPEATER), "30 per pea; 2 peas / burst");
     assert(std::abs(DPS(SEED_REPEATER) - 60 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_FUMESHROOM), "30 per zombie / fume");

@@ -11,6 +11,7 @@
 #include "graphics/Graphics.h"
 #include "misc/ResourceManager.h"
 #include "PvzpLib/Reanimator.h"
+#include "PvzpLib/ReanimAtlas.h"
 #include "System/ReanimationLawn.h"
 #include "graphics/MemoryImage.h"
 
@@ -53,7 +54,7 @@ bool Zombie::HasCataclysmJackDeathBlast() const
         Cataclysm::HasZombieAbilities(mBoard) && !mBoard->HasLevelAwardDropped();
 }
 
-bool Zombie::TryCataclysmJackDeath(unsigned int theDamageFlags)
+bool Zombie::TryCataclysmJackDeath(unsigned int theDamageFlags, bool theContact)
 {
     if (mCataclysmJackExploding || mCataclysmJackDeathAnimation > 0)
         return true;
@@ -92,7 +93,17 @@ bool Zombie::TryCataclysmJackDeath(unsigned int theDamageFlags)
         // Keep the legacy save encoding for a pending ordinary death blast.
         mCataclysmJackDeaths = 1;
     }
-    StartCataclysmJackDeathAnimation(1);
+    if (theContact)
+    {
+        StopEating();
+        mBodyHealth = mBodyMaxHealth;
+        ExplodeCataclysmJack(false);
+        mZombiePhase = PHASE_JACK_IN_THE_BOX_RUNNING;
+        mPhaseCounter = 1;
+        StartWalkAnim(0);
+    }
+    else
+        StartCataclysmJackDeathAnimation(1);
     return true;
 }
 
@@ -271,12 +282,7 @@ bool Zombie::CrushSquareAndRaiseGrave(int theCol, int theRow, int theSpawnCooldo
 
 bool Zombie::DeliverCataclysmBungee()
 {
-    if (!CrushSquareAndRaiseGrave(mTargetCol, mRow, 1500))
-        return false;
-    const bool aVariant = Cataclysm::ActiveVariant(*this) != nullptr;
-    for (int i = 0; i < (aVariant ? 2 : 0); ++i)
-        mBoard->SpawnZombieFromGrave(mTargetCol, mRow, mFromWave, i == 0);
-    return true;
+    return CrushSquareAndRaiseGrave(mTargetCol, mRow, 1500);
 }
 
 void Zombie::LaunchCataclysmZombie(Zombie& theZombie, float theTargetX)
@@ -671,8 +677,6 @@ void Zombie::DrawCataclysmVariantAccessory(Graphics* g, Reanimation& theBody, in
     };
     if (mZombieType == ZOMBIE_DOOR)
     {
-        if (mHasHead)
-            aDrawOnTrack("anim_head1", IMAGE_ZOMBIEYETIHEAD, 0.68f, 0.0f, -2.0f);
         if (mShieldType == SHIELDTYPE_DOOR)
             aDrawOnTrack("anim_screendoor", IMAGE_PROJECTILE_STAR, 0.70f, 2.0f, -20.0f);
     }
@@ -681,12 +685,79 @@ void Zombie::DrawCataclysmVariantAccessory(Graphics* g, Reanimation& theBody, in
         auto aHelmet = mApp->mResourceManager->GetImage("IMAGE_ZOMBATAR_HATS_11");
         aDrawOnTrack("anim_head1", aHelmet, 0.52f, 3.0f, 14.0f);
     }
-    else if (mZombieType == ZOMBIE_ZAMBONI && mHasHead)
+}
+
+bool Zombie::DrawCataclysmVariantHead(Graphics* g, Reanimation& theBody, int theRenderGroup)
+{
+    if (theRenderGroup != RENDER_GROUP_NORMAL || !mHasHead || !Cataclysm::ActiveVariant(*this))
+        return false;
+    auto* aHead = mApp->mReanimatorCache->GetVariantHeadImage(mZombieType);
+    if (!aHead)
+        return false;
+    const char* aHeadTrack = mZombieType == ZOMBIE_ZAMBONI ? "Zombie_head" : "anim_head1";
+    if (!theBody.TrackExists(aHeadTrack) || !theBody.IsTrackShowing(aHeadTrack))
+        return false;
+
+    const int aHeadIndex = theBody.FindTrackIndex(aHeadTrack);
+    ReanimatorTransform aTransform;
+    theBody.GetCurrentTransform(aHeadIndex, &aTransform);
+    float aWidth = 0.0f;
+    if (theBody.mDefinition->mReanimAtlas && aTransform.mImage)
     {
-        auto* aCache = mApp->mReanimatorCache.get();
-        auto& aHead = aCache->mPlantImages[SEED_THREEPEATER];
-        if (!aHead)
-            aHead = aCache->MakeCachedPlantFrame(SEED_THREEPEATER, VARIATION_NORMAL);
-        aDrawOnTrack("Zombie_head", aHead.get(), 0.65f, 55.0f, -25.0f, true);
+        if (auto* anAtlas = theBody.mDefinition->mReanimAtlas->GetEncodedReanimAtlas(aTransform.mImage))
+            aWidth = static_cast<float>(anAtlas->mWidth);
     }
+    else if (aTransform.mImage)
+        aWidth = static_cast<float>(aTransform.mImage->GetCelWidth());
+    if (aWidth <= 0.0f)
+    {
+        PvzpTraceWithoutSpamming("Missing original head dimensions for variant");
+        return false;
+    }
+
+    SexyTransform2D aTrackMatrix;
+    theBody.GetTrackMatrix(aHeadIndex, aTrackMatrix);
+    std::vector<std::pair<ReanimatorTrackInstance*, int>> aHidden;
+    for (const char* aTrack : {aHeadTrack, "anim_head2", "anim_hair", "Zombie_gargantua_jaw",
+        "Zombie_jaw", "Zombie_zambonidriver_mullet2", "Zombie_zambonidriver_beanie"})
+    {
+        if (!theBody.TrackExists(aTrack))
+            continue;
+        auto* anInstance = theBody.GetTrackInstanceByName(aTrack);
+        aHidden.emplace_back(anInstance, anInstance->mRenderGroup);
+        anInstance->mRenderGroup = RENDER_GROUP_HIDDEN;
+    }
+    ReanimatorTrackInstance* aBucket = nullptr;
+    int aBucketGroup = RENDER_GROUP_HIDDEN;
+    if (mZombieType == ZOMBIE_DOOR && theBody.TrackExists("anim_bucket"))
+    {
+        auto* anInstance = theBody.GetTrackInstanceByName("anim_bucket");
+        if (anInstance->mRenderGroup == RENDER_GROUP_NORMAL)
+        {
+            aBucket = anInstance;
+            aBucketGroup = aBucket->mRenderGroup;
+            aBucket->mRenderGroup = RENDER_GROUP_HIDDEN;
+        }
+    }
+    theBody.DrawRenderGroup(g, theRenderGroup);
+    const float aScale = aWidth * (mZombieType == ZOMBIE_ZAMBONI ? 1.5f : 1.0f) / aHead->GetWidth();
+    SexyTransform2D anOffset;
+    anOffset.Scale(mZombieType == ZOMBIE_ZAMBONI ? -aScale : aScale, aScale);
+    SexyTransform2D aMatrix;
+    SexyMatrix3Multiply(aMatrix, aTrackMatrix, anOffset);
+    Graphics aGraphics(*g);
+    aGraphics.SetColorizeImages(true);
+    const int anAlpha = theBody.mColorOverride.mAlpha;
+    aGraphics.SetColor(mZombiePhase == PHASE_ZOMBIE_BURNED ? Color(0, 0, 0, anAlpha) : Color(255, 255, 255, anAlpha));
+    aGraphics.DrawImageMatrix(aHead, aMatrix);
+    if (aBucket)
+    {
+        constexpr int aBucketDrawGroup = 9;
+        aBucket->mRenderGroup = aBucketGroup == RENDER_GROUP_HIDDEN ? RENDER_GROUP_HIDDEN : aBucketDrawGroup;
+        theBody.DrawRenderGroup(g, aBucketDrawGroup);
+        aBucket->mRenderGroup = aBucketGroup;
+    }
+    for (auto [aTrack, aGroup] : aHidden)
+        aTrack->mRenderGroup = aGroup;
+    return true;
 }

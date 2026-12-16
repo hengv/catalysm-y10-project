@@ -206,7 +206,7 @@ public:
 	void                            ApplyChill(bool theIsIceTrap, int theDuration = 0);
 	void                            ApplyBloverGust();
 	bool                            HasCataclysmJackDeathBlast() const;
-	bool                            TryCataclysmJackDeath(unsigned int theDamageFlags = 0);
+	bool                            TryCataclysmJackDeath(unsigned int theDamageFlags = 0, bool theContact = false);
 	void                            StartCataclysmJackDeathAnimation(int theAnimation);
 	void                            ExplodeCataclysmJack(bool theFinalBlast);
 	bool                            UpdateCataclysmJackCountdown();
@@ -307,6 +307,7 @@ public:
 	void                            UpdateClimbingLadder();
 	void                            UpdateZombieGargantuar();
 	void                            UpdateCataclysmAbilities();
+	bool                            DrawCataclysmVariantHead(Graphics* g, Reanimation& theBody, int theRenderGroup);
 	bool                            CrushSquareAndRaiseGrave(int theCol, int theRow, int theSpawnCooldown);
 	bool                            DeliverCataclysmBungee();
 	void                            ThrowCataclysmGargantuar(bool theVariant);

@@ -109,16 +109,18 @@ int main() {
         app.first = first;
         Board board{&app};
         board.PickZombieWaves();
-        assert(board.mNumWaves == 4);
+        assert(board.mNumWaves == 8);
         int flags = 0;
         for (int wave = 0; wave < board.mNumWaves; ++wave) {
             flags += board.IsFlagWave(wave);
-            assert(board.IsFlagWave(wave) == (wave == 3));
+            assert(board.IsFlagWave(wave) == (wave == 7));
         }
-        assert(flags == 1 && board.GetNumWavesPerFlag() == 4);
+        assert(flags == 1 && board.GetNumWavesPerFlag() == 8);
         // Loading reconstructs the cadence from the saved level and wave count.
         Board resumed{&app, board.mLevel, board.mNumWaves, 0};
-        assert(resumed.GetNumWavesPerFlag() == 4 && resumed.IsFlagWave(3));
+        assert(resumed.GetNumWavesPerFlag() == 8 && resumed.IsFlagWave(7));
+        Board oldFour{&app,7,4,0};
+        assert(oldFour.GetNumWavesPerFlag() == 4 && oldFour.IsFlagWave(3));
         Board legacy{&app, 7, 20, 0};
         assert(legacy.GetNumWavesPerFlag() == 10);
         legacy.mNumWaves = 21;
@@ -151,7 +153,7 @@ int main() {
             app.world = world;
             app.adventure = world > 0;
             app.first = first;
-            Board waves{&app, world <= 1 ? 7 : world * 10 - 3, world == 1 ? 4 : 20};
+            Board waves{&app, world <= 1 ? 7 : world * 10 - 3, world == 1 ? 8 : 20};
             for (int wave = 0; wave < waves.mNumWaves; ++wave) {
                 const int before = waves.mZombies.size();
                 const bool flag = waves.IsFlagWave(wave);
@@ -172,7 +174,7 @@ int main() {
             }
         }
     }
-    std::cout << "Passed: Adventure 1-7 has four waves with one final flag on "
+    std::cout << "Passed: Adventure 1-7 has eight waves with one final flag on "
                  "first play, replay and resume; other level counts and legacy "
                  "saved cadences are unchanged. Scheduled wave spawning, breach "
                  "dispatch, flag and grave hooks remain intact.\n";

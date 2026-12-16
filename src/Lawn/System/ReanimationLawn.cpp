@@ -339,6 +339,66 @@ ReanimatorCache::~ReanimatorCache()
 	ReanimatorCacheDispose();
 }
 
+MemoryImage* ReanimatorCache::GetVariantHeadImage(ZombieType theZombieType)
+{
+	auto& aCached = mVariantHeadImages[theZombieType];
+	if (aCached)
+		return aCached.get();
+
+	Image* aSource = nullptr;
+	SeedType aSeed = SEED_NONE;
+	switch (theZombieType)
+	{
+	case ZOMBIE_DOOR: aSource = IMAGE_ZOMBIEYETIHEAD; break;
+	case ZOMBIE_GARGANTUAR: aSource = IMAGE_ZOMBIEIMPHEAD; break;
+	case ZOMBIE_IMP: aSource = IMAGE_REANIM_ZOMBIE_GARGANTUAR_HEAD_REDEYE; break;
+	case ZOMBIE_BOBSLED: aSeed = SEED_SNOWPEA; break;
+	case ZOMBIE_DOLPHIN_RIDER: aSeed = SEED_SUNFLOWER; break;
+	case ZOMBIE_BALLOON: aSeed = SEED_JALAPENO; break;
+	case ZOMBIE_LADDER: aSeed = SEED_WALLNUT; break;
+	case ZOMBIE_JACK_IN_THE_BOX: aSeed = SEED_DOOMSHROOM; break;
+	case ZOMBIE_ZAMBONI: aSeed = SEED_THREEPEATER; break;
+	default: return nullptr;
+	}
+	if (aSeed != SEED_NONE)
+	{
+		auto& aPlant = mPlantImages[aSeed];
+		if (!aPlant)
+			aPlant = MakeCachedPlantFrame(aSeed, VARIATION_NORMAL);
+		aSource = aPlant.get();
+	}
+	if (!aSource)
+	{
+		PvzpLogLn("Missing variant head image");
+		return nullptr;
+	}
+
+	// Trim transparent plant-cache padding and use only the first cel of sprite sheets.
+	auto aFrame = MakeBlankMemoryImage(aSource->GetCelWidth(), aSource->GetCelHeight());
+	Graphics aFrameGraphics(aFrame.get());
+	aFrameGraphics.DrawImage(aSource, 0, 0, Rect(0, 0, aFrame->GetWidth(), aFrame->GetHeight()));
+	const uint32_t* aBits = aFrame->GetBits();
+	int aLeft = aFrame->GetWidth(), aTop = aFrame->GetHeight(), aRight = -1, aBottom = -1;
+	for (int y = 0; y < aFrame->GetHeight(); ++y)
+		for (int x = 0; x < aFrame->GetWidth(); ++x)
+			if ((aBits[y * aFrame->GetWidth() + x] >> 24) != 0)
+			{
+				aLeft = std::min(aLeft, x);
+				aTop = std::min(aTop, y);
+				aRight = std::max(aRight, x);
+				aBottom = std::max(aBottom, y);
+			}
+	if (aRight < aLeft)
+	{
+		PvzpLogLn("Empty variant head image");
+		return nullptr;
+	}
+	aCached = MakeBlankMemoryImage(aRight - aLeft + 1, aBottom - aTop + 1);
+	Graphics aHeadGraphics(aCached.get());
+	aHeadGraphics.DrawImage(aFrame.get(), 0, 0, Rect(aLeft, aTop, aCached->GetWidth(), aCached->GetHeight()));
+	return aCached.get();
+}
+
 void ReanimatorCache::ReanimatorCacheInitialize()
 {
 	mApp = (LawnApp*)gSexyAppBase;

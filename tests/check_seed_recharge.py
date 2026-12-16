@@ -38,6 +38,7 @@ struct Plant {
     static int GetBaseRefreshTime(SeedType seed, SeedType imitater) {
         const auto actualSeed = seed == SEED_IMITATER && imitater != SEED_NONE ? imitater : seed;
         if (actualSeed == SEED_BLOVER) return BLOVER_REFRESH;
+        if (actualSeed == SEED_CHERRYBOMB) return 5000;
         return actualSeed == SEED_GATLINGPEA ? GATLING_REFRESH : BASE_REFRESH;
     }
     static int GetRefreshTime(SeedType, SeedType);
@@ -70,6 +71,21 @@ harness += block(packet, "void SeedPacket::SetPacketType(") + "\n"
 harness += block(packet, "void SeedPacket::UpdateRechargeAfterLoad()") + r"""
 int main() {
     for (bool imitater : {false, true}) {
+        for (auto type : {SEED_CHERRYBOMB,SEED_POTATOMINE}) {
+            SeedPacket packet;
+            packet.SetPacketType(imitater?SEED_IMITATER:type,imitater?type:SEED_NONE);
+            const int initial=packet.mRefreshTime;
+            assert(initial==(type==SEED_CHERRYBOMB?2100:2000));
+            const int duration=type==SEED_CHERRYBOMB?5000:2000;
+            assert(Plant::GetRefreshTime(packet.mPacketType,packet.mImitaterType)==duration);
+            packet.mActive=false; packet.mRefreshing=true; packet.mTimesUsed=1;
+            packet.mRefreshTime=type==SEED_CHERRYBOMB?4500:1500; packet.mRefreshCounter=500;
+            packet.UpdateRechargeAfterLoad();
+            assert(packet.mRefreshTime==duration && packet.mRefreshCounter==500);
+            packet.UpdateRechargeAfterLoad();
+            assert(packet.mRefreshTime==duration && packet.mRefreshCounter==500);
+            packet.mRefreshTime=777; packet.UpdateRechargeAfterLoad(); assert(packet.mRefreshTime==777);
+        }
         SeedPacket blover;
         blover.SetPacketType(imitater?SEED_IMITATER:SEED_BLOVER,imitater?SEED_BLOVER:SEED_NONE);
         assert(blover.mActive && !blover.mRefreshing && blover.mRefreshTime==0);
@@ -169,7 +185,7 @@ int main() {
         assert(gatling.mRefreshTime == 1000);
     }
     assert(Plant::GetRefreshTime(SEED_SNOWPEA, SEED_NONE) == 600);
-    assert(Plant::GetRefreshTime(SEED_POTATOMINE, SEED_NONE) == 1500);
+    assert(Plant::GetRefreshTime(SEED_POTATOMINE, SEED_NONE) == 2000);
     std::cout << "Passed: Plantern starts ready with unchanged post-planting recharge; Blover starts ready and recharges in 25 seconds, Kelp in 20 seconds, Sea-shroom in 50 seconds and Gatling in 40 seconds, including Imitater; old saved "
                  "cooldowns migrate without losing elapsed time or altering "
                  "initial waits, custom deadlines, or active packets.\n";

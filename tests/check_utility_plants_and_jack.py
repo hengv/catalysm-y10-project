@@ -102,6 +102,7 @@ struct Zombie {
     bool mCataclysmJackExploding=false, onBoard=true, variant=false, contact=false, immune=false;
     int mFromWave=1, mCataclysmJackDeaths=0, mCataclysmJackCountdown=0;
     int mCataclysmJackDeathAnimation=0;
+    int mCataclysmFlightDuration=0;
     ReanimationID mBodyReanimID=REANIMATIONID_NULL;
     std::string animation;
     int mBodyHealth=270,mBodyMaxHealth=270,mPhaseCounter=1,mJustGotShotCounter=0;
@@ -128,7 +129,7 @@ struct Zombie {
     void StartWalkAnim(int) { animation="anim_walk"; mApp->body.mLoopCount=0; }
     Plant* FindPlantTarget(ZombieAttackType) { return contact?reinterpret_cast<Plant*>(this):nullptr; }
     bool HasCataclysmJackDeathBlast() const;
-    bool TryCataclysmJackDeath(unsigned=0);
+    bool TryCataclysmJackDeath(unsigned=0,bool=false);
     void StartCataclysmJackDeathAnimation(int);
     void ExplodeCataclysmJack(bool);
     bool UpdateCataclysmJackCountdown();
@@ -367,6 +368,43 @@ int main() {
         assert(b.smallBlasts==1 && resumed.loot==1);
         Context deadSave; SyncJack(deadSave,resumed); assert(!deadSave.mFailed);
     }
+    {
+        Board b; Zombie doom(b); doom.mZombieType=ZOMBIE_JACK_IN_THE_BOX; doom.variant=true;
+        doom.mZombiePhase=PHASE_JACK_IN_THE_BOX_RUNNING; doom.contact=true;
+        doom.mBodyHealth=100; doom.mBodyMaxHealth=351;
+        doom.UpdateZombieJackInTheBox();
+        assert(b.smallBlasts==1 && b.lastRadius==155 && doom.mCataclysmJackDeaths==1);
+        assert(doom.mBodyHealth==351 && !doom.mDead && doom.loot==0);
+        assert(doom.mCataclysmJackDeathAnimation==0 && doom.animation=="anim_walk");
+        doom.contact=false;
+        for(int tick=0;tick<20;++tick) doom.UpdateZombieJackInTheBox();
+        assert(b.smallBlasts==1 && doom.mCataclysmJackDeaths==1);
+        Context saved; SyncJack(saved,doom);
+        Zombie restored=doom;
+        Context load; load.mReading=true; load.reader.data=saved.reader.data; SyncJack(load,restored);
+        assert(!load.mFailed && restored.mCataclysmJackDeaths==1);
+        restored.TakeBodyDamage(351,0U);
+        assert(restored.mCataclysmJackDeaths==2 && restored.mCataclysmJackDeathAnimation==1);
+        b.app.body.mLoopCount=1; restored.UpdateCataclysmJackCountdown();
+        assert(b.smallBlasts==2 && restored.mCataclysmJackDeathAnimation==0);
+        restored.contact=true; restored.UpdateZombieJackInTheBox();
+        assert(restored.mCataclysmJackDeaths==3 && restored.mCataclysmJackCountdown==500);
+        assert(b.smallBlasts==2 && restored.animation=="anim_idle");
+        for(int tick=0;tick<20;++tick) restored.UpdateZombieJackInTheBox();
+        assert(restored.mCataclysmJackCountdown==500 && b.smallBlasts==2);
+    }
+    for(int excluded=0;excluded<6;++excluded) {
+        Board b; Zombie doom(b); doom.mZombieType=ZOMBIE_JACK_IN_THE_BOX; doom.variant=true;
+        doom.mZombiePhase=PHASE_JACK_IN_THE_BOX_RUNNING; doom.contact=true;
+        if(excluded==0) doom.mButteredCounter=200;
+        if(excluded==1) doom.mZombieHeight=HEIGHT_GETTING_BUNGEE_DROPPED;
+        if(excluded==2) doom.mCataclysmFlightDuration=50;
+        if(excluded==3) b.app.mGameScene=SCENE_LEVEL_INTRO;
+        if(excluded==4) doom.mMindControlled=true;
+        if(excluded==5) doom.mFromWave=-1;
+        doom.UpdateZombieJackInTheBox();
+        assert(doom.mCataclysmJackDeaths==0 && b.smallBlasts==0);
+    }
     for(int row:{0,2,5}) for(int col:{0,3,8}) {
         Board b; Zombie doom(b); doom.mZombieType=ZOMBIE_JACK_IN_THE_BOX; doom.variant=true;
         doom.mZombiePhase=PHASE_JACK_IN_THE_BOX_RUNNING;
@@ -378,7 +416,7 @@ int main() {
         boxes.clear(); doom.DrawCataclysmJackLives(&graphics);
         assert(boxes.size()==3 && boxes.front()!=firstBox);
         for(int life=1;life<=3;++life) {
-            doom.mPhaseCounter=0; doom.contact=true;
+            doom.mPhaseCounter=0; doom.contact=false;
             doom.UpdateZombieJackInTheBox();
             assert(b.smallBlasts==life-1 && doom.mCataclysmJackCountdown==0);
             doom.TakeBodyDamage(351,0U);
