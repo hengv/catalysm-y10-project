@@ -735,7 +735,8 @@ void Board::PickZombieWaves()
 
 		if (mApp->IsBungeeBlitzLevel() && aIsFlagWave)
 		{
-			for (int _i = 0; _i < 5; _i++)
+			const int aBungeeCount = Cataclysm::HasZombieAbilities(this) ? Cataclysm::MAX_BUNGEES_PER_WAVE : 5;
+			for (int _i = 0; _i < aBungeeCount; _i++)
 				PutZombieInWave(ZombieType::ZOMBIE_BUNGEE, aWave, &aZombiePicker);
 
 			if (!aIsFinalWave)
@@ -2583,6 +2584,10 @@ ZombieType Board::PickZombieType(int theZombiePoints, int theWaveIndex, ZombiePi
 	for (int aZombieType = ZombieType::ZOMBIE_NORMAL; aZombieType < ZombieType::NUM_ZOMBIE_TYPES; aZombieType++)
 	{
 		if (!mZombieAllowed[aZombieType])
+			continue;
+
+		if (aZombieType == ZOMBIE_BUNGEE && Cataclysm::HasZombieAbilities(this) &&
+			theZombiePicker->mZombieTypeCount[ZOMBIE_BUNGEE] >= Cataclysm::MAX_BUNGEES_PER_WAVE)
 			continue;
 
 		const ZombieDefinition& aZombieDef = GetZombieDefinition((ZombieType)aZombieType);

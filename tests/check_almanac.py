@@ -225,6 +225,8 @@ int main() {
     Has(dolphin, "Swimming never carries zombies");
     auto bungee = Cataclysm::ZombieAlmanacDescription(ZOMBIE_BUNGEE);
     Has(bungee, "Bungees have no variant");
+    Has(bungee, "at most 3 regular Bungees per wave");
+    Has(bungee, "Separate Roof flag ambushes are not capped");
     assert(bungee.find("Grave Bungee")==std::string::npos && bungee.find("VARIANT")==std::string::npos);
     Has(bungee, "Regular Bungees drop no zombies immediately");
     Has(bungee, "Craters and ladders on the tile are replaced");
