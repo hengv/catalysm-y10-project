@@ -226,7 +226,7 @@ std::string ZombieAlmanacDescription(ZombieType theType)
         switch (theType)
         {
         case ZOMBIE_NORMAL: aVariantText = "270 HP. Always walks at 6x vanilla basic speed and bites at 3x rate (300 plant HP/s), without sprint cycles."; break;
-        case ZOMBIE_TRAFFIC_CONE: aVariantText = "640 total HP. Each survived hit has a 20% chance to teleport it one tile toward the house in its lane."; break;
+        case ZOMBIE_TRAFFIC_CONE: aVariantText = "640 total HP. Each survived hit has a 20% chance to teleport it one tile toward the house in its lane. Living grounded Tall-nuts block teleports onto or past them."; break;
         case ZOMBIE_POLEVAULTER: aVariantText = "2,000 HP. Four-tile vault; its landing also crushes the adjacent lanes."; break;
         case ZOMBIE_PAIL: aVariantText = "3,000 combined HP. Splits into two children for three generations: 1,800, 1,080, then 648 HP per child. Each generation is 20% smaller. Disabled on Adventure 3-4."; break;
         case ZOMBIE_NEWSPAPER: aVariantText = "1,200 body + 600 paper HP. Summons bucket-and-door Knights on its tile and eligible tiles above/below when the paper breaks. Same rage as regular Newspaper."; break;

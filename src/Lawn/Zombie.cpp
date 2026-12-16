@@ -5116,6 +5116,17 @@ void Zombie::TryEnderTeleport()
 	if (aCol < 0 || aCol >= MAX_GRID_SIZE_X)
 		return;
 
+	Rect aTeleportRect = GetZombieAttackRect();
+	aTeleportRect.mX -= 80;
+	aTeleportRect.mWidth += 80;
+	for (Plant* aPlant : mBoard->mPlants)
+	{
+		if (aPlant->mSeedType == SEED_TALLNUT && aPlant->mRow == mRow &&
+			!aPlant->mDead && aPlant->mPlantHealth > 0 && aPlant->IsInPlay() && !aPlant->NotOnGround() &&
+			GetRectOverlap(aTeleportRect, aPlant->GetPlantRect()) >= 0)
+			return;
+	}
+
 	StopEating();
 	mApp->AddPvzpParticle(mPosX + 60.0f, mPosY + 70.0f, mRenderOrder + 1, PARTICLE_STAR_SPLAT);
 	mPosX = aNewX;

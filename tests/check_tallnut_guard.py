@@ -41,14 +41,32 @@ harness = r"""
 constexpr int MAX_GRID_SIZE_X = 9;
 constexpr float PI = 3.14159265358979323846f;
 struct Rect { int mX, mY, mWidth, mHeight; };
+int GetRectOverlap(Rect a, Rect b) {
+    return std::min(a.mX+a.mWidth,b.mX+b.mWidth)-std::max(a.mX,b.mX);
+}
+int teleportRoll=0;
+int Rand(int limit) { assert(limit==5); return teleportRoll; }
 struct Graphics { float mScaleX = 1, mScaleY = 1; };
 struct SeedDraw { float x, y, scaleX, scaleY; };
+struct Board;
+struct LawnApp;
 struct Zombie {
+    Board* mBoard=nullptr;
+    LawnApp* mApp=nullptr;
     int mRow = 2, mY = 200, mFromWave = 1, col = 4;
+    int mX=500, mRenderOrder=0, stoppedEating=0;
+    float mPosX=500,mPosY=200;
+    ZombiePhase mZombiePhase=PHASE_ZOMBIE_NORMAL;
+    bool ender=true, mHasHead=true, frozen=false;
     int health = 1000000, damage = 0, hits = 0;
     bool mDead = false, dying = false, mMindControlled = false, damageable = true;
     Rect GetZombieRect() { return {80 + col * 80 + 20,mY,40,100}; }
     bool IsDeadOrDying() { return dying || mDead; }
+    bool IsImmobilizied() { return frozen; }
+    Rect GetZombieAttackRect() { return {mX+50,mY,20,115}; }
+    float GetPosYBasedOnRow(int row) { return row*100 + mPosX*0.1f; }
+    void StopEating() { ++stoppedEating; }
+    void TryEnderTeleport();
     bool EffectedByDamage(unsigned flags) { assert(flags == 127); return damageable; }
     void TakeDamage(int value, unsigned flags) {
         assert(flags == 0);
@@ -57,6 +75,10 @@ struct Zombie {
 };
 struct Plant;
 struct LawnApp {
+    int teleportParticles=0;
+    void AddPvzpParticle(float,float,int,ParticleEffect effect) {
+        assert(effect==PARTICLE_STAR_SPLAT); ++teleportParticles;
+    }
     GameMode mGameMode = GAMEMODE_ADVENTURE;
     bool IsAdventureMode() { return mGameMode == GAMEMODE_ADVENTURE; }
     bool IsWhackAZombieLevel() { return mGameMode == GAMEMODE_CHALLENGE_WHACK_A_ZOMBIE; }
@@ -77,6 +99,7 @@ struct Board {
     void KillAllPlantsInRadius(int,int,int);
 };
 namespace Cataclysm {
+bool IsEnderConehead(const Zombie& z) { return z.ender; }
 """ + tuning[tuning.index("constexpr World VANILLA"):tuning.index("// Add a seed")] + \
 tuning[tuning.index("constexpr std::array ACTIVE_PLANT_MODS"):tuning.index("constexpr std::array ADVENTURE_VARIANTS")] + \
 block(tuning, "constexpr auto PLANTS") + "();\n" + \
@@ -119,6 +142,7 @@ harness += "\n".join(block(source, marker) for marker in (
     "void Plant::ApplyNutHealthBalance()",
     "void Plant::TakeDamage(", "int Plant::GetDamageRangeFlags(", "void Plant::UpdateTallnut(", "void Plant::DrawTallnutOrbit(",
 ))
+harness += "\n" + block(zombie, "void Zombie::TryEnderTeleport()") + "\n"
 harness += "\n" + block(board, "bool GetCircleRectOverlap(") + "\n" + block(board, "void Board::KillAllPlantsInRadius(")
 harness += r"""
 void Bite(Plant* thePlant, ZombieType mZombieType) {
@@ -129,6 +153,43 @@ void Bite(Plant* thePlant, ZombieType mZombieType) {
 """ + bite_damage + "\n}\n"
 harness += r"""
 int main() {
+    for (float x : {430.0f,460.0f,490.5f,500.0f,510.0f}) {
+        Board lawn; Plant guard{&lawn}, shell{&lawn}; shell.mSeedType=SEED_PUMPKINSHELL;
+        lawn.mPlants={&shell,&guard};
+        Zombie cone; cone.mBoard=&lawn; cone.mApp=lawn.mApp;
+        cone.mPosX=x; cone.mX=static_cast<int>(x);
+        cone.TryEnderTeleport();
+        assert(cone.mPosX==x && cone.mX==static_cast<int>(x) && cone.mPosY==200);
+        assert(cone.stoppedEating==0 && lawn.app.teleportParticles==0);
+    }
+    for (int exception=0;exception<8;++exception) {
+        Board lawn; Plant guard{&lawn}; lawn.mPlants={&guard};
+        Zombie cone; cone.mBoard=&lawn; cone.mApp=lawn.mApp;
+        if(exception==0) guard.mDead=true;
+        if(exception==1) guard.mPlantHealth=0;
+        if(exception==2) guard.airborne=true;
+        if(exception==3) guard.onBoard=false;
+        if(exception==4) guard.mRow=1;
+        if(exception==5) guard.mSeedType=SEED_WALLNUT;
+        if(exception==6) guard.mPlantCol=1;
+        if(exception==7) guard.mPlantCol=7;
+        cone.TryEnderTeleport();
+        assert(cone.mPosX==420 && cone.mX==420 && cone.mPosY==242 && cone.mY==242);
+        assert(cone.stoppedEating==1 && lawn.app.teleportParticles==2);
+    }
+    for(int disabled=0;disabled<7;++disabled) {
+        Board lawn; Zombie cone; cone.mBoard=&lawn; cone.mApp=lawn.mApp;
+        if(disabled==0) cone.ender=false;
+        if(disabled==1) cone.mHasHead=false;
+        if(disabled==2) cone.mMindControlled=true;
+        if(disabled==3) cone.dying=true;
+        if(disabled==4) cone.frozen=true;
+        if(disabled==5) cone.mZombiePhase=PHASE_ZOMBIE_DYING;
+        if(disabled==6) teleportRoll=1;
+        cone.TryEnderTeleport();
+        assert(cone.mPosX==500 && cone.stoppedEating==0 && lawn.app.teleportParticles==0);
+        teleportRoll=0;
+    }
     for (auto seed : {SEED_TALLNUT,SEED_WALLNUT}) {
         Board lawn; Plant saved{&lawn}; saved.mSeedType = seed;
         const int oldMax = seed == SEED_TALLNUT ? 8000 : 4000;
@@ -267,7 +328,7 @@ int main() {
     }
     Plant::draws.clear(); saved.mDead = true; saved.DrawTallnutOrbit(&graphics,7);
     assert(Plant::draws.empty());
-    std::cout << "Passed: real Adventure/minigame activation and unsupported-mode exclusions; centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; 1.5x vanilla Peashooter DPS throughout the 3x3 including own tile, 2x only directly ahead, amplification, saved cooldown and unchanged 144-tick Wall-nut orbits.\n";
+    std::cout << "Passed: same-lane Tall-nuts block Ender teleport paths, contact and stacked shells without interrupting eating or particles; other lanes, plants and inactive barriers do not block; teleport eligibility preserved. Real Adventure/minigame activation and unsupported-mode exclusions; centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; 1.5x vanilla Peashooter DPS throughout the 3x3 including own tile, 2x only directly ahead, amplification, saved cooldown and unchanged 144-tick Wall-nut orbits.\n";
 }
 """
 
