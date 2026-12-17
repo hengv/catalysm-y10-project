@@ -199,7 +199,7 @@ int main() {
             }
             Zombie jack{&app, &board}; jack.mZombieType = ZOMBIE_JACK_IN_THE_BOX;
             jack.mVariant = variant;
-            assert(Cataclysm::WalkMultiplier(jack) == 7.5f * 0.75f);
+            assert(Cataclysm::WalkMultiplier(jack) == 5.625f * 0.75f);
             assert(Cataclysm::ChewSpeedPercent(jack) == 100);
         }
         ice.ApplyCataclysmStats(true);

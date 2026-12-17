@@ -218,7 +218,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "damage and pop balloons before damaging their riders");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "4.875x vanilla");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "6.375x vanilla");
-    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_JACK_IN_THE_BOX), "5.625x vanilla");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_JACK_IN_THE_BOX), "4.21875x vanilla");
     Has(Cataclysm::PlantAlmanacDescription(SEED_GLOOMSHROOM), "50 per fume; 4 / cycle");
     const auto tallnut = Cataclysm::PlantAlmanacDescription(SEED_TALLNUT);
     Has(tallnut, "centered 3x3 area"); Has(tallnut, "Three normal Wall-nuts orbit");

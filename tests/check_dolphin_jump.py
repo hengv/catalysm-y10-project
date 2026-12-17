@@ -588,7 +588,7 @@ int main() {
         jack.mPosX = 600; jack.mVelX = 0.5f;
         const float slow = (opening ? 0.5f : 1.0f) * (chilled ? 0.5f : 1.0f);
         jack.UpdateZombieWalking();
-        assert(std::abs(600 - jack.mPosX - 0.5f * 7.5f * 0.75f * slow) < 0.0001f);
+        assert(std::abs(600 - jack.mPosX - 0.5f * 5.625f * 0.75f * slow) < 0.0001f);
         assert(Cataclysm::ChewSpeedPercent(jack) == 100);
         jack.mFromWave = -1;
         assert(Cataclysm::WalkMultiplier(jack) == 1.0f);

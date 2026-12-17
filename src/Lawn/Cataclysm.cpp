@@ -191,7 +191,7 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_SNORKEL: return "Destroys plants as soon as it starts biting them.";
     case ZOMBIE_ZAMBONI: return "Has vanilla 1,350 health and moves at 8 times vanilla speed. Can spawn and drive in water lanes. After its crushing check in column 3, dies and releases four regular Screen Door Zombies above, below, left and right regardless of the level roster. Invalid spawn tiles redirect to valid neighbors. Killing it earlier releases no cargo; no drivers or replacement Zombonis.";
     case ZOMBIE_DOLPHIN_RIDER: return "Has 800 health (1,000 for Golden Dolphins) and is immune only until entering the pool. Moves at 1.5x vanilla speed and eats at 1.2x its normal rate. A full jump travels exactly four tiles (320 pixels) from takeoff and carries every other living zombie forward without changing lanes or multiplying overlapping jumps. A Tall-nut along the planned path or landing tile makes it play the full jump animation in place without carrying or crushing, then land in front. Swimming never carries zombies. Clears mowers without triggering them or taking mower damage while airborne. Golden Dolphins also crush plants in their unblocked leap's path. Roof Bungee ambush deliveries arrive on foot, vulnerable and permanently unable to jump.";
-    case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 5.625 times vanilla speed with one life. No contact or random-fuse explosions. The first lethal hit finishes the collapsing death animation before exploding and dying permanently, without revival or a countdown bomb.";
+    case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 4.21875 times vanilla speed with one life. No contact or random-fuse explosions. The first lethal hit finishes the collapsing death animation before exploding and dying permanently, without revival or a countdown bomb.";
     case ZOMBIE_BALLOON: return "Has 100 balloon HP, separate from body health. Moves at 4.875 times vanilla speed before and after landing, and bites at 6.5 times normal rate when grounded. Popping its balloon crushes every plant layer beneath it and leaves a grave on that tile. Blover blows it away while flying without popping its balloon or creating a grave; mid-pop and grounded Balloons take normal gust damage, push and slow.";
     case ZOMBIE_DIGGER: return "Spawns a Buckethead every 2.5 tiles of underground travel.";
     case ZOMBIE_POGO: return "Moves at 4.5 times vanilla speed. Bounces take 30% of the usual time and crush plants it jumps over. Tall-nut cannot block its jumps or break its pogo stick; Magnet-shroom still removes the stick. Disarmed Pogos eat Tall-nuts normally. Fixed-range jumps are unchanged.";
@@ -474,7 +474,9 @@ float WalkMultiplier(const Zombie& theZombie)
         (aBase > 1.0f || theZombie.mZombieType == ZOMBIE_FLAG))
     {
         const float aSpeed = aBase + 1.5f;
-        if (theZombie.mZombieType == ZOMBIE_JACK_IN_THE_BOX || theZombie.mZombieType == ZOMBIE_BALLOON)
+        if (theZombie.mZombieType == ZOMBIE_JACK_IN_THE_BOX)
+            return aSpeed * 0.5625f;
+        if (theZombie.mZombieType == ZOMBIE_BALLOON)
             return aSpeed * 0.75f;
         return aSpeed;
     }
