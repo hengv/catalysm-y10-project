@@ -4661,6 +4661,8 @@ void Plant::BlowAwayFliers()
 			aZombie->IsOnBoard() && !aZombie->IsDeadOrDying() &&
 			aZombie->mZombieHeight != HEIGHT_GETTING_BUNGEE_DROPPED)
 		{
+			if (aZombie->mZombiePhase == PHASE_BALLOON_FLYING)
+				aZombie->mBlowingAway = true;
 			const Rect aRect = aZombie->GetZombieRect();
 			if (aRect.mX < BOARD_WIDTH && aRect.mX + aRect.mWidth > 0)
 			{

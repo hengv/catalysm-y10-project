@@ -190,7 +190,9 @@ int main() {
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_POGO), "Tall-nut does not block its jumps");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "crushes every plant layer beneath it and leaves a grave");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "8.5x normal rate");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_BLOVER), "Does not blow away Balloon Zombies");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_BLOVER), "blows away all living hostile flying Balloon Zombies");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_BLOVER), "without popping their balloons or creating graves");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_BLOVER), "Mid-pop and grounded Balloons are not blown away");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SPIKEWEED), "Cost: 6969 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUFFSHROOM), "gain 25 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TANGLEKELP), "Recharge: 20 s");

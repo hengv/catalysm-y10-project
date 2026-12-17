@@ -163,6 +163,10 @@ struct Zombie {
     }
     void ApplyBurn(int amount=1800,unsigned flags=18U);
     bool mBlowingAway=false;
+    void TickBlowAway() {
+        mX=static_cast<int>(mPosX);
+""" + block(block(zombie, "void Zombie::UpdateZombiePosition()"), "if (mBlowingAway)") + r"""
+    }
     float VehicleSpeed();
 };
 struct Plant {
@@ -305,7 +309,7 @@ int main() {
         assert(jumper.mCataclysmJumpOffsetX==95 && jumper.mChilledCounter==800);
         assert(vehicle.VehicleSpeed()==1);
         for(auto* z:{&offscreen,&friendly,&dead,&cargo}) assert(z->damage==0 && z->mPosX==300);
-        assert(!balloon.mBlowingAway && balloon.mZombiePhase==PHASE_BALLOON_FLYING && b.mFogBlownCountDown==4000);
+        assert(balloon.mBlowingAway && balloon.mZombiePhase==PHASE_BALLOON_FLYING && b.mFogBlownCountDown==4000);
     }
     for(auto phase:{PHASE_BALLOON_FLYING,PHASE_BALLOON_POPPING,PHASE_BALLOON_WALKING}) {
         for(bool variant:{false,true}) {
@@ -313,8 +317,14 @@ int main() {
             balloon.mZombieType=ZOMBIE_BALLOON; balloon.mZombiePhase=phase; balloon.variant=variant;
             b.mZombies={&balloon};
             blover.BlowAwayFliers();
-            assert(!balloon.mBlowingAway && balloon.mZombiePhase==phase);
+            assert(balloon.mBlowingAway==(phase==PHASE_BALLOON_FLYING) && balloon.mZombiePhase==phase);
             assert(balloon.damage==80 && balloon.mPosX==380 && balloon.mChilledCounter==500);
+            if(phase==PHASE_BALLOON_FLYING) {
+                for(int tick=0;!balloon.mDead;++tick) {
+                    assert(tick<100); balloon.TickBlowAway();
+                }
+                assert(balloon.loot==1 && balloon.mZombiePhase==PHASE_BALLOON_FLYING);
+            }
         }
         Board b; b.app.mGameMode=GAMEMODE_SURVIVAL_NORMAL_STAGE_1;
         Plant blover(b); Zombie balloon(b);
@@ -322,6 +332,23 @@ int main() {
         blover.BlowAwayFliers();
         assert(balloon.mBlowingAway==(phase==PHASE_BALLOON_FLYING));
         assert(balloon.damage==0 && balloon.mPosX==300 && b.mFogBlownCountDown==4000);
+    }
+    for(bool variant:{false,true}) for(int state=0;state<6;++state) {
+        Board b; Plant blover(b); Zombie balloon(b);
+        balloon.mZombieType=ZOMBIE_BALLOON; balloon.mZombiePhase=PHASE_BALLOON_FLYING;
+        balloon.variant=variant;
+        if(state==0) { balloon.mX=900; balloon.mPosX=900; }
+        balloon.mMindControlled=state==1;
+        balloon.mDead=state==2;
+        balloon.dying=state==3;
+        balloon.onBoard=state!=4;
+        if(state==5) balloon.mZombieHeight=HEIGHT_GETTING_BUNGEE_DROPPED;
+        b.mZombies={&balloon}; blover.BlowAwayFliers();
+        assert(balloon.mBlowingAway==(state==0));
+        assert(balloon.damage==0);
+        if(state==0) {
+            balloon.TickBlowAway(); assert(balloon.mDead && balloon.loot==1);
+        }
     }
     for(bool crushed:{false,true}) {
         Board b; Plant pumpkin(b);
