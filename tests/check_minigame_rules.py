@@ -201,6 +201,10 @@ int main() {
             jack.mVariant = variant;
             assert(Cataclysm::WalkMultiplier(jack) == 5.625f * 0.75f);
             assert(Cataclysm::ChewSpeedPercent(jack) == 100);
+            Zombie pogo{&app, &board}; pogo.mZombieType = ZOMBIE_POGO;
+            pogo.mVariant = variant;
+            assert(Cataclysm::WalkMultiplier(pogo) == 4.5f * 0.7f);
+            assert(Cataclysm::ChewSpeedPercent(pogo) == 100);
         }
         ice.ApplyCataclysmStats(true);
         assert(ice.mBodyHealth == 2000 && Cataclysm::WalkMultiplier(ice) == 8.0f);

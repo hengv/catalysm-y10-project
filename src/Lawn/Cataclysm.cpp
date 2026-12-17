@@ -194,8 +194,8 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 4.21875 times vanilla speed with one life. No contact or random-fuse explosions. The first lethal hit finishes the collapsing death animation before exploding and dying permanently, without revival or a countdown bomb.";
     case ZOMBIE_BALLOON: return "Has 100 balloon HP, separate from body health. Moves at 4.875 times vanilla speed before and after landing, and bites at 6.5 times normal rate when grounded. Popping its balloon crushes every plant layer beneath it and leaves a grave on that tile. Blover blows it away while flying without popping its balloon or creating a grave; mid-pop and grounded Balloons take normal gust damage, push and slow.";
     case ZOMBIE_DIGGER: return "Spawns a Buckethead every 2.5 tiles of underground travel.";
-    case ZOMBIE_POGO: return "Moves at 4.5 times vanilla speed. Bounces take 30% of the usual time and crush plants it jumps over. Tall-nut cannot block its jumps or break its pogo stick; Magnet-shroom still removes the stick. Disarmed Pogos eat Tall-nuts normally. Fixed-range jumps are unchanged.";
-    case ZOMBIE_BUNGEE: return "Non-ambush Bungees crush their landing tile and leave a grave, including in column 1 and over craters/ladders. Bungees have no variant and drop no zombies immediately; new Bungee graves skip grave ambushes for 15 active seconds after landing. Roof flag ambushes instead send three carrier groups three seconds apart, each 8x the original count: 16 carriers per group in 5-1/5-2, otherwise 24. Their payloads include all 32 non-Zomboss types, including Jalapeno, without landing crushes or graves. Bungee-delivered Jacks and Dancing Zombies are always regular, never Doom Boxes or Kings of Dancers; other payload variants keep normal odds. Umbrella Leaf blocks both.";
+    case ZOMBIE_POGO: return "Moves at 3.15 times vanilla speed, 30% slower than before. Bounces take 30% of the usual time and crush plants it jumps over. Tall-nut cannot block its jumps or break its pogo stick; Magnet-shroom still removes the stick. Disarmed Pogos eat Tall-nuts normally. Fixed-range jumps are unchanged.";
+    case ZOMBIE_BUNGEE: return "Non-ambush Bungees crush their landing tile and leave a grave, including in column 1 and over craters/ladders. Bungees have no variant and drop no zombies immediately; new Bungee graves skip grave ambushes for 15 active seconds after landing. Roof flag ambushes instead send three carrier groups three seconds apart, each 6x the original count: 12 carriers per group in 5-1/5-2, otherwise 18. Their payloads include all 32 non-Zomboss types, including Jalapeno, without landing crushes or graves. Bungee-delivered Jacks and Dancing Zombies are always regular, never Doom Boxes or Kings of Dancers; other payload variants keep normal odds. Umbrella Leaf blocks both.";
     case ZOMBIE_LADDER: return "Has triple body and ladder health, 3.5 times walking speed, and unlimited ladders. Keeps moving toward the house, placing ladders on grounded plants without stopping or biting them.";
     case ZOMBIE_GARGANTUAR: return "At half health, jumps toward the house and throws four Imps instead of one.";
     case ZOMBIE_IMP: return "Has five times vanilla health and bite rate, and 6.5 times walking speed.";
@@ -478,6 +478,8 @@ float WalkMultiplier(const Zombie& theZombie)
             return aSpeed * 0.5625f;
         if (theZombie.mZombieType == ZOMBIE_BALLOON)
             return aSpeed * 0.75f;
+        if (theZombie.mZombieType == ZOMBIE_POGO)
+            return aSpeed * 0.7f;
         return aSpeed;
     }
     return aBase;

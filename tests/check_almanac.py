@@ -188,6 +188,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_TALLNUT), "Still blocks Dolphin jumps");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_POLEVAULTER), "Tall-nut does not interrupt the vault");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_POGO), "Tall-nut does not block its jumps");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_POGO), "3.15x vanilla");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "crushes every plant layer beneath it and leaves a grave");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "8.5x normal rate");
     Has(Cataclysm::PlantAlmanacDescription(SEED_BLOVER), "blows away all living hostile flying Balloon Zombies");
@@ -246,7 +247,8 @@ int main() {
     Has(bungee, "Regular Bungees drop no zombies immediately");
     Has(bungee, "Craters and ladders on the tile are replaced");
     Has(bungee, "full 32-type non-Zomboss roster, including Jalapeno");
-    Has(bungee, "16 carriers per group in 5-1/5-2, otherwise 24");
+    Has(bungee, "each 6x the original count");
+    Has(bungee, "12 carriers per group in 5-1/5-2, otherwise 18");
     Has(bungee, "never Doom Boxes or Kings of Dancers");
     Has(bungee, "2.4, 5.4 and 8.4 seconds after each flag");
     auto sea = Cataclysm::PlantAlmanacDescription(SEED_SEASHROOM);

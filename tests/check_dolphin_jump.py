@@ -581,14 +581,16 @@ int main() {
             assert(Cataclysm::ChewSpeedPercent(balloon) == 100);
         }
     }
-    for (bool variant : {false,true}) for (bool opening : {false,true}) for (bool chilled : {false,true}) {
+    for (bool variant : {false,true}) for (bool opening : {false,true}) for (bool chilled : {false,true})
+        for (auto type : {ZOMBIE_JACK_IN_THE_BOX, ZOMBIE_POGO}) {
         LawnApp app; Board board{&app}; Zombie jack{&app,&board};
-        jack.mZombieType = ZOMBIE_JACK_IN_THE_BOX; jack.mZombiePhase = PHASE_ZOMBIE_NORMAL;
+        jack.mZombieType = type; jack.mZombiePhase = PHASE_ZOMBIE_NORMAL;
         jack.golden = variant; jack.opening = opening; jack.chilled = chilled;
         jack.mPosX = 600; jack.mVelX = 0.5f;
         const float slow = (opening ? 0.5f : 1.0f) * (chilled ? 0.5f : 1.0f);
         jack.UpdateZombieWalking();
-        assert(std::abs(600 - jack.mPosX - 0.5f * 5.625f * 0.75f * slow) < 0.0001f);
+        const float speed = type == ZOMBIE_POGO ? 4.5f * 0.7f : 5.625f * 0.75f;
+        assert(std::abs(600 - jack.mPosX - 0.5f * speed * slow) < 0.0001f);
         assert(Cataclysm::ChewSpeedPercent(jack) == 100);
         jack.mFromWave = -1;
         assert(Cataclysm::WalkMultiplier(jack) == 1.0f);
