@@ -128,6 +128,7 @@ struct Board {
         return leader;
     }
     ZombieType PickGraveRisingZombieType() { return ZOMBIE_NORMAL; }
+    int PickRowForNewZombie(ZombieType) { return 0; }
     Zombie* AddZombie(ZombieType type,int wave) { return AddZombieInRow(type,0,wave,std::nullopt,-1); }
     struct Definition { int mZombieValue = 1; };
     Definition GetZombieDefinition(ZombieType) { return {}; }
@@ -234,7 +235,8 @@ int main() {
         Board b; BungeeDropGrid grid; b.SetupBungeeDrop(&grid);
         assert(b.BungeeDropZombie(&grid,static_cast<ZombieType>(type)));
         auto* carrier=b.zombies[0].get(); auto* passenger=b.zombies[1].get();
-        assert(!carrier->hasVariant && passenger->hasVariant);
+        assert(!carrier->hasVariant);
+        assert(passenger->hasVariant==(type!=ZOMBIE_JACK_IN_THE_BOX && type!=ZOMBIE_DANCER));
         assert(passenger->mRow==carrier->mRow && passenger->mTargetCol==carrier->mTargetCol);
         for(size_t i=1;i<b.zombies.size();++i) {
             b.zombies[i]->Tick(); assert(b.zombies[i]->age==0);
@@ -258,9 +260,27 @@ int main() {
         assert(dolphin->mInPool==water && dolphin->mCataclysmDolphinEnteredPool);
         assert(dolphin->mZombiePhase==PHASE_ZOMBIE_NORMAL);
     }
+    for(auto mode:{GAMEMODE_ADVENTURE,GAMEMODE_CHALLENGE_BUNGEE_BLITZ,GAMEMODE_SURVIVAL_NORMAL_STAGE_1})
+        for(bool roof:{false,true}) for(auto type:{ZOMBIE_JACK_IN_THE_BOX,ZOMBIE_DANCER,ZOMBIE_DOOR}) {
+            Board b; b.roof=roof; b.app.mGameMode=mode;
+            BungeeDropGrid grid; b.SetupBungeeDrop(&grid);
+            assert(b.BungeeDropZombie(&grid,type));
+            const bool regularOnly=mode!=GAMEMODE_SURVIVAL_NORMAL_STAGE_1 && type!=ZOMBIE_DOOR;
+            assert(b.zombies[1]->mZombieType==type && b.zombies[1]->hasVariant==!regularOnly);
+        }
+    {
+        Board pending;
+        pending.mRoofAmbushCounter=1; pending.mRoofAmbushDropsRemaining=1;
+        pending.mRoofAmbushPayloads={ZOMBIE_JACK_IN_THE_BOX,ZOMBIE_DANCER,ZOMBIE_DOOR};
+        RoundTrip(pending); pending.Tick();
+        assert(pending.deliveries==6 && pending.mRoofAmbushPayloads.empty());
+        for(const auto& zombie:pending.zombies)
+            if(zombie->mZombieType!=ZOMBIE_BUNGEE)
+                assert(zombie->hasVariant==(zombie->mZombieType==ZOMBIE_DOOR));
+    }
     Board invalid; PortableSaveContext corrupt{true,false,{1,2,1,ZOMBIE_BOSS}};
     saved.sync(corrupt,&invalid); assert(corrupt.mFailed);
-    std::cout << "Passed: three 8x Roof drops per flag at 240/540/840 ticks, every non-boss payload, Jalapeno, type-safe carrying/release, frozen/capacity deferral without rerolls, 24-payload and delay save/reload; vanilla and nonflag behavior preserved.\n";
+    std::cout << "Passed: three 8x Roof drops per flag at 240/540/840 ticks, every non-boss payload and Jalapeno; all Adventure/minigame Bungee drops use regular Jacks/Dancers instead of Doom Boxes/Kings, including saved pending payloads, with other variants unchanged; type-safe carrying/release, frozen/capacity deferral without rerolls, 24-payload and delay save/reload; vanilla and nonflag behavior preserved.\n";
 }
 """
 

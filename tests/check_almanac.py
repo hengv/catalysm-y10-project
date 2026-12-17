@@ -247,6 +247,7 @@ int main() {
     Has(bungee, "Craters and ladders on the tile are replaced");
     Has(bungee, "full 32-type non-Zomboss roster, including Jalapeno");
     Has(bungee, "16 carriers per group in 5-1/5-2, otherwise 24");
+    Has(bungee, "never Doom Boxes or Kings of Dancers");
     Has(bungee, "2.4, 5.4 and 8.4 seconds after each flag");
     auto sea = Cataclysm::PlantAlmanacDescription(SEED_SEASHROOM);
     Has(sea, "Cost: 50 sun"); Has(sea, "350 sun"); Has(sea, "50 seconds");

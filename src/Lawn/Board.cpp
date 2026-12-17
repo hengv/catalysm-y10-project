@@ -5038,9 +5038,12 @@ bool Board::BungeeDropZombie(BungeeDropGrid* theBungeeDropGrid, ZombieType theZo
 	auto* aBungee = AddZombieInRow(ZOMBIE_BUNGEE, aGrid->mY, aWave, false, aGrid->mX);
 	if (!aBungee)
 		return false;
-	auto* aZombie = StageHasRoof() && Cataclysm::HasZombieAbilities(this) ?
-		AddZombieInRow(theZombieType, aGrid->mY, aWave, std::nullopt, aGrid->mX) :
-		AddZombie(theZombieType, aWave);
+	const bool aCataclysm = Cataclysm::HasZombieAbilities(this);
+	const bool aRoofAmbush = StageHasRoof() && aCataclysm;
+	const auto aVariant = aCataclysm && (theZombieType == ZOMBIE_JACK_IN_THE_BOX || theZombieType == ZOMBIE_DANCER) ?
+		std::optional<bool>{false} : std::nullopt;
+	auto* aZombie = AddZombieInRow(theZombieType, aRoofAmbush ? aGrid->mY : PickRowForNewZombie(theZombieType),
+		aWave, aVariant, aRoofAmbush ? aGrid->mX : -1);
 	if (!aZombie)
 	{
 		aBungee->DieNoLoot();
