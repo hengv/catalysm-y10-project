@@ -51,6 +51,8 @@ mower_collision = mower_collision[mower_collision.index("\tRect aAttackRect"):
                                   mower_collision.index("\n\tif (mMowerState != LawnMowerState::MOWER_TRIGGERED")]
 jump_draw = block(block(source, "void Zombie::GetDrawPos("),
                   "else if (mZombiePhase == ZombiePhase::PHASE_DOLPHIN_IN_JUMP)")
+jump_in_place_start = save.index("\tif (theContext.mReading)\n\t\ttheZombie.mCataclysmDolphinJumpInPlace")
+jump_in_place_tail = save[jump_in_place_start:save.index("\n}", jump_in_place_start)]
 
 harness = r"""
 #include "Lawn/Cataclysm.h"
@@ -58,6 +60,7 @@ harness = r"""
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <string>
 #include <vector>
 constexpr int DOLPHIN_JUMP_TIME = 120, CATACLYSM_POGO_BOUNCE_TIME = 60, MAX_GRID_SIZE_X = 9;
 constexpr int POGO_BOUNCE_TIME = 80;
@@ -130,6 +133,8 @@ struct Zombie {
     bool mMindControlled = false, mHasHead = true, mInPool = true, mYuckyFace = false;
     bool mIsEating = false, mDead = false, mCataclysmFootballGiga = false;
     bool mCataclysmDolphinEnteredPool = false;
+    bool mCataclysmDolphinJumpInPlace = false;
+    std::string animation;
     bool mCataclysmJackExploding = false;
     int mCataclysmJackDeathAnimation = 0;
     int pogoBreaks = 0;
@@ -189,13 +194,14 @@ struct Zombie {
         crushed.push_back(col);
         if (dieWhenCrushing) mDead = true;
     }
-    void PlayZombieReanim(const char*, ReanimLoopType, int, float rate) {
+    void PlayZombieReanim(const char* name, ReanimLoopType, int, float rate) {
+        animation = name;
         mApp->body = Reanimation{};
         mApp->body.mFrameCount = mApp->frames;
         mOriginalAnimRate = rate;
         UpdateAnimSpeed();
     }
-    void StartWalkAnim(int) { mApp->body = Reanimation{}; }
+    void StartWalkAnim(int) { animation = "anim_walk"; mVelX = 0.5f; mApp->body = Reanimation{}; }
     float OpeningWalkMultiplier() const;
     void ApplyAnimRate(float);
     void UpdateAnimSpeed();
@@ -303,6 +309,9 @@ struct TransportContext {
 };
 void SyncTransport(TransportContext& theContext, Zombie& theZombie) {
 """ + transport_tail + r"""
+}
+void SyncJumpInPlace(TransportContext& theContext, Zombie& theZombie) {
+""" + jump_in_place_tail + r"""
 }
 struct LawnMower {
     Board* mBoard;
@@ -745,6 +754,9 @@ int main() {
         legacy.mInPool = false; legacy.mZombiePhase = phase;
         TransportReader oldSave; TransportContext reader{true, &oldSave};
         SyncTransport(reader, legacy);
+        legacy.mCataclysmDolphinJumpInPlace=true;
+        SyncJumpInPlace(reader,legacy);
+        assert(!legacy.mCataclysmDolphinJumpInPlace);
         const bool beforeEntry = phase == PHASE_DOLPHIN_WALKING || phase == PHASE_DOLPHIN_INTO_POOL;
         assert(legacy.mCataclysmDolphinEnteredPool == !beforeEntry);
         assert(legacy.CataclysmDamageReductionPercent() == (beforeEntry ? 100 : 0));
@@ -761,10 +773,11 @@ int main() {
         carried.UpdateZombieDolphinRider();
         assert(carried.mZombiePhase == PHASE_DOLPHIN_INTO_POOL);
     }
-    for (bool golden : {false,true}) for (int col : {2,3,4,5,6}) {
+    for (bool golden : {false,true}) for (int col : {2,3,4,5,6}) for (int scenario=0;scenario<4;++scenario) {
         LawnApp app; Board board{&app}; board.realTargeting = true;
         Zombie rider{&app,&board}, passenger{&app,&board};
         rider.golden = golden; rider.mPosX = 590; rider.mX = 590;
+        rider.chilled = scenario==1;
         Plant tallnut;
         tallnut.mSeedType = SEED_TALLNUT; tallnut.mPlantCol = col;
         tallnut.mX = board.GridToPixelX(col,rider.mRow);
@@ -772,9 +785,38 @@ int main() {
         if (col != 6) board.mPlants.push_back(&rider.target);
         board.mZombies = {&rider,&passenger};
         rider.UpdateZombieDolphinRider();
-        assert(rider.mZombiePhase == PHASE_DOLPHIN_WALKING_IN_POOL);
-        assert(rider.mPosX == 590 && rider.mCataclysmJumpStart == -1 && rider.mPhaseCounter == 0);
+        assert(rider.mZombiePhase == PHASE_DOLPHIN_IN_JUMP && rider.mCataclysmDolphinJumpInPlace);
+        assert(rider.mPosX == 590 && rider.mVelX == 0 && rider.animation=="anim_dolphinjump");
         assert(passenger.mPosX == 615 && passenger.rendered == 0 && rider.crushed.empty());
+        int ticks=0;
+        bool resumed=false;
+        while(rider.mZombiePhase==PHASE_DOLPHIN_IN_JUMP) {
+            assert(ticks<1000);
+            if(scenario==2 && ticks==50) {
+                rider.frozen=true; rider.UpdateAnimSpeed();
+                const float progress=app.body.mAnimTime;
+                for(int frozenTick=0;frozenTick<30;++frozenTick) Tick(rider);
+                assert(app.body.mAnimTime==progress && rider.mPosX==590);
+                rider.frozen=false; rider.UpdateAnimSpeed();
+            }
+            if(scenario==3 && !resumed && app.body.mAnimTime>=0.4f) {
+                TransportReader saved; TransportContext writer{false,&saved};
+                SyncJumpInPlace(writer,rider);
+                rider.mCataclysmDolphinJumpInPlace=false; rider.mVelX=99;
+                TransportContext reader{true,&saved}; SyncJumpInPlace(reader,rider);
+                Resume(&rider,&board);
+                assert(rider.mCataclysmDolphinJumpInPlace && rider.mVelX==0);
+                resumed=true;
+            }
+            rider.CarryZombiesWithDolphin(-80);
+            Tick(rider); ++ticks;
+            assert(rider.mPosX==590 && passenger.mPosX==615 && passenger.rendered==0 && rider.crushed.empty());
+            if(rider.mZombiePhase==PHASE_DOLPHIN_IN_JUMP)
+                assert(rider.animation=="anim_dolphinjump" && rider.mCataclysmDolphinJumpInPlace);
+        }
+        assert(ticks>200 && (scenario!=1 || ticks>400));
+        assert(rider.mZombiePhase==PHASE_DOLPHIN_WALKING_IN_POOL && !rider.mCataclysmDolphinJumpInPlace);
+        assert(rider.mCataclysmJumpStart==-1 && rider.mVelX>0);
         const float blockX = tallnut.mX + 25;
         for (int tick=0; tick<1000; ++tick) {
             rider.UpdateZombieDolphinRider();
@@ -795,7 +837,15 @@ int main() {
         source.CarryZombiesWithDolphin(-320);
         assert(rider.mPosX == start);
         rider.UpdateZombieDolphinRider();
-        assert(rider.mZombiePhase == PHASE_DOLPHIN_WALKING_IN_POOL && rider.crushed.empty());
+        assert(rider.mZombiePhase == PHASE_DOLPHIN_IN_JUMP && rider.mCataclysmDolphinJumpInPlace);
+        assert(rider.mPosX == 545 && rider.crushed.empty());
+        source.CarryZombiesWithDolphin(-320);
+        assert(rider.mPosX==545);
+        for(int tick=0;rider.mZombiePhase==PHASE_DOLPHIN_IN_JUMP;++tick) {
+            assert(tick<1000); Tick(rider);
+            assert(rider.mPosX==545 && rider.crushed.empty());
+        }
+        assert(rider.mZombiePhase==PHASE_DOLPHIN_WALKING_IN_POOL);
     }
     for (bool golden : {false,true}) for (int col : {1,8}) {
         LawnApp app; Board board{&app}; board.realTargeting = true;
@@ -834,7 +884,11 @@ int main() {
         }
         carried.UpdateZombieDolphinRider();
         carried.UpdateZombieWalking();
-        assert(carried.mPosX == 465 && carried.mZombiePhase != PHASE_DOLPHIN_IN_JUMP);
+        assert(carried.mPosX == 465);
+        const bool jumpsInPlace=phase==PHASE_DOLPHIN_WALKING || phase==PHASE_DOLPHIN_INTO_POOL ||
+            phase==PHASE_DOLPHIN_RIDING;
+        assert((carried.mZombiePhase==PHASE_DOLPHIN_IN_JUMP)==jumpsInPlace);
+        assert(carried.mCataclysmDolphinJumpInPlace==jumpsInPlace);
     }
     for (bool golden : {false,true}) for (int col : {2,3,6}) {
         LawnApp app; Board board{&app}; board.realTargeting = true;
@@ -939,7 +993,7 @@ int main() {
         Tick(carried);
         assert(carried.mZombieHeight == HEIGHT_FALLING && carried.crushed.empty());
     }
-    std::cout << "Passed: Tall-nuts prevent takeoff across the full path and landing tile; riding, walking, entering and airborne Dolphins cannot be carried through blockers; pool entry and completed/resumed landings cannot bypass Tall-nuts; blocked riders can approach and chew; exactly 320-pixel unobstructed jumps and passenger travel, non-compounding overlaps, no walking/swimming transport, visual-only sprite correction, 800/1000 HP, pool-entry immunity cutoff, 1.5x movement and 1.2x bite rate, airborne mower clearance, proportional save migration, opening slowdown, chill/freeze and Golden crushing.\n";
+    std::cout << "Passed: Tall-nut-blocked regular and Golden Dolphins play their full jump animation in place without carrying or crushing, including chill, freeze and save/resume; riding, walking, entering and airborne Dolphins cannot be carried through blockers; pool entry and completed/resumed landings cannot bypass Tall-nuts; blocked riders can approach and chew; exactly 320-pixel unobstructed jumps and passenger travel, non-compounding overlaps, no walking/swimming transport, visual-only sprite correction, 800/1000 HP, pool-entry immunity cutoff, 1.5x movement and 1.2x bite rate, airborne mower clearance, proportional save migration, opening slowdown, chill/freeze and Golden crushing.\n";
 }
 """
 

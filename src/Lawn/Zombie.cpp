@@ -201,6 +201,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	mCataclysmJumpStart = -1;
 	mCataclysmJumpOffsetX = 0.0f;
 	mCataclysmDolphinEnteredPool = false;
+	mCataclysmDolphinJumpInPlace = false;
 	mCataclysmJackDeaths = 0;
 	mCataclysmCactusBalloonHits = 0;
 	mCataclysmJackCountdown = 0;
@@ -2119,13 +2120,14 @@ void Zombie::CarryZombiesWithDolphin(float theDeltaX)
 {
 	if (theDeltaX >= 0.0f || mZombieType != ZOMBIE_DOLPHIN_RIDER ||
 		mZombiePhase != PHASE_DOLPHIN_IN_JUMP || mFromWave < 0 ||
-		IsDeadOrDying() || !Cataclysm::HasZombieAbilities(mBoard))
+		mCataclysmDolphinJumpInPlace || IsDeadOrDying() || !Cataclysm::HasZombieAbilities(mBoard))
 		return;
 
 	for (Zombie* aZombie : mBoard->mZombies)
 	{
 		if (aZombie == this || !aZombie->IsOnBoard() ||
-			aZombie->mFromWave == ZOMBIE_WAVE_WINNER || aZombie->IsDeadOrDying())
+			aZombie->mFromWave == ZOMBIE_WAVE_WINNER || aZombie->IsDeadOrDying() ||
+			aZombie->mCataclysmDolphinJumpInPlace)
 			continue;
 		float aDeltaX = theDeltaX;
 		// Credit carried travel without extending another airborne Dolphin's landing.
@@ -2211,21 +2213,18 @@ void Zombie::UpdateZombieDolphinRider()
 			{
 				const bool aLongJump = mFromWave >= 0 &&
 					(Cataclysm::HasZombieAbilities(mBoard) || Cataclysm::ActiveVariant(*this));
-				const float aLanding = mPosX - 4.0f * 80.0f;
+				float aLanding = mPosX - 4.0f * 80.0f;
+				mCataclysmDolphinJumpInPlace = false;
 				if (aLongJump)
 				{
 					const int aLandingCol = mBoard->PixelToGridXKeepOnBoard(static_cast<int>(aLanding + 5.0f), mY);
 					// Include the landing tile so Golden Dolphins cannot crush a partially crossed Tall-nut.
 					const float aPathEnd = std::min(aLanding, mBoard->GridToPixelX(aLandingCol, mRow) + 25.0f);
-					if (FindDolphinJumpBlocker(mPosX, aPathEnd))
+					if (Plant* aBlocker = FindDolphinJumpBlocker(mPosX, aPathEnd))
 					{
-						mCataclysmJumpStart = -1;
-						mCataclysmJumpOffsetX = 0.0f;
-						mZombieAttackRect = Rect(30, 0, 30, 115);
-						mZombieRect = Rect(20, 0, 42, 115);
-						mZombiePhase = PHASE_DOLPHIN_WALKING_IN_POOL;
-						StartWalkAnim(0);
-						return;
+						mCataclysmDolphinJumpInPlace = true;
+						mPosX = std::max(mPosX, aBlocker->mX + 25.0f);
+						aLanding = mPosX;
 					}
 				}
 
@@ -2257,7 +2256,7 @@ void Zombie::UpdateZombieDolphinRider()
 
 		bool aJumpEnds = false;
 		bool aCrushPath = false;
-		const float aLandingX = mCataclysmJumpStart >= 0 ?
+		const float aLandingX = mCataclysmDolphinJumpInPlace ? mPosX : mCataclysmJumpStart >= 0 ?
 			std::min(mPosX, mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f + mCataclysmJumpOffsetX) :
 			mPosX - 94.0f;
 		float aPathEnd = mPosX;
@@ -2266,7 +2265,7 @@ void Zombie::UpdateZombieDolphinRider()
 			const int aLandingCol = mBoard->PixelToGridXKeepOnBoard(static_cast<int>(aLandingX + 5.0f), mY);
 			aPathEnd = std::min(aLandingX, mBoard->GridToPixelX(aLandingCol, mRow) + 25.0f);
 		}
-		if (Plant* aPlant = FindDolphinJumpBlocker(mPosX, aPathEnd))
+		if (Plant* aPlant = mCataclysmDolphinJumpInPlace ? nullptr : FindDolphinJumpBlocker(mPosX, aPathEnd))
 		{
 			mApp->PlayFoley(FoleyType::FOLEY_BONK);
 			aJumpEnds = true;
@@ -2291,7 +2290,7 @@ void Zombie::UpdateZombieDolphinRider()
 			if (mCataclysmJumpStart >= 0)
 			{
 				mPosX = aLandingX;
-				aCrushPath = !mMindControlled && mHasHead && Cataclysm::ActiveVariant(*this);
+				aCrushPath = !mCataclysmDolphinJumpInPlace && !mMindControlled && mHasHead && Cataclysm::ActiveVariant(*this);
 			}
 			else
 				mPosX -= 94.0f;
@@ -2315,6 +2314,7 @@ void Zombie::UpdateZombieDolphinRider()
 			}
 			mCataclysmJumpStart = -1;
 			mCataclysmJumpOffsetX = 0.0f;
+			mCataclysmDolphinJumpInPlace = false;
 			mZombieAttackRect = Rect(30, 0, 30, 115);
 			mZombieRect = Rect(20, 0, 42, 115);
 			mZombiePhase = ZombiePhase::PHASE_DOLPHIN_WALKING_IN_POOL;
@@ -4631,7 +4631,11 @@ void Zombie::UpdateZombieWalking()
 	{
 		const float aMultiplier = Cataclysm::WalkMultiplier(*this) * OpeningWalkMultiplier();
 		float aSpeed;
-		if (mZombiePhase == PHASE_POGO_FORWARD_BOUNCE_2 && mFromWave >= 0 &&
+		if (mZombiePhase == PHASE_DOLPHIN_IN_JUMP && mCataclysmDolphinJumpInPlace)
+		{
+			aSpeed = 0.0f;
+		}
+		else if (mZombiePhase == PHASE_POGO_FORWARD_BOUNCE_2 && mFromWave >= 0 &&
 			!mMindControlled && Cataclysm::HasZombieAbilities(mBoard))
 		{
 			const float aProgress = 1.0f - mPhaseCounter / static_cast<float>(CATACLYSM_POGO_BOUNCE_TIME);

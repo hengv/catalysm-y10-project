@@ -66,7 +66,7 @@ struct Zombie {
     bool mDead = false, mMindControlled = false, dying = false, onBoard = true;
     ZombieType type = ZOMBIE_NORMAL;
     ZombiePhase mZombiePhase = PHASE_ZOMBIE_NORMAL;
-    int mFlyingHealth = 70, mJustGotShotCounter = 0, pops = 0;
+    int mFlyingHealth = 100, mJustGotShotCounter = 0, pops = 0;
     int x = 400, hits = 0, armor = 1000, health = 1000;
     Rect GetZombieRect() { return {x, 200, 80, 100}; }
     bool IsDeadOrDying() { return dying || mDead; }
@@ -260,12 +260,12 @@ int main() {
             const int pulses = tick / 100;
             for (Zombie* target : {&normal,&flying,&submerged,&underground}) {
                 const int damage = pulses * (boosted ? 30 : 15);
-                const int bodyDamage = target==&flying ? std::max(0,damage-70) : damage;
+                const int bodyDamage = target==&flying ? std::max(0,damage-100) : damage;
                 assert(target->hits == pulses && target->armor == 1000 - bodyDamage);
                 assert(target->health == 1000);
             }
-            assert(flying.mFlyingHealth==std::max(0,70-pulses*(boosted?30:15)));
-            assert(flying.pops==(pulses*(boosted?30:15)>=70?1:0));
+            assert(flying.mFlyingHealth==std::max(0,100-pulses*(boosted?30:15)));
+            assert(flying.pops==(pulses*(boosted?30:15)>=100?1:0));
             assert(purple.mDead == (tick == 1000) && purple.collects == 0);
         }
         purple.Update();
@@ -326,7 +326,7 @@ int main() {
     }
     std::cout << "Passed: rainbow suns auto-collect once, support clicks and end-level collection, "
                  "cycle colors, grant 100 sun without damaging zombies, credit the owning versus player, "
-                 "and survive save restoration; purple suns pulse for 15 damage once/second for 10 seconds, pop 70-HP balloons in five normal or three boosted pulses with overflow and subsequent pulses reaching body armor, honor target eligibility; uncollectable red diamonds double plant damage without stacking for exactly 12 active seconds, pause and resume correctly.\n";
+                 "and survive save restoration; purple suns pulse for 15 damage once/second for 10 seconds, pop 100-HP balloons in seven normal or four boosted pulses with overflow and subsequent pulses reaching body armor, honor target eligibility; uncollectable red diamonds double plant damage without stacking for exactly 12 active seconds, pause and resume correctly.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="purple-sun-test-") as directory:

@@ -177,6 +177,7 @@ public:
 	int32_t                         mCataclysmBalanceRevision = 0;
 	float                           mCataclysmJumpOffsetX = 0.0f;
 	bool                            mCataclysmDolphinEnteredPool = false;
+	bool                            mCataclysmDolphinJumpInPlace = false;
 	int32_t                         mCataclysmJackDeaths = 0;
 	int32_t                         mCataclysmJackCountdown = 0;
 	int32_t                         mCataclysmJackDeathAnimation = 0; // 1: normal blast (Doom Box revives), 2: final blast, 3: defused.

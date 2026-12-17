@@ -425,12 +425,12 @@ int main() {
     {
         Board lawn; Zombie balloon{lawn.mApp,&lawn};
         balloon.mZombieType = ZOMBIE_BALLOON; balloon.mZombiePhase = PHASE_BALLOON_FLYING;
-        balloon.mFlyingHealth = 70;
+        balloon.mFlyingHealth = 100;
         balloon.mPosX = 140;
-        for (int hit = 1; hit <= 5; ++hit) {
-            assert(balloon.TakeFlyingDamage(14,1U << DAMAGE_CACTUS) == 0);
-            assert((lawn.GetGraveStoneAt(2,2) != nullptr) == (hit == 5));
-            assert(balloon.mZombiePhase == (hit < 5 ? PHASE_BALLOON_FLYING : PHASE_BALLOON_POPPING));
+        for (int hit = 1; hit <= 8; ++hit) {
+            assert(balloon.TakeFlyingDamage(14,1U << DAMAGE_CACTUS) == (hit==8 ? 12 : 0));
+            assert((lawn.GetGraveStoneAt(2,2) != nullptr) == (hit == 8));
+            assert(balloon.mZombiePhase == (hit < 8 ? PHASE_BALLOON_FLYING : PHASE_BALLOON_POPPING));
         }
     }
     for (int excluded = 0; excluded < 8; ++excluded) {

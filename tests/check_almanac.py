@@ -178,11 +178,11 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "clears fog along five full columns");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "stuns every living hostile zombie on the field for 2 seconds");
     Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "14 per spike; up to 3 targets");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "Balloons have 70 HP");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "Balloons have 100 HP");
     Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "triple attack speed while fully raised");
     Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "~9.8 lowered; ~29.4 raised");
     Has(Cataclysm::PlantAlmanacDescription(SEED_CACTUS), "Raised cycle: 0.45-0.50 s");
-    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "balloon has 70 HP, separate from body health");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "balloon has 100 HP, separate from body health");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "650 when grounded");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TALLNUT), "does not stop Pogo jumps or Pole Vaulter vaults");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TALLNUT), "Still blocks Dolphin jumps");
@@ -232,8 +232,8 @@ int main() {
     Has(dolphin, "every other living zombie");
     Has(dolphin, "exactly four tiles (320 pixels) from takeoff");
     Has(dolphin, "Swimming never carries zombies");
-    Has(dolphin, "planned path or landing tile prevents takeoff");
-    Has(dolphin, "the rider stays grounded and approaches to eat instead");
+    Has(dolphin, "full jump animation in place without carrying zombies or crushing plants");
+    Has(dolphin, "then land in front and approach to eat");
     Has(dolphin, "prevent other Dolphins from pushing riders through in any movement phase");
     auto bungee = Cataclysm::ZombieAlmanacDescription(ZOMBIE_BUNGEE);
     Has(bungee, "Bungees have no variant");

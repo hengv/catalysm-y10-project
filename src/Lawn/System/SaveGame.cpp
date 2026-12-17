@@ -932,6 +932,12 @@ static void SyncZombieTailPortable(PortableSaveContext& theContext, Zombie& theZ
 		if (theZombie.mCataclysmCactusBalloonHits < 0 || theZombie.mCataclysmCactusBalloonHits > 5)
 			theContext.mFailed = true;
 	}
+	if (theContext.mReading)
+		theZombie.mCataclysmDolphinJumpInPlace = false;
+	if (!theContext.mReading || !theContext.mReader->AtEnd())
+	{
+		theContext.SyncBool(theZombie.mCataclysmDolphinJumpInPlace);
+	}
 }
 
 static void SyncPlantTailPortable(PortableSaveContext& theContext, Plant& thePlant)
@@ -2379,11 +2385,12 @@ static void FixBoardAfterLoad(Board* theBoard)
 			aZombie->mBoard = theBoard;
 
 			if (aZombie->mZombieType == ZOMBIE_BALLOON && aZombie->mZombiePhase == PHASE_BALLOON_FLYING &&
-				aZombie->mFlyingMaxHealth == 20 && aZombie->mFlyingHealth > 0 &&
+				(aZombie->mFlyingMaxHealth == 20 || aZombie->mFlyingMaxHealth == 70) && aZombie->mFlyingHealth > 0 &&
 				!aZombie->IsDeadOrDying() && Cataclysm::HasZombieAbilities(theBoard))
 			{
-				// Old saves counted Cactus hits without reducing balloon HP.
-				const int aRemainingHealth = Cataclysm::BALLOON_FLYING_HEALTH - aZombie->mCataclysmCactusBalloonHits * 14;
+				// Preserve partial health; legacy 20-HP saves counted Cactus hits separately.
+				const int aLegacyDamage = aZombie->mFlyingMaxHealth == 20 ? aZombie->mCataclysmCactusBalloonHits * 14 : 0;
+				const int aRemainingHealth = Cataclysm::BALLOON_FLYING_HEALTH - aLegacyDamage;
 				aZombie->mFlyingHealth = std::max(1, aZombie->mFlyingHealth * aRemainingHealth / aZombie->mFlyingMaxHealth);
 				aZombie->mFlyingMaxHealth = Cataclysm::BALLOON_FLYING_HEALTH;
 				aZombie->mCataclysmCactusBalloonHits = 0;
@@ -2742,7 +2749,8 @@ static void FixBoardAfterLoad(Board* theBoard)
 						(aLongPoleVault ? 130.0f : -5.0f) + aZombie->mCataclysmJumpOffsetX;
 					const float aRemainingTicks = (1.0f - aBody->mAnimTime) * aBody->mFrameCount /
 						aZombie->mOriginalAnimRate * 100.0f;
-					aZombie->mVelX = std::max(0.0f, aZombie->mPosX - aEndX) / aRemainingTicks;
+					aZombie->mVelX = aLongDolphinJump && aZombie->mCataclysmDolphinJumpInPlace ? 0.0f :
+						std::max(0.0f, aZombie->mPosX - aEndX) / aRemainingTicks;
 				}
 				if ((aZombie->mZombieType == ZOMBIE_TRAFFIC_CONE || aZombie->mZombieType == ZOMBIE_PAIL ||
 					aZombie->mZombieType == ZOMBIE_NEWSPAPER || aZombie->mZombieType == ZOMBIE_DANCER) &&
