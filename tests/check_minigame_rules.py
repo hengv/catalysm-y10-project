@@ -71,6 +71,7 @@ struct Board {
     void SpawnAdventureWaveGrave();
     bool HasConveyorBeltSeedBank() { return conveyor; }
     void ApplyStartingSun();
+    void AddSunMoney(int);
 };
 struct Zombie {
     static constexpr int ZOMBIE_WAVE_UI = -1;
@@ -115,6 +116,9 @@ harness += block(board, "void Board::SpawnAdventureWaveGrave()")
 harness += block(coin, "int Coin::GetSunValue()")
 sun_floor = block(block(board, "void Board::InitLevel()"), "if (!HasConveyorBeltSeedBank() && mSunMoney > 0)")
 harness += "\nvoid Board::ApplyStartingSun() {\n" + sun_floor + "\n}\n"
+sun_add = block(board, "void Board::AddSunMoney(")
+sun_add = sun_add[sun_add.index("\tmSunMoney += theAmount;"):sun_add.index("\tif (mSunMoney >= 8000)")]
+harness += "\nvoid Board::AddSunMoney(int theAmount) {\n" + sun_add + "\n}\n"
 whack = block(challenge, "void Challenge::WhackAZombieSpawning()")
 start = whack.index("\t\tif (Cataclysm::HasZombieAbilities(mBoard))\n\t\t\taZombieCount *=")
 end = whack.index("\n\n\t\tfor (int i = 0;", start)
@@ -244,6 +248,21 @@ int main() {
         board.ApplyStartingSun();
         assert(board.mSunMoney == (level == 29 ? 2000 : 475));
     }
+    for (int level : {40,41,42}) {
+        board.mLevel=level; board.mSunMoney=50; board.ApplyStartingSun();
+        assert(board.mSunMoney==(level==40?600:level==41?999999:750));
+        if(level==41) {
+            board.AddSunMoney(50); assert(board.mSunMoney==999999);
+            board.mSunMoney-=275; board.AddSunMoney(50);
+            assert(board.mSunMoney==999774);
+        } else {
+            board.mSunMoney=9900; board.AddSunMoney(150); assert(board.mSunMoney==9990);
+        }
+    }
+    app.mGameMode=GAMEMODE_CHALLENGE_WAR_AND_PEAS;
+    board.mLevel=41; board.mBackground=BACKGROUND_5_ROOF; board.mSunMoney=50;
+    board.ApplyStartingSun(); assert(board.mSunMoney==750);
+    board.mSunMoney=9900; board.AddSunMoney(150); assert(board.mSunMoney==9990);
     app.mGameMode = GAMEMODE_CHALLENGE_WAR_AND_PEAS;
     board.mLevel = 29; board.mBackground = BACKGROUND_3_POOL; board.mSunMoney = 50;
     board.ApplyStartingSun();

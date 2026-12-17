@@ -86,8 +86,8 @@ struct Plant {
     static bool IsAquatic(SeedType);
     static bool IsNocturnal(SeedType);
     static bool IsFlying(SeedType) { return false; }
-    static bool IsUpgrade(SeedType) { return false; }
-    bool IsUpgradableTo(SeedType) { return false; }
+    static bool IsUpgrade(SeedType);
+    bool IsUpgradableTo(SeedType);
     bool IsOnHighGround();
     Rect GetPlantAttackRect(PlantWeapon) { return {mX, mY, 80, 100}; }
     int GetDamageRangeFlags(PlantWeapon);
@@ -138,7 +138,14 @@ struct Board {
     bool StageHasGraveStones() { return grave; }
     bool StageHasFog() { return false; }
     Plant* GetCoffeeBeanTarget(int, int) { return nullptr; }
+    Plant* GetTopPlantAt(int, int, PlantPriority) { return plants.mNormalPlant; }
     bool IsValidCobCannonSpot(int, int) { return false; }
+    int CountPlantByType(SeedType type) {
+        return plants.mNormalPlant && !plants.mNormalPlant->mDead && plants.mNormalPlant->mSeedType==type;
+    }
+    int CountEmptyPotsOrLilies(SeedType) { return 0; }
+    bool HasValidCobCannonSpot() { return false; }
+    bool PlantingRequirementsMet(SeedType);
     ZombieID ZombieGetID(Zombie* zombie) {
         for (size_t i = 0; i < mZombies.size(); ++i)
             if (mZombies[i] == zombie) return static_cast<ZombieID>(i + 1);
@@ -184,10 +191,13 @@ harness += "\nvoid Plant::InitSleep() {\n" + sleep_init + "\n}\n"
 harness += "\nvoid Plant::UpdateSleep() {\n" + sleep_update + "\n}\n"
 harness += "\n".join((
     block(board, "PlantingReason Board::CanPlantAt("),
+    block(board, "bool Board::PlantingRequirementsMet("),
     block(board, "bool Board::SeedShouldSleep("),
     block(board, "unsigned int Board::SeedNotRecommendedForLevel("),
     block(plant, "bool Plant::IsNocturnal("),
     block(plant, "bool Plant::IsAquatic("),
+    block(plant, "bool Plant::IsUpgrade("),
+    block(plant, "bool Plant::IsUpgradableTo("),
     block(plant, "bool Plant::IsOnHighGround()"),
     block(plant, "int Plant::GetDamageRangeFlags("),
     block(plant, "Zombie* Plant::FindTargetZombie("),
@@ -219,6 +229,22 @@ void SyncKelp(PortableSaveContext& theContext, Plant& thePlant) {
 """ + kelp_save + r"""
 }
 int main() {
+    {
+        App app; Board board{&app}; Plant sunflower{&board,&app}, pot{&board,&app};
+        board.mGridSquareType[4][2]=GRIDSQUARE_GRASS;
+        sunflower.mSeedType=SEED_SUNFLOWER; pot.mSeedType=SEED_FLOWERPOT;
+        assert(!Plant::IsUpgrade(SEED_TWINSUNFLOWER) && !sunflower.IsUpgradableTo(SEED_TWINSUNFLOWER));
+        assert(board.PlantingRequirementsMet(SEED_TWINSUNFLOWER));
+        assert(!board.PlantingRequirementsMet(SEED_GATLINGPEA));
+        assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_OK);
+        assert(board.CanPlantAt(4,2,SEED_GATLINGPEA)==PLANTING_NEEDS_UPGRADE);
+        board.plants.mNormalPlant=&sunflower;
+        assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_NOT_HERE);
+        board.plants.mNormalPlant=nullptr; board.roof=true;
+        assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_NEEDS_POT);
+        board.plants.mUnderPlant=&pot;
+        assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_OK);
+    }
     App app; Board board{&app}; Plant kelp{&board, &app};
     for (bool custom : {false,true}) for (bool roof : {false,true}) for (bool night : {false,true}) {
         Board b{&app}; b.custom=custom; b.roof=roof; b.night=night;

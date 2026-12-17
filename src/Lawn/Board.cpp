@@ -1487,6 +1487,8 @@ void Board::InitLevel()
 		mSunMoney = std::max(mSunMoney, aWorld.number == 1 && mLevel == 1 ? 200 : aWorld.startingSun);
 		if (mApp->IsAdventureMode() && mLevel == 29)
 			mSunMoney = 2000;
+		else if (mApp->IsAdventureMode() && mLevel == 41)
+			mSunMoney = 999999;
 	}
 
 	memset(mRowPickingArray, 0, sizeof(mRowPickingArray));
@@ -3725,13 +3727,6 @@ void Board::UpdateToolTip(const HitResult* theHitResult)
 			mToolTip->SetWarningText("[REQUIRES_MELONPULT]");
 		}
 	}
-	else if (aUseSeedType == SeedType::SEED_TWINSUNFLOWER)
-	{
-		if (!PlantingRequirementsMet(aUseSeedType))
-		{
-			mToolTip->SetWarningText("[REQUIRES_SUNFLOWER]");
-		}
-	}
 	else if (aUseSeedType == SeedType::SEED_SPIKEROCK)
 	{
 		if (!PlantingRequirementsMet(aUseSeedType))
@@ -3862,10 +3857,6 @@ void Board::MouseDownWithPlant(int x, int y, int theClickCount)
 			{
 			case SeedType::SEED_GATLINGPEA:
 				DisplayAdvice("[ADVICE_ONLY_ON_REPEATERS]", MessageStyle::MESSAGE_STYLE_HINT_FAST, AdviceType::ADVICE_PLANT_ONLY_ON_REPEATERS);
-				break;
-
-			case SeedType::SEED_TWINSUNFLOWER:
-				DisplayAdvice("[ADVICE_ONLY_ON_SUNFLOWER]", MessageStyle::MESSAGE_STYLE_HINT_FAST, AdviceType::ADVICE_PLANT_ONLY_ON_SUNFLOWER);
 				break;
 
 			case SeedType::SEED_GLOOMSHROOM:
@@ -8986,7 +8977,7 @@ void Board::AddSunMoney(int theAmount)
 		return;
 	}
 	mSunMoney += theAmount;
-	mSunMoney = std::min(mSunMoney, 9990);
+	mSunMoney = std::min(mSunMoney, mApp->IsAdventureMode() && mLevel == 41 ? 999999 : 9990);
 	if (mSunMoney >= 8000)
 		ReportAchievement::GiveAchievement(mApp, SunnyDays, true);
 }
@@ -9856,7 +9847,6 @@ bool Board::PlantingRequirementsMet(SeedType theSeedType)
 	switch (theSeedType)
 	{
 	case SeedType::SEED_GATLINGPEA:			return CountPlantByType(SeedType::SEED_REPEATER);
-	case SeedType::SEED_TWINSUNFLOWER:		return CountPlantByType(SeedType::SEED_SUNFLOWER);
 	case SeedType::SEED_GLOOMSHROOM:		return CountPlantByType(SeedType::SEED_FUMESHROOM);
 	case SeedType::SEED_CATTAIL:			return CountEmptyPotsOrLilies(SeedType::SEED_LILYPAD);
 	case SeedType::SEED_WINTERMELON:		return CountPlantByType(SeedType::SEED_MELONPULT);

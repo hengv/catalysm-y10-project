@@ -26,6 +26,8 @@ def block(text, marker):
 
 button_start = chooser.index("\tmLoadSlotsButton = ")
 button_end = chooser.index("\tmImitaterButton = ", button_start)
+upgrade_check_start = chooser.index("\tif (!CheckSeedUpgrade(SEED_GATLINGPEA")
+upgrade_checks = chooser[upgrade_check_start:chooser.index("\n\tCloseSeedChooser();", upgrade_check_start)]
 harness = r"""
 #include "GameConstants.h"
 #include "Lawn/System/PlayerInfo.h"
@@ -105,6 +107,7 @@ struct SeedChooserScreen {
     ChosenSeed mChosenSeeds[NUM_SEED_TYPES]{};
     int mSeedsInBank=0,mSeedsInFlight=0,mSeedChooserAge=100;
     bool startEnabled=false;
+    bool upgradeChecksPassed=false;
     std::unique_ptr<GameButton> mLoadSlotsButton,mRandomButton=std::make_unique<GameButton>();
     std::unique_ptr<GameButton> mImitaterButton=std::make_unique<GameButton>();
     SeedChooserScreen(App* app,Board* board):mApp(app),mBoard(board) {
@@ -126,6 +129,13 @@ struct SeedChooserScreen {
     SeedType FindSeedInBank(int);
     void LoadSeedSlots();
     void CloseSeedChooser();
+    bool CheckSeedUpgrade(SeedType upgrade,SeedType base) {
+        return mChosenSeeds[upgrade].mSeedState!=SEED_IN_BANK || mChosenSeeds[base].mSeedState==SEED_IN_BANK;
+    }
+    void CheckUpgradeWarnings() {
+""" + upgrade_checks + r"""
+        upgradeChecksPassed=true;
+    }
     void Finish() { for(int i=0;i<NUM_SEEDS_IN_CHOOSER;++i) LandFlyingSeed(mChosenSeeds[i]); }
     void InitButton(Image* aBtnImage,Image* aOverImage,int aImageWidth,int aImageHeight) {
         Color aBtnColor(42,42,90);
@@ -148,6 +158,13 @@ int main() {
         {SEED_SUNFLOWER,SEED_NONE},{SEED_PEASHOOTER,SEED_NONE},
         {SEED_WALLNUT,SEED_NONE},{SEED_IMITATER,SEED_CACTUS}};
     Image normal,glow;
+    {
+        SeedChooserScreen standalone(&app,&board);
+        standalone.ClickedSeedInChooser(standalone.mChosenSeeds[SEED_TWINSUNFLOWER]);
+        standalone.Finish(); standalone.CheckUpgradeWarnings();
+        assert(standalone.upgradeChecksPassed);
+        assert(standalone.mChosenSeeds[SEED_SUNFLOWER].mSeedState==SEED_IN_CHOOSER);
+    }
     {
         SeedChooserScreen empty(&app,&board); empty.InitButton(&normal,&glow,114,26);
         assert(empty.mLoadSlotsButton->mDisabled);
