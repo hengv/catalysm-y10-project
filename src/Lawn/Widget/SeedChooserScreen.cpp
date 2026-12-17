@@ -139,6 +139,20 @@ SeedChooserScreen::SeedChooserScreen()
 	mStoreButton->mParentWidget = this;
 	mStoreButton->mTextOffsetY = 1;
 
+	mLoadSlotsButton = std::make_unique<GameButton>(SeedChooserScreen::SeedChooserScreen_LoadSlots);
+	mLoadSlotsButton->SetLabel("Load slots");
+	mLoadSlotsButton->mButtonImage = aBtnImage;
+	mLoadSlotsButton->mOverImage = aOverImage;
+	mLoadSlotsButton->mDownImage = nullptr;
+	mLoadSlotsButton->SetFont(Sexy::FONT_BRIANNETOD12);
+	mLoadSlotsButton->SetLabelColor(mApp->mPlayerInfo->mLastSeedLoadout.empty() ? Color(128, 128, 128) : aBtnColor);
+	mLoadSlotsButton->SetLabelHiliteColor(aBtnColor);
+	mLoadSlotsButton->Resize(332, 545 + (42 - aImageHeight) / 2, aImageWidth, aImageHeight);
+	mLoadSlotsButton->mParentWidget = this;
+	mLoadSlotsButton->mTextOffsetY = 1;
+	mLoadSlotsButton->SetDisabled(mApp->mPlayerInfo->mLastSeedLoadout.empty());
+	mRandomButton->Resize(332, 582, 100, 18);
+
 	mImitaterButton = std::make_unique<GameButton>(SeedChooserScreen::SeedChooserScreen_Imitater);
 	mImitaterButton->mButtonImage = Sexy::IMAGE_IMITATERSEED;
 	mImitaterButton->mOverImage = Sexy::IMAGE_IMITATERSEED;
@@ -424,6 +438,7 @@ void SeedChooserScreen::Draw(Graphics* g)
 	mViewLawnButton->Draw(g);
 	mAlmanacButton->Draw(g);
 	mStoreButton->Draw(g);
+	mLoadSlotsButton->Draw(g);
 	Graphics aBoardFrameG = Graphics(*g);
 	aBoardFrameG.mTransX -= mX;
 	aBoardFrameG.mTransY -= mY;
@@ -505,7 +520,7 @@ void SeedChooserScreen::UpdateCursor()
 
 	if (mMouseVisible && mChooseState != CHOOSE_VIEW_LAWN && ((aMouseSeedType != SEED_NONE && !SeedNotAllowedToPick(aMouseSeedType)) ||
 		mRandomButton->IsMouseOver() || mViewLawnButton->IsMouseOver() || mAlmanacButton->IsMouseOver() || mImitaterButton->IsMouseOver() ||
-		mStoreButton->IsMouseOver() || mMenuButton->IsMouseOver() || mStartButton->IsMouseOver()))
+		mStoreButton->IsMouseOver() || mLoadSlotsButton->IsMouseOver() || mMenuButton->IsMouseOver() || mStartButton->IsMouseOver()))
 		mApp->SetCursor(CURSOR_HAND);
 	else
 		mApp->SetCursor(CURSOR_POINTER);
@@ -547,6 +562,7 @@ void SeedChooserScreen::Update()
 	mAlmanacButton->Update();
 	mImitaterButton->Update();
 	mStoreButton->Update();
+	mLoadSlotsButton->Update();
 	mMenuButton->Update();
 	UpdateViewLawn();
 	UpdateCursor();
@@ -720,6 +736,66 @@ void SeedChooserScreen::PickRandomSeeds()
 	CloseSeedChooser();
 }
 
+void SeedChooserScreen::LoadSeedSlots()
+{
+	const auto& aLoadout = mApp->mPlayerInfo->mLastSeedLoadout;
+	if (aLoadout.empty())
+	{
+		mApp->DoDialog(DIALOG_MESSAGE, true, "Load slots",
+			"Start a level with your chosen plants first to save a loadout.", "[DIALOG_BUTTON_OK]", Dialog::BUTTONS_FOOTER);
+		return;
+	}
+
+	mSeedsInBank = 0;
+	for (int i = 0; i < NUM_SEEDS_IN_CHOOSER; ++i)
+	{
+		ChosenSeed& aSeed = mChosenSeeds[i];
+		if (aSeed.mCrazyDavePicked)
+		{
+			++mSeedsInBank;
+			continue;
+		}
+		GetSeedPositionInChooser(i, aSeed.mX, aSeed.mY);
+		aSeed.mStartX = aSeed.mEndX = aSeed.mX;
+		aSeed.mStartY = aSeed.mEndY = aSeed.mY;
+		aSeed.mTimeStartMotion = aSeed.mTimeEndMotion = 0;
+		aSeed.mSeedState = i == SEED_IMITATER ? SEED_PACKET_HIDDEN : SEED_IN_CHOOSER;
+		aSeed.mSeedIndexInBank = 0;
+		aSeed.mImitaterType = SEED_NONE;
+	}
+
+	bool aSkipped = false;
+	for (const auto& [aType, anImitater] : aLoadout)
+	{
+		ChosenSeed& aSeed = mChosenSeeds[aType];
+		if (aSeed.mCrazyDavePicked)
+			continue;
+		if (!mApp->HasSeedType(aType) || SeedNotAllowedToPick(aType) || SeedNotAllowedDuringTrial(aType) ||
+			(aType == SEED_IMITATER && (!mApp->HasSeedType(anImitater) ||
+				SeedNotAllowedToPick(anImitater) || SeedNotAllowedDuringTrial(anImitater))) ||
+			mSeedsInBank >= mBoard->mSeedBank->mNumPackets)
+		{
+			aSkipped = true;
+			continue;
+		}
+		aSeed.mImitaterType = anImitater;
+		if (aType == SEED_IMITATER)
+		{
+			aSeed.mX = mImitaterButton->mX;
+			aSeed.mY = mImitaterButton->mY;
+			aSeed.mSeedState = SEED_IN_CHOOSER;
+		}
+		ClickedSeedInChooser(aSeed);
+	}
+	RemoveToolTip();
+	UpdateImitaterButton();
+	EnableStartButton(mSeedsInBank == mBoard->mSeedBank->mNumPackets);
+	if (aSkipped)
+		mApp->DoDialog(DIALOG_MESSAGE, true, "Load slots",
+			"Some saved plants could not be loaded: they are locked, disallowed here, or there are fewer free slots.",
+			"[DIALOG_BUTTON_OK]", Dialog::BUTTONS_FOOTER);
+}
+
 void SeedChooserScreen::ButtonDepress(int theId)
 {
 	if (mSeedsInFlight > 0 || mChooseState == CHOOSE_VIEW_LAWN || !mMouseVisible)
@@ -754,6 +830,10 @@ void SeedChooserScreen::ButtonDepress(int theId)
 		mMenuButton->mIsDown = false;
 		UpdateCursor();
 		mApp->DoNewOptions(false);
+	}
+	else if (theId == SeedChooserScreen::SeedChooserScreen_LoadSlots)
+	{
+		LoadSeedSlots();
 	}
 	else if (mApp->GetSeedsAvailable() >= mBoard->mSeedBank->mNumPackets)
 	{
@@ -957,6 +1037,7 @@ void SeedChooserScreen::MouseUp([[maybe_unused]] int x, [[maybe_unused]] int y, 
 		else if (mStartButton->IsMouseOver()) ButtonDepress(SeedChooserScreen::SeedChooserScreen_Start);
 		else if (mAlmanacButton->IsMouseOver()) ButtonDepress(SeedChooserScreen::SeedChooserScreen_Almanac);
 		else if (mStoreButton->IsMouseOver()) ButtonDepress(SeedChooserScreen::SeedChooserScreen_Store);
+		else if (mLoadSlotsButton->IsMouseOver()) ButtonDepress(SeedChooserScreen::SeedChooserScreen_LoadSlots);
 	}
 }
 
@@ -1004,7 +1085,7 @@ void SeedChooserScreen::MouseDown(int x, int y, int theClickCount)
 	{
 		mApp->PlaySample(Sexy::SOUND_GRAVEBUTTON);
 	}
-	else if (mStartButton->IsMouseOver() || mAlmanacButton->IsMouseOver() || mStoreButton->IsMouseOver())
+	else if (mStartButton->IsMouseOver() || mAlmanacButton->IsMouseOver() || mStoreButton->IsMouseOver() || mLoadSlotsButton->IsMouseOver())
 	{
 		mApp->PlaySample(Sexy::SOUND_TAP);
 	}
@@ -1089,12 +1170,15 @@ bool SeedChooserScreen::PickedPlantType(SeedType theSeedType)
 void SeedChooserScreen::CloseSeedChooser()
 {
 	DBG_ASSERT(mBoard->mSeedBank->mNumPackets == mBoard->GetNumSeedsInBank());
+	auto& aLoadout = mApp->mPlayerInfo->mLastSeedLoadout;
+	aLoadout.clear();
 	for (int anIndex = 0; anIndex < mBoard->mSeedBank->mNumPackets; anIndex++)
 	{
 		SeedType aSeedType = FindSeedInBank(anIndex);
 		ChosenSeed& aChosenSeed = mChosenSeeds[aSeedType];
 		SeedPacket& aSeedPacket = mBoard->mSeedBank->mSeedPackets[anIndex];
 		aSeedPacket.SetPacketType(aSeedType, aChosenSeed.mImitaterType);
+		aLoadout.emplace_back(aSeedType, aChosenSeed.mImitaterType);
 		if (aChosenSeed.mRefreshing)
 		{
 			aSeedPacket.mRefreshCounter = aChosenSeed.mRefreshCounter;
@@ -1103,6 +1187,7 @@ void SeedChooserScreen::CloseSeedChooser()
 			aSeedPacket.mActive = false;
 		}
 	}
+	mApp->WriteCurrentUserConfig();
 	mBoard->mCutScene->EndSeedChooser();
 }
 

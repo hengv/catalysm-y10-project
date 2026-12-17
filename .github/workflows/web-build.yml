@@ -45,6 +45,7 @@ jobs:
           python3 tests/check_fog.py
           python3 tests/check_vasebreaker_versus.py
           python3 tests/check_seed_slot_shop.py
+          python3 tests/check_seed_loadout.py
           python3 tests/check_seed_recharge.py
           python3 tests/check_utility_plants_and_jack.py
           python3 tests/check_land_kelp.py

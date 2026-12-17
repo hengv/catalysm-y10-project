@@ -3425,6 +3425,7 @@ void Board::UpdateToolTip(const HitResult* theHitResult)
 		if (mSeedBank->ContainsPoint(mWidgetManager->mLastMouseX, mWidgetManager->mLastMouseY) ||
 			mApp->mSeedChooserScreen->mAlmanacButton->IsMouseOver() ||
 			mApp->mSeedChooserScreen->mStoreButton->IsMouseOver() ||
+			mApp->mSeedChooserScreen->mLoadSlotsButton->IsMouseOver() ||
 			mApp->mSeedChooserScreen->mImitaterButton->IsMouseOver())
 		{
 			mToolTip->mVisible = false;

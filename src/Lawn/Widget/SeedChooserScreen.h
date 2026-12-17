@@ -68,7 +68,8 @@ private:
 		SeedChooserScreen_Almanac = 103,
 		SeedChooserScreen_Menu = 104,
 		SeedChooserScreen_Store = 105,
-		SeedChooserScreen_Imitater = 106
+		SeedChooserScreen_Imitater = 106,
+		SeedChooserScreen_LoadSlots = 107
 	};
 
 public:
@@ -79,6 +80,7 @@ public:
 	std::unique_ptr<GameButton> mAlmanacButton;
 	std::unique_ptr<GameButton> mMenuButton;
 	std::unique_ptr<GameButton> mImitaterButton;
+	std::unique_ptr<GameButton> mLoadSlotsButton;
 	ChosenSeed              mChosenSeeds[NUM_SEED_TYPES];
 	LawnApp*                mApp;
 	Board*                  mBoard;
@@ -116,6 +118,7 @@ public:
 	bool                    CheckSeedUpgrade(SeedType theSeedTypeTo, SeedType theSeedTypeFrom);
 	void                    OnStartButton();
 	void                    PickRandomSeeds();
+	void                    LoadSeedSlots();
 	virtual void            ButtonDepress(int theId);
 	SeedType                SeedHitTest(int x, int y);
 	SeedType                FindSeedInBank(int theIndexInBank);

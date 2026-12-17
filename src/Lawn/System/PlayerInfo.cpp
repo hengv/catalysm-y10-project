@@ -25,6 +25,7 @@
 #include "DataSync.h"
 #include <algorithm>
 #include "PlayerInfo.h"
+#include "../../GameConstants.h"
 #include "../LawnCommon.h"
 #include "../Widget/ChallengeScreen.h"
 #include "../../PvzpLib/PvzpDebug.h"
@@ -180,6 +181,7 @@ void PlayerInfo::SyncDetails(DataSync& theSync)
 			mZombatarData.clear();
 			mZombatarCreatedBefore = 0;
 		}
+		SyncSeedLoadout(theSync);
 		return;
 	}
 
@@ -211,6 +213,51 @@ void PlayerInfo::SyncDetails(DataSync& theSync)
 	uint8_t aZombatarCreatedBefore = mZombatarCreatedBefore ? 1 : 0;
 	theSync.SyncUInt8(aZombatarCreatedBefore);
 	mZombatarCreatedBefore = aZombatarCreatedBefore;
+	SyncSeedLoadout(theSync);
+}
+
+void PlayerInfo::SyncSeedLoadout(DataSync& theSync)
+{
+	if (theSync.GetReader())
+	{
+		mLastSeedLoadout.clear();
+		if (theSync.GetReader()->AtEnd())
+			return;
+	}
+
+	try
+	{
+		uint32_t aCount = static_cast<uint32_t>(mLastSeedLoadout.size());
+		theSync.SyncUInt32(aCount);
+		if (aCount > SEEDBANK_MAX)
+			throw DataReaderException();
+
+		std::vector<std::pair<SeedType, SeedType>> aLoadout;
+		bool aSeen[NUM_SEEDS_IN_CHOOSER] = {};
+		for (uint32_t i = 0; i < aCount; ++i)
+		{
+			SeedType aSeed = SEED_NONE, anImitater = SEED_NONE;
+			if (theSync.GetWriter())
+			{
+				aSeed = mLastSeedLoadout[i].first;
+				anImitater = mLastSeedLoadout[i].second;
+			}
+			theSync.SyncUInt32(aSeed);
+			theSync.SyncUInt32(anImitater);
+			if (aSeed < SEED_PEASHOOTER || aSeed >= NUM_SEEDS_IN_CHOOSER || aSeen[aSeed] ||
+				(aSeed == SEED_IMITATER ?
+					(anImitater < SEED_PEASHOOTER || anImitater >= SEED_GATLINGPEA) : anImitater != SEED_NONE))
+				throw DataReaderException();
+			aSeen[aSeed] = true;
+			aLoadout.emplace_back(aSeed, anImitater);
+		}
+		mLastSeedLoadout = std::move(aLoadout);
+	}
+	catch (DataReaderException&)
+	{
+		PvzpLogLn("Invalid saved seed loadout; clearing the loadout without resetting player progress");
+		mLastSeedLoadout.clear();
+	}
 }
 
 void PlayerInfo::LoadDetails()
@@ -315,6 +362,7 @@ void PlayerInfo::Reset()
 	mZombatarHeadCount = 0;
 	mZombatarData.clear();
 	mZombatarCreatedBefore = 0;
+	mLastSeedLoadout.clear();
 }
 
 void PlayerInfo::AddCoins(int theAmount)
