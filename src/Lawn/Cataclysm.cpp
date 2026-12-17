@@ -234,15 +234,15 @@ Breach BreachForWave(Board& theBoard, int theWave)
     if (!theBoard.IsFlagWave(theWave) && theWave % aCycle != 1)
         return {};
 
-    constexpr int FIRST_BREACH_COLUMN = 4;
-    constexpr int LAST_BREACH_COLUMN = MAX_GRID_SIZE_X - 1;
+    const int aFirstBreachColumn = aWorld.number == 5 ? 5 : 4;
+    const int aLastBreachColumn = aWorld.number == 5 ? 7 : MAX_GRID_SIZE_X - 1;
     std::array<int, MAX_GRID_SIZE_X * MAX_GRID_SIZE_Y> aTiles;
     unsigned int aCount = 0;
     for (int aRow = 0; aRow < MAX_GRID_SIZE_Y; ++aRow)
     {
         if (!theBoard.RowCanHaveZombies(aRow))
             continue;
-        for (int aCol = FIRST_BREACH_COLUMN; aCol <= LAST_BREACH_COLUMN; ++aCol)
+        for (int aCol = aFirstBreachColumn; aCol <= aLastBreachColumn; ++aCol)
         {
             const auto aTile = theBoard.mGridSquareType[aCol][aRow];
             if (aTile != GRIDSQUARE_DIRT && aTile != GRIDSQUARE_NONE)

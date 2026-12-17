@@ -223,6 +223,16 @@ int main() {
         for (int background = BACKGROUND_1_DAY; background <= BACKGROUND_6_BOSS; ++background) {
             board.mBackground = static_cast<BackgroundType>(background);
             assert(Cataclysm::ForBoard(&board).number == std::min(background + 1, 5));
+            if (!app.IsWallnutBowlingLevel() && !app.IsLittleTroubleLevel() &&
+                !app.IsBungeeBlitzLevel() && !app.IsFinalBossLevel()) {
+                for (int seed = 0; seed < 64; ++seed) {
+                    board.mBoardRandSeed = seed;
+                    const auto breach = Cataclysm::BreachForWave(board, 1);
+                    const bool roof = background >= BACKGROUND_5_ROOF;
+                    assert(breach && breach.col >= (roof ? 5 : 4) &&
+                           breach.col <= (roof ? 7 : 8));
+                }
+            }
             const int startingSun[] = {150, 375, 475, 600, 750, 750};
             assert(Cataclysm::ForBoard(&board).startingSun == startingSun[background]);
             board.mSunMoney = 50; board.ApplyStartingSun();

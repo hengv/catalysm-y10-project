@@ -145,11 +145,13 @@ int main() {
         Board board;
         board.app.world = world;
         board.mLevel = world * 10 - 3;
+        const int firstColumn = world == 5 ? 5 : 4;
+        const int lastColumn = world == 5 ? 7 : 8;
         std::array<bool, 9> seen{};
         for (int seed = 0; seed < 1000; ++seed) {
             board.mBoardRandSeed = seed;
             const auto selected = Cataclysm::BreachForWave(board, 1);
-            assert(selected && selected.col >= 4 && selected.col <= 8);
+            assert(selected && selected.col >= firstColumn && selected.col <= lastColumn);
             assert(selected.row >= 0 && selected.row < 5);
             assert(selected.squad == 3 + world);
             assert(selected.leader != ZOMBIE_FOOTBALL);
@@ -161,11 +163,31 @@ int main() {
             assert(drawnWarningX == board.GridToPixelX(selected.col, selected.row));
             assert(drawnWarningY == board.GridToPixelY(selected.col, selected.row) + 10);
         }
-        for (int col = 4; col <= 8; ++col) assert(seen[col]);
+        for (int col = firstColumn; col <= lastColumn; ++col) assert(seen[col]);
         for (int wave = 0; wave < board.mNumWaves; ++wave) {
             const int cycle = world <= 2 ? 3 : 2;
             assert(static_cast<bool>(Cataclysm::BreachForWave(board, wave)) ==
                    (wave > 0 && (board.IsFlagWave(wave) || wave % cycle == 1)));
+        }
+    }
+
+    for (int col = 0; col < MAX_GRID_SIZE_X; ++col) {
+        Board roof;
+        roof.app.world = 5;
+        roof.mLevel = 41;
+        for (auto& column : roof.mGridSquareType)
+            std::fill(std::begin(column), std::end(column), GRIDSQUARE_NONE);
+        roof.mGridSquareType[col][2] = GRIDSQUARE_HIGH_GROUND;
+        const auto selected = Cataclysm::BreachForWave(roof, 1);
+        if (col >= 5 && col <= 7) {
+            assert(selected && selected.col == col && selected.row == 2);
+            roof.TriggerBreachForWave(1);
+            assert(roof.spawned.size() == 8);
+            assert(roof.app.firstParticleX == roof.GridToPixelX(col, 2) + 40);
+        } else {
+            assert(!selected);
+            roof.TriggerBreachForWave(1);
+            assert(roof.spawned.empty() && roof.app.particles == 0);
         }
     }
 
@@ -218,7 +240,7 @@ int main() {
         if (guard == 6) excluded.active.fill(false);
         assert(!Cataclysm::BreachForWave(excluded, 1));
     }
-    std::cout << "Passed: breaches select only columns 5-9 in every world, "
+    std::cout << "Passed: breaches select only columns 6-8 on Roof and 5-9 elsewhere, "
                  "warnings match strikes, column 9 and water are supported, "
                  "plants and original squads behave normally, and no crater "
                  "is created or extended. Timing and exclusions are preserved.\n";
