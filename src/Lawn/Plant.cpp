@@ -2945,6 +2945,10 @@ bool Plant::IsPartOfUpgradableTo(SeedType theUpgradedType)
 
 bool Plant::IsUpgradableTo(SeedType theUpgradedType)
 {
+	if (theUpgradedType == SeedType::SEED_TWINSUNFLOWER && mSeedType == SeedType::SEED_SUNFLOWER)
+	{
+		return true;
+	}
 	if (theUpgradedType == SeedType::SEED_GATLINGPEA && mSeedType == SeedType::SEED_REPEATER)
 	{
 		return true;
@@ -5557,6 +5561,7 @@ int Plant::GetCost(SeedType theSeedType, SeedType theImitaterType)
 			switch (aSeed)
 			{
 			case SEED_GATLINGPEA: aPrerequisiteCost = GetCost(SEED_REPEATER); break;
+			case SEED_TWINSUNFLOWER: aPrerequisiteCost = GetCost(SEED_SUNFLOWER); break;
 			case SEED_GLOOMSHROOM: aPrerequisiteCost = GetCost(SEED_FUMESHROOM); break;
 			case SEED_CATTAIL: aPrerequisiteCost = GetCost(SEED_LILYPAD); break;
 			case SEED_WINTERMELON: aPrerequisiteCost = GetCost(SEED_MELONPULT); break;
@@ -5684,6 +5689,7 @@ bool Plant::IsUpgrade(SeedType theSeedtype)
 {
 	return
 		theSeedtype == SeedType::SEED_GATLINGPEA ||
+		theSeedtype == SeedType::SEED_TWINSUNFLOWER ||
 		theSeedtype == SeedType::SEED_WINTERMELON ||
 		theSeedtype == SeedType::SEED_SPIKEROCK ||
 		theSeedtype == SeedType::SEED_COBCANNON ||

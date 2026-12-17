@@ -233,16 +233,22 @@ int main() {
         App app; Board board{&app}; Plant sunflower{&board,&app}, pot{&board,&app};
         board.mGridSquareType[4][2]=GRIDSQUARE_GRASS;
         sunflower.mSeedType=SEED_SUNFLOWER; pot.mSeedType=SEED_FLOWERPOT;
-        assert(!Plant::IsUpgrade(SEED_TWINSUNFLOWER) && !sunflower.IsUpgradableTo(SEED_TWINSUNFLOWER));
-        assert(board.PlantingRequirementsMet(SEED_TWINSUNFLOWER));
+        assert(Plant::IsUpgrade(SEED_TWINSUNFLOWER) && sunflower.IsUpgradableTo(SEED_TWINSUNFLOWER));
+        assert(!board.PlantingRequirementsMet(SEED_TWINSUNFLOWER));
         assert(!board.PlantingRequirementsMet(SEED_GATLINGPEA));
-        assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_OK);
+        assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_NEEDS_UPGRADE);
         assert(board.CanPlantAt(4,2,SEED_GATLINGPEA)==PLANTING_NEEDS_UPGRADE);
         board.plants.mNormalPlant=&sunflower;
-        assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_NOT_HERE);
+        assert(board.PlantingRequirementsMet(SEED_TWINSUNFLOWER));
+        assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_OK);
+        sunflower.mSeedType=SEED_PEASHOOTER;
+        assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_NEEDS_UPGRADE);
+        sunflower.mSeedType=SEED_SUNFLOWER;
         board.plants.mNormalPlant=nullptr; board.roof=true;
         assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_NEEDS_POT);
         board.plants.mUnderPlant=&pot;
+        assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_NEEDS_UPGRADE);
+        board.plants.mNormalPlant=&sunflower;
         assert(board.CanPlantAt(4,2,SEED_TWINSUNFLOWER)==PLANTING_OK);
     }
     App app; Board board{&app}; Plant kelp{&board, &app};

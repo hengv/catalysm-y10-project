@@ -3734,6 +3734,13 @@ void Board::UpdateToolTip(const HitResult* theHitResult)
 			mToolTip->SetWarningText("[REQUIRES_SPIKEWEED]");
 		}
 	}
+	else if (aUseSeedType == SeedType::SEED_TWINSUNFLOWER)
+	{
+		if (!PlantingRequirementsMet(aUseSeedType))
+		{
+			mToolTip->SetWarningText("[REQUIRES_SUNFLOWER]");
+		}
+	}
 	else if (aUseSeedType == SeedType::SEED_COBCANNON)
 	{
 		if (!PlantingRequirementsMet(aUseSeedType))
@@ -3861,6 +3868,10 @@ void Board::MouseDownWithPlant(int x, int y, int theClickCount)
 
 			case SeedType::SEED_GLOOMSHROOM:
 				DisplayAdvice("[ADVICE_ONLY_ON_FUMESHROOM]", MessageStyle::MESSAGE_STYLE_HINT_FAST, AdviceType::ADVICE_PLANT_ONLY_ON_FUMESHROOM);
+				break;
+
+			case SeedType::SEED_TWINSUNFLOWER:
+				DisplayAdvice("[ADVICE_ONLY_ON_SUNFLOWER]", MessageStyle::MESSAGE_STYLE_HINT_FAST, AdviceType::ADVICE_PLANT_ONLY_ON_SUNFLOWER);
 				break;
 
 			case SeedType::SEED_CATTAIL:
@@ -9850,6 +9861,7 @@ bool Board::PlantingRequirementsMet(SeedType theSeedType)
 	switch (theSeedType)
 	{
 	case SeedType::SEED_GATLINGPEA:			return CountPlantByType(SeedType::SEED_REPEATER);
+	case SeedType::SEED_TWINSUNFLOWER:		return CountPlantByType(SeedType::SEED_SUNFLOWER);
 	case SeedType::SEED_GLOOMSHROOM:		return CountPlantByType(SeedType::SEED_FUMESHROOM);
 	case SeedType::SEED_CATTAIL:			return CountEmptyPotsOrLilies(SeedType::SEED_LILYPAD);
 	case SeedType::SEED_WINTERMELON:		return CountPlantByType(SeedType::SEED_MELONPULT);

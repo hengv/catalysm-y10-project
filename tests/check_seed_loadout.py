@@ -159,11 +159,13 @@ int main() {
         {SEED_WALLNUT,SEED_NONE},{SEED_IMITATER,SEED_CACTUS}};
     Image normal,glow;
     {
-        SeedChooserScreen standalone(&app,&board);
-        standalone.ClickedSeedInChooser(standalone.mChosenSeeds[SEED_TWINSUNFLOWER]);
-        standalone.Finish(); standalone.CheckUpgradeWarnings();
-        assert(standalone.upgradeChecksPassed);
-        assert(standalone.mChosenSeeds[SEED_SUNFLOWER].mSeedState==SEED_IN_CHOOSER);
+        SeedChooserScreen upgrade(&app,&board);
+        upgrade.ClickedSeedInChooser(upgrade.mChosenSeeds[SEED_TWINSUNFLOWER]);
+        upgrade.Finish(); upgrade.CheckUpgradeWarnings();
+        assert(!upgrade.upgradeChecksPassed);
+        upgrade.ClickedSeedInChooser(upgrade.mChosenSeeds[SEED_SUNFLOWER]);
+        upgrade.Finish(); upgrade.CheckUpgradeWarnings();
+        assert(upgrade.upgradeChecksPassed);
     }
     {
         SeedChooserScreen empty(&app,&board); empty.InitButton(&normal,&glow,114,26);

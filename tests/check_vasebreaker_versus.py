@@ -450,6 +450,7 @@ int main() {
         assert(std::any_of(choices.begin(),choices.end(),[](SeedType seed) { return seed!=SEED_COBCANNON && Plant::GetCost(seed)==0; }));
     }
     for(auto [upgrade,base]:std::array{
+        std::pair{SEED_TWINSUNFLOWER,SEED_SUNFLOWER},
         std::pair{SEED_GATLINGPEA,SEED_REPEATER},std::pair{SEED_GLOOMSHROOM,SEED_FUMESHROOM},
         std::pair{SEED_CATTAIL,SEED_LILYPAD},
         std::pair{SEED_WINTERMELON,SEED_MELONPULT},std::pair{SEED_SPIKEROCK,SEED_SPIKEWEED},
@@ -459,8 +460,8 @@ int main() {
     assert(Plant::GetCost(SEED_GATLINGPEA)==525);
     assert(Plant::GetCost(SEED_DOOMSHROOM)==125);
     assert(Plant::GetCost(SEED_IMITATER,SEED_DOOMSHROOM)==125);
-    assert(Plant::GetCost(SEED_TWINSUNFLOWER)==275);
-    assert(Plant::GetCost(SEED_IMITATER,SEED_TWINSUNFLOWER)==275);
+    assert(Plant::GetCost(SEED_TWINSUNFLOWER)==325);
+    assert(Plant::GetCost(SEED_IMITATER,SEED_TWINSUNFLOWER)==325);
     assert(Plant::GetCost(SEED_COBCANNON)==GetPlantDefinition(SEED_COBCANNON).mSeedCost+2*Plant::GetCost(SEED_KERNELPULT));
     economy.app.mGameMode=GAMEMODE_ADVENTURE;
     assert(Plant::GetCost(SEED_DOOMSHROOM)==125);
