@@ -209,10 +209,14 @@ int main() {
     assert(std::abs(DPS(SEED_THREEPEATER) - 30 / 1.43) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "rainbow sun worth 100 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "15 per purple-sun pulse");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 200 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 225 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "12 seconds without stacking");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "first production counts as cycle six");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "without damaging or popping their balloons");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "damage and pop balloons before damaging their riders");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "4.875x vanilla");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_BALLOON), "6.375x vanilla");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_JACK_IN_THE_BOX), "5.625x vanilla");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_GLOOMSHROOM), "50 per fume; 4 / cycle");
     const auto tallnut = Cataclysm::PlantAlmanacDescription(SEED_TALLNUT);
     Has(tallnut, "centered 3x3 area"); Has(tallnut, "Three normal Wall-nuts orbit");
     Has(tallnut, "30 per target; 40 directly ahead");
@@ -272,7 +276,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_SCAREDYSHROOM), "Cowers when a hostile zombie is within 120 pixels");
     assert(std::abs(DPS(SEED_SCAREDYSHROOM) - 10 / 1.43) < 0.06);
     assert(std::abs(DPS(SEED_KERNELPULT) - 25 / 2.93) < 0.06);
-    assert(std::abs(DPS(SEED_GLOOMSHROOM) - 80 / 1.93) < 0.06);
+    assert(std::abs(DPS(SEED_GLOOMSHROOM) - 200 / 1.93) < 0.06);
     assert(std::abs(DPS(SEED_CHOMPER) - 98.22) < 0.06);
     assert(Cataclysm::PlantAlmanacDescription(SEED_SUNFLOWER).find("DPS: ~") == std::string::npos);
     for (int i = 0; i < NUM_ALMANAC_ZOMBIES; ++i) {

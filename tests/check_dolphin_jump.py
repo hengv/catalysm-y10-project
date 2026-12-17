@@ -547,14 +547,14 @@ int main() {
         const float multiplier = variant ? 8.5f : 6.5f;
         for (auto phase : {PHASE_BALLOON_FLYING, PHASE_BALLOON_POPPING, PHASE_BALLOON_WALKING}) {
             balloon.mZombiePhase = phase;
-            assert(Cataclysm::WalkMultiplier(balloon) == multiplier);
+            assert(Cataclysm::WalkMultiplier(balloon) == multiplier * 0.75f);
             assert(Cataclysm::ChewSpeedPercent(balloon) == static_cast<int>(multiplier * 100));
             for (bool opening : {false,true}) for (bool chilled : {false,true}) {
                 balloon.opening = opening; balloon.chilled = chilled;
                 const float slow = (opening ? 0.5f : 1.0f) * (chilled ? 0.5f : 1.0f);
                 balloon.mPosX = 600; balloon.mVelX = 0.5f;
                 balloon.UpdateZombieWalking();
-                assert(std::abs(600 - balloon.mPosX - 0.5f * multiplier * slow) < 0.0001f);
+                assert(std::abs(600 - balloon.mPosX - 0.5f * multiplier * 0.75f * slow) < 0.0001f);
                 int bites = 0;
                 for (balloon.mZombieAge = 1; balloon.mZombieAge <= 4000; ++balloon.mZombieAge)
                     bites += BitesThisTick(balloon);
@@ -571,6 +571,22 @@ int main() {
             balloon.mMindControlled = excluded == 2;
             assert(Cataclysm::ChewSpeedPercent(balloon) == 100);
         }
+    }
+    for (bool variant : {false,true}) for (bool opening : {false,true}) for (bool chilled : {false,true}) {
+        LawnApp app; Board board{&app}; Zombie jack{&app,&board};
+        jack.mZombieType = ZOMBIE_JACK_IN_THE_BOX; jack.mZombiePhase = PHASE_ZOMBIE_NORMAL;
+        jack.golden = variant; jack.opening = opening; jack.chilled = chilled;
+        jack.mPosX = 600; jack.mVelX = 0.5f;
+        const float slow = (opening ? 0.5f : 1.0f) * (chilled ? 0.5f : 1.0f);
+        jack.UpdateZombieWalking();
+        assert(std::abs(600 - jack.mPosX - 0.5f * 7.5f * 0.75f * slow) < 0.0001f);
+        assert(Cataclysm::ChewSpeedPercent(jack) == 100);
+        jack.mFromWave = -1;
+        assert(Cataclysm::WalkMultiplier(jack) == 1.0f);
+        jack.mFromWave = 1; jack.mMindControlled = true;
+        assert(Cataclysm::WalkMultiplier(jack) == 1.0f);
+        jack.mMindControlled = false; board.adventure = false; jack.golden = false;
+        assert(Cataclysm::WalkMultiplier(jack) == 1.0f);
     }
     for (bool bodyOnly : {false,true}) {
         LawnApp app; Board board{&app}; Zombie balloon{&app,&board};

@@ -190,9 +190,13 @@ int main() {
             balloon.mVariant = variant;
             for (auto phase : {PHASE_BALLOON_FLYING, PHASE_BALLOON_POPPING, PHASE_BALLOON_WALKING}) {
                 balloon.mZombiePhase = phase;
-                assert(Cataclysm::WalkMultiplier(balloon) == (variant ? 8.5f : 6.5f));
+                assert(Cataclysm::WalkMultiplier(balloon) == (variant ? 8.5f : 6.5f) * 0.75f);
                 assert(Cataclysm::ChewSpeedPercent(balloon) == (variant ? 850 : 650));
             }
+            Zombie jack{&app, &board}; jack.mZombieType = ZOMBIE_JACK_IN_THE_BOX;
+            jack.mVariant = variant;
+            assert(Cataclysm::WalkMultiplier(jack) == 7.5f * 0.75f);
+            assert(Cataclysm::ChewSpeedPercent(jack) == 100);
         }
         ice.ApplyCataclysmStats(true);
         assert(ice.mBodyHealth == 2000 && Cataclysm::WalkMultiplier(ice) == 8.0f);

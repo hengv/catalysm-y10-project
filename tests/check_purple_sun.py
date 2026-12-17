@@ -12,6 +12,7 @@ source = (root / "src/Lawn/Coin.cpp").read_text()
 save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
 tuning = (root / "src/Lawn/Cataclysm.cpp").read_text()
 plant = (root / "src/Lawn/Plant.cpp").read_text()
+zombie = (root / "src/Lawn/Zombie.cpp").read_text()
 
 
 def block(text, marker):
@@ -39,6 +40,7 @@ harness = r"""
 #include <limits>
 #include <vector>
 constexpr int BOARD_WIDTH = 800, BOARD_HEIGHT = 600;
+bool TestBit(unsigned flags, int bit) { return flags & (1U << bit); }
 struct Rect {
     int mX, mY, mWidth, mHeight;
     bool Intersects(Rect other) const {
@@ -63,13 +65,23 @@ int PvzpAnimateCurve(int, int, int, int, int high, PvzpCurves) { return high; }
 struct Zombie {
     bool mDead = false, mMindControlled = false, dying = false, onBoard = true;
     ZombieType type = ZOMBIE_NORMAL;
+    ZombiePhase mZombiePhase = PHASE_ZOMBIE_NORMAL;
+    int mFlyingHealth = 70, mJustGotShotCounter = 0, pops = 0;
     int x = 400, hits = 0, armor = 1000, health = 1000;
     Rect GetZombieRect() { return {x, 200, 80, 100}; }
     bool IsDeadOrDying() { return dying || mDead; }
     bool IsOnBoard() { return onBoard; }
+    int TakeFlyingDamage(int,unsigned);
+    void LandFlyer(unsigned) {
+        if(mZombiePhase==PHASE_BALLOON_FLYING) {
+            ++pops; mZombiePhase=PHASE_BALLOON_POPPING;
+        }
+    }
     void TakeDamage(int damage, unsigned flags) {
-        assert(flags == (1U << DAMAGE_BYPASSES_BALLOON));
+        assert(flags == 0U);
         ++hits;
+        if(mZombiePhase==PHASE_BALLOON_FLYING || mZombiePhase==PHASE_BALLOON_POPPING)
+            damage=TakeFlyingDamage(damage,flags);
         const int absorbed = std::min(armor, damage);
         armor -= absorbed;
         health -= damage - absorbed;
@@ -163,7 +175,7 @@ struct Plant {
     uint32_t mScaredyPulseStacks = 0;
     int DamageWithScaredyPulse(int) const;
 };
-"""
+""" + block(zombie, "int Zombie::TakeFlyingDamage(")
 harness += "\nnamespace Cataclysm {\n" + block(tuning, "int PlantDamage(") + \
     block(tuning, "int ScaredyPulseDamage(") + "\n}\n" + block(plant, "int Plant::DamageWithScaredyPulse(")
 harness += "\n".join(block(source, marker) for marker in (
@@ -232,7 +244,8 @@ int main() {
         Zombie normal, flying, submerged, underground, dead, dying, friendly, outside, cutscene;
         dead.mDead = true; dying.dying = true; friendly.mMindControlled = true;
         outside.x = 900; cutscene.onBoard = false;
-        flying.type = ZOMBIE_BALLOON; submerged.type = ZOMBIE_SNORKEL; underground.type = ZOMBIE_DIGGER;
+        flying.type = ZOMBIE_BALLOON; flying.mZombiePhase = PHASE_BALLOON_FLYING;
+        submerged.type = ZOMBIE_SNORKEL; underground.type = ZOMBIE_DIGGER;
         board.mZombies = {&normal,&flying,&submerged,&underground,&dead,&dying,&friendly,&outside,&cutscene};
         Coin purple{&app,&board}, diamond{&app,&board};
         purple.mType = COIN_PURPLE_SUN; diamond.mType = COIN_RED_DIAMOND;
@@ -246,9 +259,13 @@ int main() {
             purple.Update();
             const int pulses = tick / 100;
             for (Zombie* target : {&normal,&flying,&submerged,&underground}) {
-                assert(target->hits == pulses && target->armor == 1000 - pulses * (boosted ? 30 : 15));
+                const int damage = pulses * (boosted ? 30 : 15);
+                const int bodyDamage = target==&flying ? std::max(0,damage-70) : damage;
+                assert(target->hits == pulses && target->armor == 1000 - bodyDamage);
                 assert(target->health == 1000);
             }
+            assert(flying.mFlyingHealth==std::max(0,70-pulses*(boosted?30:15)));
+            assert(flying.pops==(pulses*(boosted?30:15)>=70?1:0));
             assert(purple.mDead == (tick == 1000) && purple.collects == 0);
         }
         purple.Update();
@@ -309,7 +326,7 @@ int main() {
     }
     std::cout << "Passed: rainbow suns auto-collect once, support clicks and end-level collection, "
                  "cycle colors, grant 100 sun without damaging zombies, credit the owning versus player, "
-                 "and survive save restoration; purple suns pulse for 15 damage once/second for 10 seconds, honor armor and target eligibility; uncollectable red diamonds double plant damage without stacking for exactly 12 active seconds, pause and resume correctly.\n";
+                 "and survive save restoration; purple suns pulse for 15 damage once/second for 10 seconds, pop 70-HP balloons in five normal or three boosted pulses with overflow and subsequent pulses reaching body armor, honor target eligibility; uncollectable red diamonds double plant damage without stacking for exactly 12 active seconds, pause and resume correctly.\n";
 }
 """
 with tempfile.TemporaryDirectory(prefix="purple-sun-test-") as directory:

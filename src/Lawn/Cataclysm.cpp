@@ -93,8 +93,8 @@ constexpr auto PLANTS = [] {
     aPlants[SEED_MARIGOLD]       = { 50, 1350,  425, 1875};
     aPlants[SEED_MELONPULT]      = {275,  675,  550, 230};
     aPlants[SEED_GATLINGPEA]     = {225, 2850,  625, 135, 5};
-    aPlants[SEED_TWINSUNFLOWER]  = {275, 2800,  550, 1850, 0, "Produces two normal suns and one purple sun per cycle; every third adds rainbow sun, every sixth a red damage diamond. Starts on cycle six."};
-    aPlants[SEED_GLOOMSHROOM]    = {150, 2800,  650, 200, 0, "Each fume hits for 28 damage."};
+    aPlants[SEED_TWINSUNFLOWER]  = {225, 2800,  550, 1850, 0, "Produces two normal suns and one purple sun per cycle; every third adds rainbow sun, every sixth a red damage diamond. Starts on cycle six. Purple suns damage balloons before their riders."};
+    aPlants[SEED_GLOOMSHROOM]    = {150, 2800,  650, 200, 0, "Each fume hits for 50 damage."};
     aPlants[SEED_CATTAIL]        = {200, 2750,  550, 130};
     aPlants[SEED_WINTERMELON]    = {175, 3000,  650, 220};
     aPlants[SEED_GOLD_MAGNET]    = { 50, 2100,  450};
@@ -118,7 +118,7 @@ constexpr Variant VARIANTS[] = {
     {ZOMBIE_DOLPHIN_RIDER, "Golden Dolphin", "Has 1,000 health, moves at 1.5x vanilla speed and bites at 1.2x its normal rate. Its four-tile jump crushes all plants it passes over, including plants on its landing tile.", 255, 225, 124},
     {ZOMBIE_ZAMBONI, "Black Ice", "A dark-blue Zomboni with a Threepeater for its driver's head and 2,000 health. Moves at 8 times vanilla speed and randomly switches to a legal adjacent lane every second, including water lanes. Can spawn and drive in water. After crushing in column 3, dies and releases four regular Screen Door Zombies on adjacent tiles regardless of the level roster. Still lays ice; the Threepeater head is cosmetic.", 64, 105, 190, 200},
     {ZOMBIE_JACK_IN_THE_BOX, "Doom Box", "Doom-shroom head and three lives with orbiting life boxes. The first two plant contacts immediately explode and revive at full health without loot. Lethal hits consume the same lives, finishing the full collapsing death animation before a 155-pixel plant blast and revival. The third contact or lethal hit starts a stationary full-health five-second bomb: kill it again to defuse it, or it finishes collapsing before a centered 5x5 explosion. Lethal instant-use plant hits end all lives and defuse it without a blast. No random-fuse explosions.", 255, 177, 58, 130},
-    {ZOMBIE_BALLOON, "Enraged Balloon", "Moves at 8.5 times vanilla speed before and after landing, and bites at 8.5 times normal rate when grounded. Crushes plants on every tile it flies over. Popping its balloon crushes every plant layer beneath it and leaves a grave, then ends airborne crushing.", 255, 75, 90},
+    {ZOMBIE_BALLOON, "Enraged Balloon", "Moves at 6.375 times vanilla speed before and after landing, and bites at 8.5 times normal rate when grounded. Crushes plants on every tile it flies over. Popping its balloon crushes every plant layer beneath it and leaves a grave, then ends airborne crushing.", 255, 75, 90},
     {ZOMBIE_DIGGER, "Tunnel King", "An ochre Digger tunnels twice as fast. It has 50% more body health and bites twice as hard after climbing out.", 234, 175, 91, 150, 100, 200, 200},
     {ZOMBIE_POGO, "Ricochet", "A mint Pogo Zombie moves 80% faster and has 50% more body health. Tall-nut and Magnet-shroom still counter its pogo stick.", 104, 255, 174, 150, 100, 180},
     {ZOMBIE_LADDER, "Constructor", "Has triple health, 3.5 times walking speed and unlimited ladders. Places ladders while moving and never eats plants. Builds a gravestone on eligible empty land or water every two seconds.", 255, 232, 92},
@@ -191,8 +191,8 @@ const char* ZombieAbility(ZombieType theType)
     case ZOMBIE_SNORKEL: return "Destroys plants as soon as it starts biting them.";
     case ZOMBIE_ZAMBONI: return "Has vanilla 1,350 health and moves at 8 times vanilla speed. Can spawn and drive in water lanes. After its crushing check in column 3, dies and releases four regular Screen Door Zombies above, below, left and right regardless of the level roster. Invalid spawn tiles redirect to valid neighbors. Killing it earlier releases no cargo; no drivers or replacement Zombonis.";
     case ZOMBIE_DOLPHIN_RIDER: return "Has 800 health (1,000 for Golden Dolphins) and is immune only until entering the pool. Moves at 1.5x vanilla speed and eats at 1.2x its normal rate. A full jump travels exactly four tiles (320 pixels) from takeoff and carries every other living zombie forward without changing lanes or multiplying overlapping jumps. Swimming never carries zombies. Clears mowers without triggering them or taking mower damage while airborne. Golden Dolphins also crush plants in their leap's path. Roof Bungee ambush deliveries arrive on foot, vulnerable and permanently unable to jump.";
-    case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 7.5 times vanilla speed with one life. No contact or random-fuse explosions. The first lethal hit finishes the collapsing death animation before exploding and dying permanently, without revival or a countdown bomb.";
-    case ZOMBIE_BALLOON: return "Moves at 6.5 times vanilla speed before and after landing, and bites at 6.5 times normal rate when grounded. Popping its balloon crushes every plant layer beneath it and leaves a grave on that tile. Blover deals normal gust damage, push and slow without blowing it away or popping its balloon.";
+    case ZOMBIE_JACK_IN_THE_BOX: return "Moves at 5.625 times vanilla speed with one life. No contact or random-fuse explosions. The first lethal hit finishes the collapsing death animation before exploding and dying permanently, without revival or a countdown bomb.";
+    case ZOMBIE_BALLOON: return "Moves at 4.875 times vanilla speed before and after landing, and bites at 6.5 times normal rate when grounded. Popping its balloon crushes every plant layer beneath it and leaves a grave on that tile. Blover deals normal gust damage, push and slow without blowing it away or popping its balloon.";
     case ZOMBIE_DIGGER: return "Spawns a Buckethead every 2.5 tiles of underground travel.";
     case ZOMBIE_POGO: return "Moves at 4.5 times vanilla speed. Bounces take 30% of the usual time and crush plants it jumps over. Tall-nut cannot block its jumps or break its pogo stick; Magnet-shroom still removes the stick. Disarmed Pogos eat Tall-nuts normally. Fixed-range jumps are unchanged.";
     case ZOMBIE_BUNGEE: return "Non-ambush Bungees crush their landing tile and leave a grave, including in column 1 and over craters/ladders. Bungees have no variant and drop no zombies immediately; new Bungee graves skip grave ambushes for 15 active seconds after landing. Roof flag ambushes instead send three carrier groups three seconds apart, each 8x the original count: 16 carriers per group in 5-1/5-2, otherwise 24. Their payloads include all 32 non-Zomboss types, including Jalapeno, without landing crushes or graves. Umbrella Leaf blocks both.";
@@ -472,7 +472,12 @@ float WalkMultiplier(const Zombie& theZombie)
         HasZombieAbilities(theZombie.mBoard) && theZombie.mFromWave >= 0 &&
         !theZombie.mMindControlled && theZombie.mZombiePhase != PHASE_ZOMBIE_DYING &&
         (aBase > 1.0f || theZombie.mZombieType == ZOMBIE_FLAG))
-        return aBase + 1.5f;
+    {
+        const float aSpeed = aBase + 1.5f;
+        if (theZombie.mZombieType == ZOMBIE_JACK_IN_THE_BOX || theZombie.mZombieType == ZOMBIE_BALLOON)
+            return aSpeed * 0.75f;
+        return aSpeed;
+    }
     return aBase;
 }
 
@@ -488,7 +493,10 @@ int ChewSpeedPercent(const Zombie& theZombie)
     if (IsRoadrunner(theZombie))
         return 300;
     if (theZombie.mZombieType == ZOMBIE_BALLOON && HasZombieAbilities(theZombie.mBoard))
-        return static_cast<int>(WalkMultiplier(theZombie) * 100.0f);
+    {
+        const float aBase = BaseWalkMultiplier(theZombie);
+        return static_cast<int>((aBase > 1.0f ? aBase + 1.5f : aBase) * 100.0f);
+    }
     if (theZombie.mZombieType == ZOMBIE_IMP && HasZombieAbilities(theZombie.mBoard))
         return 500;
     if (theZombie.mZombieType == ZOMBIE_DOLPHIN_RIDER && HasZombieAbilities(theZombie.mBoard))

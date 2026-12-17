@@ -106,6 +106,7 @@ struct Zombie {
     int mCataclysmJackCountdown = 0, mCataclysmJackDeathAnimation = 0;
     int placementAnims = 0, walkAnims = 0;
     int mShieldHealth = 1500, mShieldMaxHealth = 1500, hits = 0, damage = 0, splashes = 0;
+    unsigned expectedDamageFlags = 1U << DAMAGE_BYPASSES_SHIELD;
     ShieldType mShieldType = SHIELDTYPE_LADDER;
     bool mDead = false, mHasHead = true, mMindControlled = false, mInPool = false;
     bool mIsEating = false, mOnHighGround = false, flying = false, immobilized = false;
@@ -133,7 +134,7 @@ struct Zombie {
     void PoolSplash(bool) { ++splashes; }
     void ApplyChill(bool) {}
     void TakeDamage(int amount, unsigned flags) {
-        assert(flags == (1U << DAMAGE_BYPASSES_SHIELD));
+        assert(flags == expectedDamageFlags);
         ++hits; damage += amount;
     }
 };
@@ -152,8 +153,27 @@ harness += "\nvoid Plant::FireBurst() {\n" + block(
     block(plant, "void Plant::Fire("),
     "if (mSeedType == SeedType::SEED_FUMESHROOM)",
 ) + "\n}\n"
+harness += "\nvoid GloomBurst(Plant& plant) {\n" + block(
+    block(plant, "void Plant::Fire("),
+    "if (mSeedType == SeedType::SEED_GLOOMSHROOM)",
+).replace("mSeedType", "plant.mSeedType").replace("mBoard", "plant.mBoard").replace(
+    "DoRowAreaDamage(", "plant.DoRowAreaDamage("
+) + "\n}\n"
 harness += r"""
 int main() {
+    for (bool enabled : {false,true}) {
+        Board lawn; lawn.abilities=enabled;
+        Plant gloom{&lawn,&lawn.app}; gloom.mSeedType=SEED_GLOOMSHROOM;
+        Zombie target{&lawn,&lawn.app}, flying{&lawn,&lawn.app};
+        target.expectedDamageFlags=1U<<DAMAGE_HITS_SHIELD_AND_BODY;
+        flying.flying=true; flying.mZombieType=ZOMBIE_BALLOON;
+        lawn.mZombies={&target,&flying};
+        for(int pulse=1;pulse<=4;++pulse) {
+            GloomBurst(gloom);
+            assert(target.hits==pulse && target.damage==pulse*(enabled?50:20));
+            assert(flying.hits==0);
+        }
+    }
     {
         Board lawn;
         Plant nut{&lawn,&lawn.app}; nut.mSeedType = SEED_TALLNUT;
