@@ -36,6 +36,7 @@ jobs:
           python3 tests/check_scaredy_caps.py
           python3 tests/check_breaches.py
           python3 tests/check_king_diamond.py
+          python3 tests/check_dancer_rules.py
           python3 tests/check_black_ice_head.py
           python3 tests/check_dolphin_jump.py
           python3 tests/check_almanac.py

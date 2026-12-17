@@ -3287,9 +3287,16 @@ bool Zombie::SummonsGatlingPeaZombies() const
 		Cataclysm::HasZombieAbilities(mBoard) && !Cataclysm::ActiveVariant(*this);
 }
 
+bool Zombie::CanSummonBackupDancers() const
+{
+	return mHasHead && (mFromWave < 0 ||
+		(!Cataclysm::HasZombieAbilities(mBoard) && !Cataclysm::ActiveVariant(*this)) ||
+		mPosX <= mBoard->GridToPixelX(7, mRow));
+}
+
 ZombieID Zombie::SummonBackupDancer(int theRow, int thePosX)
 {
-	if (!mBoard->RowCanHaveZombieType(theRow, ZombieType::ZOMBIE_BACKUP_DANCER))
+	if (!CanSummonBackupDancers() || !mBoard->RowCanHaveZombieType(theRow, ZombieType::ZOMBIE_BACKUP_DANCER))
 		return ZombieID::ZOMBIEID_NULL;
 
 	const bool aKing = Cataclysm::ActiveVariant(*this) != nullptr;
@@ -3336,7 +3343,7 @@ ZombieID Zombie::SummonBackupDancer(int theRow, int thePosX)
 
 void Zombie::SummonBackupDancers()
 {
-	if (!mHasHead)
+	if (!CanSummonBackupDancers())
 		return;
 
 	for (int i = 0; i < NUM_BACKUP_DANCERS; i++)
@@ -3447,12 +3454,13 @@ void Zombie::UpdateZombieDancer()
 
 	const bool aFastSummons = mFromWave >= 0 && (Cataclysm::HasZombieAbilities(mBoard) || Cataclysm::ActiveVariant(*this));
 	const float aSummonRate = SummonsGatlingPeaZombies() ? 1.5f : 1.0f;
+	const bool aCanSummon = CanSummonBackupDancers();
 	if (mSummonCounter > 0)
 	{
 		mSummonCounter--;
 		if (mSummonCounter == 0)
 		{
-			if ((aFastSummons || GetDancerFrame() == 12) && mHasHead && mPosX < 700.0f)
+			if ((aFastSummons || GetDancerFrame() == 12) && aCanSummon && mPosX < 700.0f)
 			{
 				mZombiePhase = ZombiePhase::PHASE_DANCER_SNAPPING_FINGERS_WITH_LIGHT;
 				PlayZombieReanim("anim_point", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 24.0f * aSummonRate);
@@ -3525,7 +3533,7 @@ void Zombie::UpdateZombieDancer()
 			}
 		}
 
-		if (mHasHead && mSummonCounter == 0 && NeedsMoreBackupDancers())
+		if (aCanSummon && mSummonCounter == 0 && NeedsMoreBackupDancers())
 		{
 			mSummonCounter = static_cast<int>((aFastSummons ? 35 : 100) / aSummonRate);
 		}

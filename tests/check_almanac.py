@@ -235,6 +235,8 @@ int main() {
     Has(dolphin, "full jump animation in place without carrying zombies or crushing plants");
     Has(dolphin, "then land in front and approach to eat");
     Has(dolphin, "prevent other Dolphins from pushing riders through in any movement phase");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_DANCER), "summon only from column 8 or closer to the house");
+    Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_DOOR), "No Dancer or King priority");
     auto bungee = Cataclysm::ZombieAlmanacDescription(ZOMBIE_BUNGEE);
     Has(bungee, "Bungees have no variant");
     Has(bungee, "at most 3 regular Bungees per wave");

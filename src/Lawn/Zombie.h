@@ -262,6 +262,7 @@ public:
 	void                            UpdateZombieFalling();
 	void                            UpdateZombieDancer();
 	bool                            SummonsGatlingPeaZombies() const;
+	bool                            CanSummonBackupDancers() const;
 	ZombieID                        SummonBackupDancer(int theRow, int thePosX);
 	void                            SummonBackupDancers();
 	int                             GetDancerFrame();

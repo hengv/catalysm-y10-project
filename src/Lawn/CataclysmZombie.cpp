@@ -544,7 +544,7 @@ void Zombie::TryGrantCataclysmDoor()
         return;
 
     Zombie* aRecipient = nullptr;
-    std::pair<bool, int> aBestPriority{false, 0};
+    int aBestHealth = 0;
     for (auto* aZombie : mBoard->mZombies)
     {
         if (aZombie == this || aZombie->mFromWave < 0 || aZombie->mMindControlled ||
@@ -553,10 +553,9 @@ void Zombie::TryGrantCataclysmDoor()
             continue;
 
         const int aHealth = aZombie->mBodyHealth + aZombie->mShieldHealth + aZombie->mHelmHealth + aZombie->mFlyingHealth;
-        const auto aPriority = std::pair{aZombie->mZombieType == ZOMBIE_DANCER, aHealth};
-        if (aHealth > 0 && aPriority > aBestPriority)
+        if (aHealth > aBestHealth)
         {
-            aBestPriority = aPriority;
+            aBestHealth = aHealth;
             aRecipient = aZombie;
         }
     }
