@@ -1129,7 +1129,7 @@ int SeedPacket::GetBaseInitialRefreshTime() const
 		return 0;
 
 	const SeedType aUseSeedType = mPacketType == SEED_IMITATER && mImitaterType != SEED_NONE ? mImitaterType : mPacketType;
-	if (aUseSeedType == SEED_PLANTERN)
+	if (aUseSeedType == SEED_PLANTERN || aUseSeedType == SEED_TWINSUNFLOWER)
 		return 0;
 	const bool anUpgrade = Plant::IsUpgrade(aUseSeedType);
 	const int aBaseRefreshTime = Plant::GetBaseRefreshTime(mPacketType, mImitaterType);
@@ -1150,6 +1150,14 @@ void SeedPacket::UpdateRechargeAfterLoad()
 	const int aBaseRefreshTime = Plant::GetBaseRefreshTime(mPacketType, mImitaterType);
 	const int aBaseInitialTime = GetBaseInitialRefreshTime();
 	const SeedType aSeed = mPacketType == SEED_IMITATER && mImitaterType != SEED_NONE ? mImitaterType : mPacketType;
+	if (aSeed == SEED_TWINSUNFLOWER && mTimesUsed == 0)
+	{
+		mRefreshTime = 0;
+		mRefreshCounter = 0;
+		mRefreshing = false;
+		mActive = true;
+		return;
+	}
 	// The old Wall-nut recharge and its opening wait were both 12 seconds.
 	const bool aPlantedWallnut = aSeed == SEED_WALLNUT && mTimesUsed > 0 && mRefreshTime == 1200;
 	const bool aPlantedPotatoMine = aSeed == SEED_POTATOMINE && mTimesUsed > 0 &&

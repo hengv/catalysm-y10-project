@@ -214,6 +214,8 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "rainbow sun worth 100 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "15 per purple-sun pulse");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Cost: 275 sun");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Ready immediately at level start");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "Recharge: 50 s");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "no Sunflower prerequisite");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "12 seconds without stacking");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TWINSUNFLOWER), "first production counts as cycle six");
