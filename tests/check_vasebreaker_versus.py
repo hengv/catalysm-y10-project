@@ -457,10 +457,14 @@ int main() {
         assert(Plant::GetCost(upgrade)==GetPlantDefinition(upgrade).mSeedCost+Plant::GetCost(base));
     }
     assert(Plant::GetCost(SEED_GATLINGPEA)==525);
+    assert(Plant::GetCost(SEED_DOOMSHROOM)==125);
+    assert(Plant::GetCost(SEED_IMITATER,SEED_DOOMSHROOM)==125);
     assert(Plant::GetCost(SEED_TWINSUNFLOWER)==275);
     assert(Plant::GetCost(SEED_IMITATER,SEED_TWINSUNFLOWER)==275);
     assert(Plant::GetCost(SEED_COBCANNON)==GetPlantDefinition(SEED_COBCANNON).mSeedCost+2*Plant::GetCost(SEED_KERNELPULT));
     economy.app.mGameMode=GAMEMODE_ADVENTURE;
+    assert(Plant::GetCost(SEED_DOOMSHROOM)==125);
+    assert(Plant::GetCost(SEED_IMITATER,SEED_DOOMSHROOM)==125);
     assert(Plant::GetCost(SEED_TWINSUNFLOWER)==275);
     assert(Plant::GetCost(SEED_IMITATER,SEED_TWINSUNFLOWER)==275);
     assert(Plant::GetCost(SEED_GATLINGPEA)==325 && Plant::GetCost(SEED_COBCANNON)==GetPlantDefinition(SEED_COBCANNON).mSeedCost);

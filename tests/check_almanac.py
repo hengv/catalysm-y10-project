@@ -171,6 +171,7 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_POTATOMINE), "Recharge: 30 s");
     Has(Cataclysm::ZombieAlmanacDescription(ZOMBIE_TRAFFIC_CONE), "Tall-nuts block teleports onto or past them");
     Has(Cataclysm::PlantAlmanacDescription(SEED_TALLNUT), "Health: 12000 HP");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_DOOMSHROOM), "Cost: 125 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "Cost: 250 sun");
     Has(Cataclysm::PlantAlmanacDescription(SEED_SNOWPEA), "pierces one zombie, hitting up to two zombies");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PLANTERN), "Ready immediately at level start");
