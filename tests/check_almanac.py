@@ -226,6 +226,9 @@ int main() {
     Has(dolphin, "every other living zombie");
     Has(dolphin, "exactly four tiles (320 pixels) from takeoff");
     Has(dolphin, "Swimming never carries zombies");
+    Has(dolphin, "planned path or landing tile prevents takeoff");
+    Has(dolphin, "the rider stays grounded and approaches to eat instead");
+    Has(dolphin, "prevent other Dolphins from pushing riders through in any movement phase");
     auto bungee = Cataclysm::ZombieAlmanacDescription(ZOMBIE_BUNGEE);
     Has(bungee, "Bungees have no variant");
     Has(bungee, "at most 3 regular Bungees per wave");

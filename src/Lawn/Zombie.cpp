@@ -2092,18 +2092,23 @@ bool Zombie::IsTanglekelpTarget()
 
 Plant* Zombie::FindDolphinJumpBlocker(float theStartX, float theEndX)
 {
-	if (mZombieType != ZOMBIE_DOLPHIN_RIDER || mZombiePhase != PHASE_DOLPHIN_IN_JUMP ||
-		IsWalkingBackwards() || theEndX > theStartX)
+	if (mZombieType != ZOMBIE_DOLPHIN_RIDER || IsWalkingBackwards() || theEndX > theStartX)
 		return nullptr;
 
 	Plant* aBlocker = nullptr;
 	for (Plant* aPlant : mBoard->mPlants)
 	{
-		if (aPlant->mDead || aPlant->mSquished || aPlant->mRow != mRow ||
+		if (aPlant->mDead || aPlant->mPlantHealth <= 0 || !aPlant->IsInPlay() ||
+			aPlant->mSquished || aPlant->mRow != mRow ||
 			aPlant->mSeedType != SEED_TALLNUT || aPlant->NotOnGround())
 			continue;
 		const float aBlockX = aPlant->mX + 25.0f;
-		if (aBlockX <= theStartX && aBlockX >= theEndX &&
+		const Rect aPlantRect = aPlant->GetPlantRect();
+		const float anAttackLeft = theStartX + mZombieAttackRect.mX;
+		const float anAttackRight = anAttackLeft + mZombieAttackRect.mWidth;
+		const bool aTouching = std::min(anAttackRight, static_cast<float>(aPlantRect.mX + aPlantRect.mWidth)) -
+			std::max(anAttackLeft, static_cast<float>(aPlantRect.mX)) >= 20.0f;
+		if ((aBlockX <= theStartX || aTouching) && aBlockX >= theEndX &&
 			(!aBlocker || aPlant->mX > aBlocker->mX))
 			aBlocker = aPlant;
 	}
@@ -2133,7 +2138,7 @@ void Zombie::CarryZombiesWithDolphin(float theDeltaX)
 			aDeltaX = std::max(aDeltaX, std::min(0.0f, anEndX - aZombie->mPosX));
 		}
 		if (Plant* aBlocker = aZombie->FindDolphinJumpBlocker(aZombie->mPosX, aZombie->mPosX + aDeltaX))
-			aDeltaX = aBlocker->mX + 25.0f - aZombie->mPosX;
+			aDeltaX = std::min(0.0f, aBlocker->mX + 25.0f - aZombie->mPosX);
 		aZombie->mPosX += aDeltaX;
 		aZombie->mX = static_cast<int>(aZombie->mPosX);
 		// Translate absolute flight destinations as well as the current position.
@@ -2174,7 +2179,10 @@ void Zombie::UpdateZombieDolphinRider()
 
 		if (aBodyReanim->mLoopCount > 0)
 		{
+			const float anOldX = mPosX;
 			mPosX -= 70.0f;
+			if (Plant* aBlocker = FindDolphinJumpBlocker(anOldX, mPosX))
+				mPosX = aBlocker->mX + 25.0f;
 			mZombiePhase = ZombiePhase::PHASE_DOLPHIN_RIDING;
 			mInPool = true;
 			mCataclysmDolphinEnteredPool = true;
@@ -2201,6 +2209,26 @@ void Zombie::UpdateZombieDolphinRider()
 			Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_VAULT);
 			if (aPlant)
 			{
+				const bool aLongJump = mFromWave >= 0 &&
+					(Cataclysm::HasZombieAbilities(mBoard) || Cataclysm::ActiveVariant(*this));
+				const float aLanding = mPosX - 4.0f * 80.0f;
+				if (aLongJump)
+				{
+					const int aLandingCol = mBoard->PixelToGridXKeepOnBoard(static_cast<int>(aLanding + 5.0f), mY);
+					// Include the landing tile so Golden Dolphins cannot crush a partially crossed Tall-nut.
+					const float aPathEnd = std::min(aLanding, mBoard->GridToPixelX(aLandingCol, mRow) + 25.0f);
+					if (FindDolphinJumpBlocker(mPosX, aPathEnd))
+					{
+						mCataclysmJumpStart = -1;
+						mCataclysmJumpOffsetX = 0.0f;
+						mZombieAttackRect = Rect(30, 0, 30, 115);
+						mZombieRect = Rect(20, 0, 42, 115);
+						mZombiePhase = PHASE_DOLPHIN_WALKING_IN_POOL;
+						StartWalkAnim(0);
+						return;
+					}
+				}
+
 				mApp->PlayFoley(FoleyType::FOLEY_DOLPHIN_BEFORE_JUMPING);
 				mApp->PlayFoley(FoleyType::FOLEY_PLANT_WATER);
 
@@ -2209,11 +2237,10 @@ void Zombie::UpdateZombieDolphinRider()
 				mCataclysmJumpOffsetX = 0.0f;
 				mPhaseCounter = DOLPHIN_JUMP_TIME;
 				PlayZombieReanim("anim_dolphinjump", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 10.0f);
-				if (mFromWave >= 0 && (Cataclysm::HasZombieAbilities(mBoard) || Cataclysm::ActiveVariant(*this)))
+				if (aLongJump)
 				{
 					mCataclysmJumpStart = aPlant->mPlantCol;
 					mTargetCol = std::max(0, mCataclysmJumpStart - 4);
-					const float aLanding = mPosX - 4.0f * 80.0f;
 					mCataclysmJumpOffsetX = aLanding - (mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f);
 					const auto* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
 					const float aDuration = aBodyReanim->mFrameCount / mOriginalAnimRate * 100.0f;
@@ -2230,14 +2257,23 @@ void Zombie::UpdateZombieDolphinRider()
 
 		bool aJumpEnds = false;
 		bool aCrushPath = false;
-		if (Plant* aPlant = FindDolphinJumpBlocker(mPosX, mPosX))
+		const float aLandingX = mCataclysmJumpStart >= 0 ?
+			std::min(mPosX, mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f + mCataclysmJumpOffsetX) :
+			mPosX - 94.0f;
+		float aPathEnd = mPosX;
+		if (aBodyReanim->mLoopCount > 0)
+		{
+			const int aLandingCol = mBoard->PixelToGridXKeepOnBoard(static_cast<int>(aLandingX + 5.0f), mY);
+			aPathEnd = std::min(aLandingX, mBoard->GridToPixelX(aLandingCol, mRow) + 25.0f);
+		}
+		if (Plant* aPlant = FindDolphinJumpBlocker(mPosX, aPathEnd))
 		{
 			mApp->PlayFoley(FoleyType::FOLEY_BONK);
 			aJumpEnds = true;
 			mApp->AddPvzpParticle(aPlant->mX + 60, aPlant->mY - 20, mRenderOrder + 1, ParticleEffect::PARTICLE_TALL_NUT_BLOCK);
 
 			mZombieHeight = ZombieHeight::HEIGHT_FALLING;
-			mPosX = aPlant->mX + 25.0f;
+			mPosX = std::max(aPlant->mX + 25.0f, aLandingX);
 			mAltitude = 30.0f;
 		}
 		else if (aBodyReanim->ShouldTriggerTimedEvent(0.49f))
@@ -2254,8 +2290,7 @@ void Zombie::UpdateZombieDolphinRider()
 			aJumpEnds = true;
 			if (mCataclysmJumpStart >= 0)
 			{
-				mPosX = std::min(mPosX, mBoard->GridToPixelX(mTargetCol, mRow) - 5.0f +
-					mCataclysmJumpOffsetX);
+				mPosX = aLandingX;
 				aCrushPath = !mMindControlled && mHasHead && Cataclysm::ActiveVariant(*this);
 			}
 			else
@@ -4657,7 +4692,8 @@ void Zombie::UpdateZombieWalking()
 			mPosX -= aSpeed;
 		}
 
-		if (mZombiePhase == PHASE_DOLPHIN_IN_JUMP)
+		if (mZombieType == ZOMBIE_DOLPHIN_RIDER &&
+			(mZombiePhase == PHASE_DOLPHIN_IN_JUMP || Cataclysm::HasZombieAbilities(mBoard)))
 		{
 			// Sweep the whole movement step, including fast or resumed jumps.
 			if (Plant* aBlocker = FindDolphinJumpBlocker(anOldX, mPosX))
