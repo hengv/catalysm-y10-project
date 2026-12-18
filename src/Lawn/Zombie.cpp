@@ -1507,7 +1507,14 @@ void Zombie::BungeeLanding()
 	{
 		aZombie->mZombieHeight = ZombieHeight::HEIGHT_ZOMBIE_NORMAL;
 		const bool aRoofAmbush = mBoard->StageHasRoof() && Cataclysm::HasZombieAbilities(mBoard);
-		if (aRoofAmbush && aZombie->mZombieType == ZOMBIE_DOLPHIN_RIDER)
+		if (aRoofAmbush && aZombie->mZombieType == ZOMBIE_BALLOON)
+		{
+			aZombie->mZombiePhase = PHASE_BALLOON_WALKING;
+			aZombie->mAltitude = 0.0f;
+			aZombie->mFlyingHealth = 0;
+			aZombie->StartWalkAnim(0);
+		}
+		else if (aRoofAmbush && aZombie->mZombieType == ZOMBIE_DOLPHIN_RIDER)
 		{
 			aZombie->mInPool = mBoard->IsPoolSquare(mTargetCol, mRow);
 			aZombie->mCataclysmDolphinEnteredPool = true;

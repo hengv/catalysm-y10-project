@@ -36,8 +36,13 @@ harness = r"""
 #include <optional>
 #include <vector>
 #define PVZP_ASSERT assert
-constexpr int MAX_GRID_SIZE_X = 9, MAX_ZOMBIE_WAVES = 100, FLAG_RAISE_TIME = 100;
-struct Rect { Rect(int,int,int,int) {} };
+constexpr int MAX_GRID_SIZE_X = 9, MAX_ZOMBIE_WAVES = 100, FLAG_RAISE_TIME = 100, WIDE_BOARD_WIDTH = 800;
+struct Rect {
+    int mX;
+    Rect(int x,int,int,int) : mX(x) {}
+};
+bool TestBit(unsigned flags, int bit) { return flags & (1U << bit); }
+struct Reanimation { float mAnimTime = 0; };
 struct BungeeDropGrid {
     struct Cell { int mX, mY, mWeight; } mGridArray[25];
     int mGridArrayCount = 0;
@@ -52,20 +57,25 @@ int Rand(int count) { assert(count == NUM_ZOMBIE_TYPES-1); return nextRoll++ % c
 }
 struct LawnApp {
     GameMode mGameMode = GAMEMODE_ADVENTURE;
+    Reanimation body;
+    Reanimation* ReanimationGet(int) { return &body; }
     bool IsAdventureMode() { return mGameMode == GAMEMODE_ADVENTURE; }
 };
 struct Challenge { void GraveDangerSpawnRandomGrave() { assert(false); } };
 struct Board;
 struct Zombie {
     Board* mBoard;
+    LawnApp app; LawnApp* mApp = &app;
     ZombieType mZombieType = ZOMBIE_NORMAL;
     ZombiePhase mZombiePhase = PHASE_ZOMBIE_NORMAL;
     ZombieHeight mZombieHeight = HEIGHT_ZOMBIE_NORMAL;
     ZombieID mRelatedZombieID = ZOMBIEID_NULL, mFollowerZombieID[3]{};
     int mRow = 0, mTargetCol = -1, mRenderOrder = 0, mX = 880, mY = 0, age = 0;
     float mPosX = 880, mPosY = 0;
+    float mAltitude = 0;
+    int mFlyingHealth = 0, mBodyReanimID = 0, walkAnims = 0;
     Rect mZombieAttackRect{0,0,0,0}, mZombieRect{0,0,0,0};
-    bool mInPool = false, mDead = false, hasVariant = false, mHasHead = true, mMindControlled = false;
+    bool mInPool = false, mDead = false, hasVariant = false, mHasHead = true, mMindControlled = false, mIsEating = false;
     bool mCataclysmDolphinEnteredPool = false;
     bool IsDeadOrDying() { return mDead; }
     bool UpdateCataclysmJackCountdown() { return false; }
@@ -74,7 +84,12 @@ struct Zombie {
     void PlayZombieReanim(const char* name, ReanimLoopType, int, float) {
         assert(mZombieType != ZOMBIE_ZAMBONI || std::string(name) != "anim_idle");
     }
-    void StartWalkAnim(int) {}
+    void StartWalkAnim(int) { ++walkAnims; }
+    bool IsFlying();
+    bool EffectedByDamage(unsigned int);
+    int CataclysmDamageReductionPercent() { return 0; }
+    int GetBobsledPosition() { return 0; }
+    Rect GetZombieRect() { return Rect(static_cast<int>(mPosX),0,42,115); }
     void DieNoLoot() { mDead = true; }
     void BungeeDropZombie(Zombie*,int,int);
     void Release();
@@ -113,6 +128,10 @@ struct Board {
         auto z=std::make_unique<Zombie>(); auto* leader=z.get();
         z->mBoard=this; z->mZombieType=type; z->mRow=row; z->mTargetCol=col;
         z->mPosY=z->GetPosYBasedOnRow(row); z->hasVariant=variant.value_or(true);
+        if(type==ZOMBIE_BALLOON) {
+            z->mZombiePhase=PHASE_BALLOON_FLYING;
+            z->mAltitude=25; z->mFlyingHealth=100;
+        }
         zombies.push_back(std::move(z));
         mZombies.push_back(leader);
         for(unsigned i=1;i<count;++i) {
@@ -153,6 +172,8 @@ harness += "\n".join(block(board, marker) for marker in (
     "bool Board::AreEnemyZombiesOnScreen()",
 ))
 harness += block(zombie, "void Zombie::BungeeDropZombie(")
+harness += block(zombie, "bool Zombie::IsFlying()")
+harness += block(zombie, "bool Zombie::EffectedByDamage(")
 harness += "\nvoid Zombie::Release() { auto* aZombie=mBoard->ZombieTryToGet(mRelatedZombieID);\n" + release + "\n}\n"
 harness += "\nvoid Zombie::Tick() {\n" + guard + "\n++age;\n}\n"
 harness += "\nvoid Board::Schedule() {\n" + flag + "\n}\n"
@@ -260,6 +281,26 @@ int main() {
         assert(dolphin->mInPool==water && dolphin->mCataclysmDolphinEnteredPool);
         assert(dolphin->mZombiePhase==PHASE_ZOMBIE_NORMAL);
     }
+    for(auto mode:{GAMEMODE_ADVENTURE,GAMEMODE_CHALLENGE_BUNGEE_BLITZ,GAMEMODE_SURVIVAL_NORMAL_STAGE_1})
+        for(bool roof:{false,true}) for(bool variant:{false,true}) {
+            Board b; b.roof=roof; b.app.mGameMode=mode;
+            BungeeDropGrid grid; b.SetupBungeeDrop(&grid);
+            assert(b.BungeeDropZombie(&grid,ZOMBIE_BALLOON));
+            auto* balloon=b.zombies[1].get(); balloon->hasVariant=variant;
+            const auto ground=1U << DAMAGES_GROUND;
+            assert(balloon->mZombieHeight==HEIGHT_GETTING_BUNGEE_DROPPED);
+            assert(balloon->IsFlying() && balloon->mFlyingHealth==100);
+            assert(!balloon->EffectedByDamage(ground));
+            b.zombies[0]->Release();
+            const bool grounded=roof && mode!=GAMEMODE_SURVIVAL_NORMAL_STAGE_1;
+            assert(balloon->mZombieHeight==HEIGHT_ZOMBIE_NORMAL && balloon->walkAnims==1);
+            assert(balloon->hasVariant==variant);
+            assert(balloon->mZombiePhase==(grounded?PHASE_BALLOON_WALKING:PHASE_BALLOON_FLYING));
+            assert(balloon->mFlyingHealth==(grounded?0:100));
+            assert(balloon->mAltitude==(grounded?0:25));
+            assert(balloon->IsFlying()==!grounded);
+            assert(balloon->EffectedByDamage(ground)==grounded);
+        }
     for(auto mode:{GAMEMODE_ADVENTURE,GAMEMODE_CHALLENGE_BUNGEE_BLITZ,GAMEMODE_SURVIVAL_NORMAL_STAGE_1})
         for(bool roof:{false,true}) for(auto type:{ZOMBIE_JACK_IN_THE_BOX,ZOMBIE_DANCER,ZOMBIE_DOOR}) {
             Board b; b.roof=roof; b.app.mGameMode=mode;
