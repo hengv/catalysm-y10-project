@@ -35,6 +35,7 @@
 EM_JS(void, WasmStartSoftKeyboard, (), {
 	var input = document.getElementById('pvz-soft-keyboard');
 	if (!input) return;
+	var keyboardButton = document.getElementById('soft-keyboard-btn');
 
 	if (!Module.wasmSoftKeyboardState) {
 		var state = {
@@ -76,6 +77,11 @@ EM_JS(void, WasmStartSoftKeyboard, (), {
 		}
 
 		input.addEventListener('input', syncInputValue);
+		function focusInput() {
+			if (state.active) input.focus({preventScroll: true});
+		}
+		if (keyboardButton) keyboardButton.addEventListener('click', focusInput);
+		if (Module.canvas) Module.canvas.addEventListener('touchend', focusInput, {passive: true});
 		input.addEventListener('keydown', function(event) {
 			if (!state.active) return;
 
@@ -124,8 +130,9 @@ EM_JS(void, WasmStartSoftKeyboard, (), {
 	state.pendingKeys.length = 0;
 	state.lastValue = "";
 	input.value = "";
+	if (keyboardButton) keyboardButton.hidden = false;
 	if (typeof input.focus === 'function') {
-		input.focus();
+		input.focus({preventScroll: true});
 	}
 	if (typeof input.setSelectionRange === 'function') {
 		input.setSelectionRange(0, 0);
@@ -134,6 +141,8 @@ EM_JS(void, WasmStartSoftKeyboard, (), {
 
 EM_JS(void, WasmStopSoftKeyboard, (), {
 	var input = document.getElementById('pvz-soft-keyboard');
+	var keyboardButton = document.getElementById('soft-keyboard-btn');
+	if (keyboardButton) keyboardButton.hidden = true;
 	var state = Module.wasmSoftKeyboardState;
 	if (state) {
 		state.active = false;

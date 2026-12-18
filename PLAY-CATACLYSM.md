@@ -1,5 +1,9 @@
 # Lawn Cataclysm
 
+## Phone name entry
+
+When creating or renaming a player in the browser, tap the name field to open your phone's keyboard. If it does not appear, tap **Keyboard** at the top right while the name field is active, then enter your name and confirm with the in-game **OK** button. Keyboard opening runs directly from your tap, and the text input stays inside the game container for fullscreen use. The Keyboard button disappears when text entry closes. If you have an older build open, reload the current build link without clearing browser saves.
+
 ## 2-Player Vasebreaker
 
 If the game still shows ten cards and INF sun, an older engine is running. Close that game tab and open the current build link with its `?build=` revision; do not clear browser saves. Published builds show their seven-character revision in the browser tab title and load revision-specific JavaScript and WebAssembly files together.

@@ -25,6 +25,7 @@ jobs:
 
       - name: Test gameplay regressions
         run: |
+          node tests/check_soft_keyboard.mjs
           python3 tests/check_night_finale_budget.py
           python3 tests/check_adventure_waves.py
           python3 tests/check_minigame_rules.py
