@@ -59,7 +59,11 @@ struct Reanimation { float mAnimTime = 0, mAnimRate = 0; ReanimLoopType mLoopTyp
     void SetFramesForLayer(const char*) {} void OverrideScale(float, float) {} };
 enum class FoleyType { FOLEY_FLOOP, FOLEY_ZOMBIE_ENTERING_WATER };
 struct PlayerInfo { unsigned mPurchases[80]{}; };
-struct ZenGarden { GardenType mGardenType = GARDEN_MAIN; };
+struct PottedPlant { SeedType mSeedType = SEED_PEASHOOTER; };
+struct ZenGarden {
+    GardenType mGardenType = GARDEN_MAIN;
+    PottedPlant* GetPottedPlantInWheelbarrow() { return nullptr; }
+};
 struct App {
     PlayerInfo profile; PlayerInfo* mPlayerInfo = &profile;
     ZenGarden garden; ZenGarden* mZenGarden = &garden;
@@ -119,6 +123,13 @@ struct Challenge {
 };
 struct Board {
     App* mApp; Challenge challenge; Challenge* mChallenge = &challenge;
+    struct Cursor {
+        CursorType mCursorType = CURSOR_TYPE_PLANT_FROM_BANK;
+        SeedType mType = SEED_TANGLEKELP, mImitaterType = SEED_TANGLEKELP;
+    } cursor;
+    Cursor* mCursorObject = &cursor;
+    bool IsPlantInCursor() { return true; }
+    SeedType GetSeedTypeInCursor();
     GridSquareType mGridSquareType[9][6]{};
     PlantsOnLawn plants;
     std::vector<Zombie*> mZombies;
@@ -190,6 +201,7 @@ bool HasZombieAbilities(const Board* board) { return board->custom; }
 harness += "\nvoid Plant::InitSleep() {\n" + sleep_init + "\n}\n"
 harness += "\nvoid Plant::UpdateSleep() {\n" + sleep_update + "\n}\n"
 harness += "\n".join((
+    block(board, "SeedType Board::GetSeedTypeInCursor()"),
     block(board, "PlantingReason Board::CanPlantAt("),
     block(board, "bool Board::PlantingRequirementsMet("),
     block(board, "bool Board::SeedShouldSleep("),
@@ -310,7 +322,20 @@ int main() {
     assert(!TestBit(board.SeedNotRecommendedForLevel(SEED_TANGLEKELP), NOT_RECOMMENDED_NEEDS_POOL));
     assert(TestBit(board.SeedNotRecommendedForLevel(SEED_LILYPAD), NOT_RECOMMENDED_NEEDS_POOL));
     board.roof = true;
-    assert(board.CanPlantAt(4, 2, SEED_TANGLEKELP) == PLANTING_NEEDS_POT);
+    assert(board.CanPlantAt(4, 2, SEED_TANGLEKELP) == PLANTING_OK);
+    board.cursor.mType = SEED_IMITATER;
+    assert(board.GetSeedTypeInCursor() == SEED_TANGLEKELP);
+    assert(board.CanPlantAt(4, 2, board.GetSeedTypeInCursor()) == PLANTING_OK);
+    assert(board.CanPlantAt(4, 2, SEED_PEASHOOTER) == PLANTING_NEEDS_POT);
+    board.plants.mNormalPlant = &kelp;
+    assert(board.CanPlantAt(4, 2, SEED_TANGLEKELP) == PLANTING_NOT_HERE);
+    board.plants = {};
+    for (bool* hazard : {&board.grave, &board.crater, &board.ice, &board.vase}) {
+        *hazard = true;
+        assert(board.CanPlantAt(4, 2, SEED_TANGLEKELP) != PLANTING_OK);
+        assert(board.CanPlantAt(4, 2, board.GetSeedTypeInCursor()) != PLANTING_OK);
+        *hazard = false;
+    }
     Plant pot{&board, &app}; pot.mSeedType = SEED_FLOWERPOT;
     board.plants.mUnderPlant = &pot;
     assert(board.CanPlantAt(4, 2, SEED_TANGLEKELP) == PLANTING_OK);
@@ -329,7 +354,9 @@ int main() {
     board.plants.mUnderPlant = &pot;
     assert(board.CanPlantAt(4, 2, SEED_TANGLEKELP) == PLANTING_NOT_HERE);
     board.plants = {};
-    for (bool water : {false, true}) {
+    for (int terrain : {0, 1, 2}) {
+        const bool water = terrain == 1;
+        board.roof = terrain == 2;
         board.mGridSquareType[4][2] = water ? GRIDSQUARE_POOL : GRIDSQUARE_GRASS;
         Zombie zombie{&board, &app}; board.mZombies = {&zombie};
         assert(kelp.FindTargetZombie(2, WEAPON_PRIMARY) == &zombie);
@@ -358,6 +385,7 @@ int main() {
         kelp.mStateCountdown = 0; kelp.UpdateTanglekelp();
         assert(kelp.mDead && zombie.kills == 1);
     }
+    board.roof = false;
     for (bool water : {false, true}) {
         for (int count : {1, 2, 3, 5}) {
             std::vector<Zombie> swarm(count, Zombie{&board, &app});

@@ -3008,7 +3008,7 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
 	{
 		return (aNormalPlant || aUnderPlant || aPumpkinPlant || aPlantOnLawn.mScaredySupport) ? PlantingReason::PLANTING_NOT_HERE : PlantingReason::PLANTING_OK;
 	}
-	if (StageHasRoof() && !aHasFlowerPot)
+	if (StageHasRoof() && !aHasFlowerPot && theSeedType != SeedType::SEED_TANGLEKELP)
 	{
 		return PlantingReason::PLANTING_NEEDS_POT;
 	}

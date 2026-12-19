@@ -2001,22 +2001,31 @@ void Zombie::UpdateZombiePolevaulter()
 
 		bool aJumpEnds = false;
 		int aCrushCol = -1;
-		if (aBodyReanim->mAnimTime > 0.6f && aBodyReanim->mAnimTime <= 0.7f)
+		Plant* aBlocker = nullptr;
+		if (aCataclysm && Cataclysm::UsesLongPoleVault(*this))
+		{
+			const float aLandingX = mTargetCol >= 0 ?
+				mBoard->GridToPixelX(mTargetCol, mRow) - 20.0f + mCataclysmJumpOffsetX :
+				mPosX - 150.0f;
+			aBlocker = FindTallnutJumpBlocker(mPosX, aLandingX);
+		}
+		else if (aBodyReanim->mAnimTime > 0.6f && aBodyReanim->mAnimTime <= 0.7f)
 		{
 			Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_VAULT);
-			if (aPlant && aPlant->mSeedType == SeedType::SEED_TALLNUT && !aCataclysm)
-			{
-				mApp->PlayFoley(FoleyType::FOLEY_BONK);
-				aJumpEnds = true;
-				mApp->AddPvzpParticle(aPlant->mX + 60, aPlant->mY - 20, mRenderOrder + 1, ParticleEffect::PARTICLE_TALL_NUT_BLOCK);
-
-				mZombieHeight = ZombieHeight::HEIGHT_FALLING;
-				mPosX = aPlant->mX;
-				mPosY -= 30.0f;
-			}
+			if (aPlant && aPlant->mSeedType == SeedType::SEED_TALLNUT)
+				aBlocker = aPlant;
+		}
+		if (aBlocker)
+		{
+			mApp->PlayFoley(FoleyType::FOLEY_BONK);
+			aJumpEnds = true;
+			mApp->AddPvzpParticle(aBlocker->mX + 60, aBlocker->mY - 20, mRenderOrder + 1, ParticleEffect::PARTICLE_TALL_NUT_BLOCK);
+			mZombieHeight = ZombieHeight::HEIGHT_FALLING;
+			mPosX = aCataclysm ? std::max(mPosX, aBlocker->mX + 25.0f) : aBlocker->mX;
+			mPosY -= 30.0f;
 		}
 
-		if (aBodyReanim->mLoopCount > 0)
+		if (!aJumpEnds && aBodyReanim->mLoopCount > 0)
 		{
 			aJumpEnds = true;
 			mPosX -= 150.0f;
@@ -2098,9 +2107,11 @@ bool Zombie::IsTanglekelpTarget()
 	return false;
 }
 
-Plant* Zombie::FindDolphinJumpBlocker(float theStartX, float theEndX)
+Plant* Zombie::FindTallnutJumpBlocker(float theStartX, float theEndX)
 {
-	if (mZombieType != ZOMBIE_DOLPHIN_RIDER || IsWalkingBackwards() || theEndX > theStartX)
+	if ((mZombieType != ZOMBIE_DOLPHIN_RIDER && mZombieType != ZOMBIE_POLEVAULTER) ||
+		(mZombieType == ZOMBIE_POLEVAULTER && mZombiePhase != PHASE_POLEVAULTER_IN_VAULT) ||
+		IsWalkingBackwards() || theEndX > theStartX)
 		return nullptr;
 
 	Plant* aBlocker = nullptr;
@@ -2146,7 +2157,7 @@ void Zombie::CarryZombiesWithDolphin(float theDeltaX)
 				aZombie->mCataclysmJumpOffsetX;
 			aDeltaX = std::max(aDeltaX, std::min(0.0f, anEndX - aZombie->mPosX));
 		}
-		if (Plant* aBlocker = aZombie->FindDolphinJumpBlocker(aZombie->mPosX, aZombie->mPosX + aDeltaX))
+		if (Plant* aBlocker = aZombie->FindTallnutJumpBlocker(aZombie->mPosX, aZombie->mPosX + aDeltaX))
 			aDeltaX = std::min(0.0f, aBlocker->mX + 25.0f - aZombie->mPosX);
 		aZombie->mPosX += aDeltaX;
 		aZombie->mX = static_cast<int>(aZombie->mPosX);
@@ -2190,7 +2201,7 @@ void Zombie::UpdateZombieDolphinRider()
 		{
 			const float anOldX = mPosX;
 			mPosX -= 70.0f;
-			if (Plant* aBlocker = FindDolphinJumpBlocker(anOldX, mPosX))
+			if (Plant* aBlocker = FindTallnutJumpBlocker(anOldX, mPosX))
 				mPosX = aBlocker->mX + 25.0f;
 			mZombiePhase = ZombiePhase::PHASE_DOLPHIN_RIDING;
 			mInPool = true;
@@ -2227,7 +2238,7 @@ void Zombie::UpdateZombieDolphinRider()
 					const int aLandingCol = mBoard->PixelToGridXKeepOnBoard(static_cast<int>(aLanding + 5.0f), mY);
 					// Include the landing tile so Golden Dolphins cannot crush a partially crossed Tall-nut.
 					const float aPathEnd = std::min(aLanding, mBoard->GridToPixelX(aLandingCol, mRow) + 25.0f);
-					if (Plant* aBlocker = FindDolphinJumpBlocker(mPosX, aPathEnd))
+					if (Plant* aBlocker = FindTallnutJumpBlocker(mPosX, aPathEnd))
 					{
 						mCataclysmDolphinJumpInPlace = true;
 						mPosX = std::max(mPosX, aBlocker->mX + 25.0f);
@@ -2272,7 +2283,7 @@ void Zombie::UpdateZombieDolphinRider()
 			const int aLandingCol = mBoard->PixelToGridXKeepOnBoard(static_cast<int>(aLandingX + 5.0f), mY);
 			aPathEnd = std::min(aLandingX, mBoard->GridToPixelX(aLandingCol, mRow) + 25.0f);
 		}
-		if (Plant* aPlant = mCataclysmDolphinJumpInPlace ? nullptr : FindDolphinJumpBlocker(mPosX, aPathEnd))
+		if (Plant* aPlant = mCataclysmDolphinJumpInPlace ? nullptr : FindTallnutJumpBlocker(mPosX, aPathEnd))
 		{
 			mApp->PlayFoley(FoleyType::FOLEY_BONK);
 			aJumpEnds = true;
@@ -4715,9 +4726,14 @@ void Zombie::UpdateZombieWalking()
 			(mZombiePhase == PHASE_DOLPHIN_IN_JUMP || Cataclysm::HasZombieAbilities(mBoard)))
 		{
 			// Sweep the whole movement step, including fast or resumed jumps.
-			if (Plant* aBlocker = FindDolphinJumpBlocker(anOldX, mPosX))
+			if (Plant* aBlocker = FindTallnutJumpBlocker(anOldX, mPosX))
 				mPosX = aBlocker->mX + 25.0f;
 			CarryZombiesWithDolphin(mPosX - anOldX);
+		}
+		else if (mZombiePhase == PHASE_POLEVAULTER_IN_VAULT && Cataclysm::UsesLongPoleVault(*this))
+		{
+			if (Plant* aBlocker = FindTallnutJumpBlocker(anOldX, mPosX))
+				mPosX = aBlocker->mX + 25.0f;
 		}
 
 		if (mZombieType == ZombieType::ZOMBIE_FOOTBALL && mFromWave != Zombie::ZOMBIE_WAVE_WINNER)
