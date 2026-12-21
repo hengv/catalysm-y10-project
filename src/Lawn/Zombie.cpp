@@ -1430,6 +1430,12 @@ void Zombie::BungeeLiftTarget()
 	Plant* aPlant = mBoard->mPlants.DataArrayTryToGet(static_cast<unsigned int>(mTargetPlantID));
 	if (aPlant == nullptr)
 		return;
+	if (PlantHazard(mBoard).Protect(aPlant))
+	{
+		aPlant->mOnBungeeState = PlantOnBungeeState::NOT_ON_BUNGEE;
+		mTargetPlantID = PlantID::PLANTID_NULL;
+		return;
+	}
 
 #ifdef DO_FIX_BUGS
 	for (Zombie* aZombie : mBoard->mZombies)
@@ -2060,6 +2066,7 @@ void Zombie::UpdateZombiePolevaulter()
 			// Ground the vaulter before crushing the landing tile. A mine can explode during the crush.
 			if (aCrushCol >= 0)
 			{
+				PlantHazard aHazard(mBoard);
 				mY = static_cast<int>(mPosY);
 				const int aRowRadius = Cataclysm::ActiveVariant(*this) ? 1 : 0;
 				for (int aRow = mRow - aRowRadius; aRow <= mRow + aRowRadius; ++aRow)
@@ -2068,7 +2075,8 @@ void Zombie::UpdateZombiePolevaulter()
 						continue;
 					for (Plant* aPlant : mBoard->mPlants)
 					{
-						if (!aPlant->mDead && aPlant->mRow == aRow && aPlant->mPlantCol == aCrushCol)
+						if (!aPlant->mDead && aPlant->mRow == aRow && aPlant->mPlantCol == aCrushCol &&
+							!aHazard.Protect(aPlant))
 							aPlant->Squish();
 					}
 					const int aX = mBoard->GridToPixelX(aCrushCol, aRow) + 40;
@@ -2551,7 +2559,8 @@ void Zombie::UpdateZombieGargantuar()
 				Plant* aPlant = FindPlantTarget(ZombieAttackType::ATTACKTYPE_CHEW);
 				if (aPlant)
 				{
-					if (aPlant->mSeedType == SeedType::SEED_SPIKEROCK)
+					const bool aProtected = PlantHazard(mBoard).Protect(aPlant);
+					if (!aProtected && aPlant->mSeedType == SeedType::SEED_SPIKEROCK)
 					{
 						TakeDamage(Cataclysm::PlantDamage(mBoard, 20), 32U);
 						aPlant->SpikeRockTakeDamage();
@@ -2560,7 +2569,7 @@ void Zombie::UpdateZombieGargantuar()
 							SquishAllInSquare(aPlant->mPlantCol, aPlant->mRow, ZombieAttackType::ATTACKTYPE_CHEW);
 						}
 					}
-					else
+					else if (!aProtected)
 					{
 						SquishAllInSquare(aPlant->mPlantCol, aPlant->mRow, ZombieAttackType::ATTACKTYPE_CHEW);
 					}
@@ -2879,6 +2888,7 @@ void Zombie::UpdateZombieJalapenoHead()
 
 	if (mPhaseCounter == 0)
 	{
+		PlantHazard aHazard(mBoard);
 		mApp->PlayFoley(FoleyType::FOLEY_JALAPENO_IGNITE);
 		mApp->PlayFoley(FoleyType::FOLEY_JUICY);
 		mBoard->DoFwoosh(mRow);
@@ -2896,7 +2906,7 @@ void Zombie::UpdateZombieJalapenoHead()
 				if (aPlant->mDead)
 					continue;
 				//Rect aPlantRect = aPlant->GetPlantRect();
-				if (aPlant->mRow == mRow && !aPlant->NotOnGround())
+				if (aPlant->mRow == mRow && !aPlant->NotOnGround() && !aHazard.Protect(aPlant))
 				{
 					mBoard->mPlantsEaten++;
 					aPlant->mPlantHealth = 0;
@@ -2910,7 +2920,7 @@ void Zombie::UpdateZombieJalapenoHead()
 			if (aPlant->mDead)
 				continue;
 			//Rect aPlantRect = aPlant->GetPlantRect();
-			if (aPlant->mRow == mRow && !aPlant->NotOnGround())
+			if (aPlant->mRow == mRow && !aPlant->NotOnGround() && !aHazard.Protect(aPlant))
 			{
 				mBoard->mPlantsEaten++;
 				aPlant->mPlantHealth = 0;
@@ -7423,6 +7433,8 @@ Zombie* Zombie::FindZombieTarget()
 
 void Zombie::SquishAllInSquare(int theX, int theY, ZombieAttackType theAttackType, bool theIncludeSpikeRock)
 {
+	if (PlantHazard(mBoard).Protect(theX, theY))
+		return;
 	for (Plant* aPlant : mBoard->mPlants)
 	{
 		if (aPlant->mDead || (theIncludeSpikeRock && aPlant->mSquished))
@@ -8091,6 +8103,8 @@ void Zombie::EatPlant(Plant* thePlant)
 
 	const bool aInstantBite = mZombieType == ZOMBIE_SNORKEL && mFromWave >= 0 &&
 		!mMindControlled && Cataclysm::HasZombieAbilities(mBoard);
+	if (aInstantBite && PlantHazard(mBoard).Protect(thePlant))
+		return;
 	if (aInstantBite)
 		thePlant->mPlantHealth = 0;
 	else
@@ -10829,11 +10843,13 @@ void Zombie::BossRVAttack()
 
 void Zombie::BossRVLanding()
 {
+	PlantHazard aHazard(mBoard);
 	for (Plant* aPlant : mBoard->mPlants)
 	{
 		if (aPlant->mDead)
 			continue;
-		if (aPlant->mRow >= mTargetRow && aPlant->mRow <= mTargetRow + 1 && aPlant->mPlantCol >= mTargetCol && aPlant->mPlantCol <= mTargetCol + 2)
+		if (aPlant->mRow >= mTargetRow && aPlant->mRow <= mTargetRow + 1 && aPlant->mPlantCol >= mTargetCol && aPlant->mPlantCol <= mTargetCol + 2 &&
+			!aHazard.Protect(aPlant))
 		{
 			aPlant->Squish();
 		}
@@ -10978,11 +10994,13 @@ bool Zombie::BossCanStompRow(int theRow)
 
 void Zombie::BossStompContact()
 {
+	PlantHazard aHazard(mBoard);
 	for (Plant* aPlant : mBoard->mPlants)
 	{
 		if (aPlant->mDead)
 			continue;
-		if (aPlant->mRow >= mTargetRow && aPlant->mRow <= mTargetRow + 1 && aPlant->mPlantCol >= 5)
+		if (aPlant->mRow >= mTargetRow && aPlant->mRow <= mTargetRow + 1 && aPlant->mPlantCol >= 5 &&
+			!aHazard.Protect(aPlant))
 		{
 			aPlant->Squish();
 		}

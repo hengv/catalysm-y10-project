@@ -2502,6 +2502,11 @@ void Challenge::WhackAZombiePlaceGraves(int theGraveCount)
 	for (int i = 0; i < theGraveCount; i++)
 	{
 		PvzpWeightedGridArray* aPick = PvzpPickFromWeightedGridArray(aPicks, aPickCount);
+		if (PlantHazard(mBoard).Protect(aPick->mX, aPick->mY))
+		{
+			aPick->mWeight = 0;
+			continue;
+		}
 
 		for (Plant* aPlant : mBoard->mPlants)
 		{
@@ -2656,6 +2661,8 @@ bool Challenge::UpdateZombieSpawning()
 
 void Challenge::GraveDangerSpawnGraveAt(int theGridX, int theGridY)
 {
+	if (PlantHazard(mBoard).Protect(theGridX, theGridY))
+		return;
 	for (Plant* aPlant : mBoard->mPlants)
 	{
 		if (aPlant->mDead)

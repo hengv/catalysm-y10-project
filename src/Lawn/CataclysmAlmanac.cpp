@@ -40,7 +40,7 @@ const char* PlantAbilityDescription(SeedType theSeed)
     case SEED_BLOVER: return "Single-use gust blows away all living hostile flying Balloon Zombies, including Enraged Balloons and off-screen arrivals, using their original removal behavior without popping their balloons or creating graves. Mid-pop and grounded Balloons are not blown away. Also pushes every living hostile zombie on the field one tile away from the house, deals 80 damage to each, and applies five seconds of slow, including vehicles and Balloon Zombies. Longer existing slows are preserved. Temporarily clears fog. Plants outside the retreating fog are protected from its 100 damage per second.";
     case SEED_SPLITPEA: return "Fires one pea forward and two backward per cycle. Useful against enemies behind your defenses.";
     case SEED_STARFRUIT: return "Fires five stars in different directions. Each star pierces through one zombie, hitting at most two distinct eligible zombies before expiring. Each target takes two back-to-back hits on first contact: full damage, then 70%. A zombie killed or made ineligible by the first hit takes no second hit. The same star cannot hit that zombie again; defeated or removed targets do not refund piercing. Hit history survives saving/loading. Normal armor and targeting rules apply; terrain still stops stars.";
-    case SEED_PUMPKINSHELL: return "Adds a separate 4,000-health shell around a plant without replacing it. Combat destruction, including crushing, explodes for 1,800 damage in its own tile plus one tile left and right in the same lane. Shoveling and replacement do not explode. The shell can be repaired after buying First Aid.";
+    case SEED_PUMPKINSHELL: return "Adds a separate 5,000-health shell. Instant-removal attacks, including grave replacement, crushing and Gargantuar smashes, deal exactly 2,500 damage directly to Pumpkin instead of removing its tile's plants. Tall-nut cannot absorb this hit. At 2,500 HP or less, only the shell dies; enclosed and support plants survive that entire attack, with no overflow or grave over survivors. Later attacks are separate. Normal numeric damage is unchanged. Combat destruction explodes for 1,800 zombie damage in a 1x3 area without harming plants. Shoveling and replacement do not explode. First Aid can repair the shell.";
     case SEED_MAGNETSHROOM: return "Removes one eligible metal item, then recovers for 15 seconds. Cannot strip every armor or vehicle type.";
     case SEED_CABBAGEPULT: return "Lobs cabbages over obstacles and screen doors. Suitable for roof lanes.";
     case SEED_FLOWERPOT: return "Platform for planting on a roof. Takes its own damage separately from the plant it supports.";
@@ -77,7 +77,7 @@ std::string PlantAlmanacDescription(SeedType theSeed)
     int aHealth = 300;
     if (theSeed == SEED_WALLNUT) aHealth = WALLNUT_MAX_HEALTH;
     else if (theSeed == SEED_TALLNUT) aHealth = TALLNUT_MAX_HEALTH;
-    else if (theSeed == SEED_PUMPKINSHELL) aHealth = 4000;
+    else if (theSeed == SEED_PUMPKINSHELL) aHealth = PUMPKIN_MAX_HEALTH;
     else if (theSeed == SEED_GARLIC) aHealth = 400;
     else if (theSeed == SEED_SPIKEROCK) aHealth = 450;
     if (aTuning && aTuning->health) aHealth = aTuning->health;

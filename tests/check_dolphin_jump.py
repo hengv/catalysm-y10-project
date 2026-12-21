@@ -78,6 +78,10 @@ int GetRectOverlap(Rect a, Rect b) {
 enum class FoleyType { FOLEY_ZOMBIE_ENTERING_WATER, FOLEY_DOLPHIN_BEFORE_JUMPING, FOLEY_PLANT_WATER, FOLEY_BONK, FOLEY_SHIELD_HIT, FOLEY_GRASSSTEP, FOLEY_POLEVAULT };
 constexpr auto FOLEY_SHIELD_HIT = FoleyType::FOLEY_SHIELD_HIT;
 enum ZombieAttackType { ATTACKTYPE_VAULT, ATTACKTYPE_CHEW };
+struct PlantHazard {
+    explicit PlantHazard(void*) {}
+    bool Protect(void*) { return false; }
+};
 struct Plant {
     SeedType mSeedType = SEED_PEASHOOTER;
     int mPlantCol = 6, mX = 520, mY = 280, mRow = 3, mPlantHealth = 12000;

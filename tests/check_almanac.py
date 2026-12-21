@@ -268,6 +268,9 @@ int main() {
     Has(star, "Cost: 125 sun"); Has(star, "Recharge: 7.5 s");
     assert(std::abs(DPS(SEED_STARFRUIT) - 3400 / 143.0) < 0.06);
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "1800 per zombie in a 1x3 blast");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "Health: 5000 HP");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "Tall-nut cannot absorb this hit");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "only the shell dies");
     auto jack = Cataclysm::ZombieAlmanacDescription(ZOMBIE_JACK_IN_THE_BOX);
     Has(jack, "one life"); Has(jack, "permanent death"); Has(jack, "90-pixel plant blast");
     Has(jack, "no orbiting life boxes"); Has(jack, "entire ordinary collapsing death animation");

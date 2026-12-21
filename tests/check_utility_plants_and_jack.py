@@ -9,6 +9,7 @@ board = (root / "src/Lawn/Board.cpp").read_text()
 zombie = (root / "src/Lawn/Zombie.cpp").read_text()
 abilities = (root / "src/Lawn/CataclysmZombie.cpp").read_text()
 save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
+header = (root / "src/Lawn/Plant.h").read_text()
 
 
 def block(text, marker):
@@ -51,6 +52,7 @@ struct Rect { int mX=0,mY=0,mWidth=40,mHeight=80; };
 struct Plant;
 struct Zombie;
 struct Board;
+""" + block(header, "class PlantHazard") + r""";
 struct Reanimation { float mAnimRate=0; int mLoopCount=0; };
 constexpr float PI=3.14159265358979323846f;
 constexpr int IMAGE_REANIM_ZOMBIE_JACKBOX_BOX=1;
@@ -172,12 +174,16 @@ struct Zombie {
 struct Plant {
     Board* mBoard; App* mApp;
     SeedType mSeedType=SEED_PUMPKINSHELL;
+    SeedType mImitaterType=SEED_NONE;
+    int mRecentlyEatenCountdown=0,mEatenFlashCountdown=0;
     int mPlantHealth=4000,mPlantCol=3,mRow=2,mX=320,mY=200,mRenderOrder=0;
     bool mDead=false,mSquished=false,inPlay=true,onBoard=true;
     PlantOnBungeeState mOnBungeeState=NOT_ON_BUNGEE;
     ReanimationID mBodyReanimID=REANIMATIONID_NULL;
     explicit Plant(Board& b):mBoard(&b),mApp(b.mApp) {}
     bool IsInPlay() { return inPlay; }
+    bool IsPumpkinShell() const;
+    bool NotOnGround() { return mDead||mSquished; }
     bool IsOnBoard() { return onBoard; }
     static bool IsFlying(SeedType) { return false; }
     int DamageWithScaredyPulse(int damage) const { return damage; }
@@ -202,6 +208,9 @@ harness += "\n".join(block(abilities, marker) for marker in (
     "void Zombie::ExplodeCataclysmJack(", "bool Zombie::UpdateCataclysmJackCountdown()",
     "void Zombie::DrawCataclysmJackLives(",
 ))
+harness += "\n".join(block(plant, marker) for marker in (
+    "bool Plant::IsPumpkinShell()", "bool PlantHazard::Protect(Plant*", "bool PlantHazard::Protect(int",
+))
 harness += "\n" + block(zombie, "void Zombie::ApplyBloverGust()")
 harness += "\n" + block(zombie, "void Zombie::ApplyStun(")
 harness += "\n" + block(zombie, "bool Zombie::IsImmobilizied()")
@@ -220,7 +229,7 @@ harness += "\nfloat Zombie::VehicleSpeed() { float aSpeed=0,aMultiplier=1; float
 harness += "\n".join(block(plant, marker) for marker in (
     "void Plant::BlowAwayFliers()", "void Plant::ExplodePumpkin()", "void Plant::Die()",
 ))
-harness += "\nvoid Plant::Crush() {\n" + block(block(plant, "void Plant::Squish()"),
+harness += "\nvoid Plant::Crush() {\nif(PlantHazard(mBoard).Protect(this)) return;\n" + block(block(plant, "void Plant::Squish()"),
     "if (mSeedType == SEED_PUMPKINSHELL") + "\n}\n"
 harness += r"""
 struct Reader { std::vector<int> data; size_t pos=0; bool AtEnd() { return pos==data.size(); } };
@@ -355,7 +364,12 @@ int main() {
         Zombie left(b),right(b),outside(b),otherLane(b),immune(b);
         left.mX=220; right.mX=420; outside.mX=460; otherLane.mRow=3; immune.immune=true;
         b.mZombies={&left,&right,&outside,&otherLane,&immune};
-        if(crushed) pumpkin.Crush(); else { pumpkin.mPlantHealth=0; pumpkin.Die(); }
+        b.mPlants={&pumpkin}; pumpkin.mPlantHealth=5000;
+        if(crushed) {
+            pumpkin.Crush();
+            assert(!pumpkin.mDead && pumpkin.mPlantHealth==2500 && left.damage==0);
+            pumpkin.Crush();
+        } else { pumpkin.mPlantHealth=0; pumpkin.Die(); }
         assert(pumpkin.mDead && left.damage==1800 && right.damage==1800);
         assert(outside.damage==0 && otherLane.damage==0 && immune.damage==0);
         pumpkin.Die(); assert(left.hits==1);

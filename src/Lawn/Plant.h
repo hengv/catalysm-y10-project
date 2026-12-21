@@ -23,10 +23,23 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 #include "GameObject.h"
 
 class Projectile;
+class Plant;
+
+class PlantHazard
+{
+	Board* mBoard;
+	std::vector<std::pair<int, int>> mProtectedTiles;
+
+public:
+	explicit PlantHazard(Board* theBoard) : mBoard(theBoard) {}
+	bool Protect(int theCol, int theRow);
+	bool Protect(Plant* thePlant);
+};
 
 constexpr const int MAX_MAGNET_ITEMS = 5;
 
@@ -278,6 +291,7 @@ public:
 	float                   AttackAnimationSpeedMultiplier() const;
 	void                    UpdateAttackAnimationSpeed(uint32_t theRate);
 	void                    ApplyNutHealthBalance();
+	bool                    IsPumpkinShell() const;
 	void                    RollDestroyedWallnut();
 	void                    ExplodePumpkin();
 	void                    Squish();

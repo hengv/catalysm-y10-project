@@ -13,6 +13,9 @@ header = (root / "src/Lawn/Plant.h").read_text()
 zombie = (root / "src/Lawn/Zombie.cpp").read_text()
 board = (root / "src/Lawn/Board.cpp").read_text()
 tuning = (root / "src/Lawn/Cataclysm.cpp").read_text()
+abilities = (root / "src/Lawn/CataclysmZombie.cpp").read_text()
+challenge = (root / "src/Lawn/Challenge.cpp").read_text()
+save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
 instant_bite = zombie.index("\tconst bool aInstantBite = mZombieType == ZOMBIE_SNORKEL")
 bite_damage = zombie[instant_bite:zombie.index("\tthePlant->mRecentlyEatenCountdown", instant_bite)]
 
@@ -38,7 +41,10 @@ harness = r"""
 #include <ranges>
 #include <vector>
 """ + block(header, "enum PlantOnBungeeState :") + ";\n" + block(header, "enum PlantWeapon :") + r""";
-constexpr int MAX_GRID_SIZE_X = 9;
+constexpr int MAX_GRID_SIZE_X = 9, MAX_GRID_SIZE_Y = 6;
+#define PVZP_ASSERT(condition) assert(condition)
+enum ZombieAttackType { ATTACKTYPE_CHEW, ATTACKTYPE_DRIVE_OVER };
+void PvzpTraceWithoutSpamming(const char*) {}
 constexpr float PI = 3.14159265358979323846f;
 struct Rect { int mX, mY, mWidth, mHeight; };
 int GetRectOverlap(Rect a, Rect b) {
@@ -50,6 +56,8 @@ struct Graphics { float mScaleX = 1, mScaleY = 1; };
 struct SeedDraw { float x, y, scaleX, scaleY; };
 struct Board;
 struct LawnApp;
+struct Plant;
+""" + block(header, "class PlantHazard") + r""";
 struct Zombie {
     Board* mBoard=nullptr;
     LawnApp* mApp=nullptr;
@@ -67,6 +75,9 @@ struct Zombie {
     float GetPosYBasedOnRow(int row) { return row*100 + mPosX*0.1f; }
     void StopEating() { ++stoppedEating; }
     void TryEnderTeleport();
+    void SquishAllInSquare(int,int,ZombieAttackType,bool=false);
+    void TestGargSmash(Plant*);
+    bool CrushSquareAndRaiseGrave(int,int,int=0);
     bool EffectedByDamage(unsigned flags) { assert(flags == 127); return damageable; }
     void TakeDamage(int value, unsigned flags) {
         assert(flags == 0);
@@ -92,14 +103,32 @@ struct Board {
     int mLevel = 1;
     bool amplified = false;
     int mMainCounter = 0, mPlantsEaten = 0;
+    struct GridItem {
+        bool mDead=false;
+        int mGridX=4,mGridY=2,mBungeeGraveSpawnCooldown=0;
+        GridItemType mGridItemType=GRIDITEM_LADDER;
+        void GridItemDie() { mDead=true; }
+        void AddGraveStoneParticles() {}
+    };
+    struct Items : std::vector<GridItem*> { bool DataArrayCanFit(int) { return true; } } mGridItems;
+    GridItem grave;
+    bool mEnableGraveStones=false, hasGrave=false;
+    GridItem* GetGraveStoneAt(int,int) { return hasGrave?&grave:nullptr; }
+    GridItem* AddAGraveStone(int,int) { hasGrave=true; return &grave; }
     std::vector<Plant*> mPlants;
     std::vector<Zombie*> mZombies;
     int GridToPixelX(int col, int) { return 80 + col * 80; }
     int PixelToGridX(int x, int) { return x < 80 ? -1 : std::clamp((x - 80) / 80,0,8); }
     void KillAllPlantsInRadius(int,int,int);
 };
+using GridItem = Board::GridItem;
+struct Challenge {
+    Board* mBoard;
+    void GraveDangerSpawnGraveAt(int,int);
+};
 namespace Cataclysm {
 bool IsEnderConehead(const Zombie& z) { return z.ender; }
+int PlantDamage(const Board*,int damage) { return damage; }
 """ + tuning[tuning.index("constexpr World VANILLA"):tuning.index("// Add a seed")] + \
 tuning[tuning.index("constexpr std::array ACTIVE_PLANT_MODS"):tuning.index("constexpr std::array ADVENTURE_VARIANTS")] + \
 block(tuning, "constexpr auto PLANTS") + "();\n" + \
@@ -113,19 +142,24 @@ struct Plant {
     Board* mBoard;
     LawnApp* mApp;
     SeedType mSeedType = SEED_TALLNUT;
+    SeedType mImitaterType = SEED_NONE;
     int mPlantCol = 4, mRow = 2, mPlantHealth = 8000;
     int mPlantMaxHealth = 8000;
     int mLaunchCounter = 0, mRecentlyEatenCountdown = 0, mEatenFlashCountdown = 0, deaths = 0;
     PlantOnBungeeState mOnBungeeState = NOT_ON_BUNGEE;
-    bool mDead = false, mIsAsleep = false, airborne = false, onBoard = true;
+    bool mDead = false, mIsAsleep = false, airborne = false, onBoard = true, mSquished=false;
     explicit Plant(Board* board) : mBoard(board), mApp(board->mApp) { ApplyNutHealthBalance(); }
     void ApplyNutHealthBalance();
+    bool IsPumpkinShell() const;
     static inline std::vector<SeedDraw> draws;
     bool IsOnBoard() { return onBoard; }
     bool IsInPlay() { return onBoard; }
-    bool NotOnGround() { return mDead || airborne; }
+    bool NotOnGround() { return mDead || airborne || mSquished; }
     Rect GetPlantRect() { return {80 + mPlantCol*80,mRow*100,80,100}; }
     void Die() { mDead = true; ++deaths; }
+    bool IsSpiky() { return false; }
+    void SpikeRockTakeDamage() { mPlantHealth-=50; }
+    void Squish();
     int DamageWithScaredyPulse(int damage) const { return damage * (mBoard->amplified ? 2 : 1); }
     static Definition GetPlantDefinition(SeedType type) { assert(type == SEED_PEASHOOTER); return {}; }
     static void DrawSeedType(Graphics* g, SeedType seed, SeedType imitater, DrawVariation variation, float x, float y) {
@@ -139,11 +173,34 @@ struct Plant {
 };
 """
 harness += "\n".join(block(source, marker) for marker in (
+    "bool Plant::IsPumpkinShell()", "bool PlantHazard::Protect(Plant*", "bool PlantHazard::Protect(int",
     "void Plant::ApplyNutHealthBalance()",
     "void Plant::TakeDamage(", "int Plant::GetDamageRangeFlags(", "void Plant::UpdateTallnut(", "void Plant::DrawTallnutOrbit(",
 ))
 harness += "\n" + block(zombie, "void Zombie::TryEnderTeleport()") + "\n"
+harness += "\n" + block(zombie, "void Zombie::SquishAllInSquare(")
+harness += "\n" + block(abilities, "bool Zombie::CrushSquareAndRaiseGrave(")
+harness += "\n" + block(challenge, "void Challenge::GraveDangerSpawnGraveAt(")
+garg = block(zombie, "void Zombie::UpdateZombieGargantuar()")
+garg = garg[garg.index("\t\t\t\t\tconst bool aProtected"):
+            garg.index("\t\t\t\t\tif (!mMindControlled")]
+harness += "\nvoid Zombie::TestGargSmash(Plant* aPlant) {\n" + garg + "\n}\n"
+squish = block(source, "void Plant::Squish()")
+harness += "\n" + squish[:squish.index("\n\tif (mSeedType == SEED_WALLNUT")] + "\n mSquished=true;\n}\n"
 harness += "\n" + block(board, "bool GetCircleRectOverlap(") + "\n" + block(board, "void Board::KillAllPlantsInRadius(")
+health_save = block(save, "static void SyncPlantTailPortable(")
+health_save = health_save[health_save.index("\ttheContext.SyncInt32(thePlant.mPlantHealth)"):
+                          health_save.index("\ttheContext.SyncInt32(thePlant.mSubclass)")]
+harness += r"""
+struct HealthContext {
+    bool reading=false; size_t index=0; std::vector<int> values;
+    void SyncInt32(int& value) {
+        if(reading) value=values.at(index++);
+        else values.push_back(value);
+    }
+};
+void SyncHealth(HealthContext& theContext, Plant& thePlant) {
+""" + health_save + "\n}\n"
 harness += r"""
 void Bite(Plant* thePlant, ZombieType mZombieType) {
     constexpr int DAMAGE_PER_EAT = 4;
@@ -190,10 +247,10 @@ int main() {
         assert(cone.mPosX==500 && cone.stoppedEating==0 && lawn.app.teleportParticles==0);
         teleportRoll=0;
     }
-    for (auto seed : {SEED_TALLNUT,SEED_WALLNUT}) {
+    for (auto seed : {SEED_TALLNUT,SEED_WALLNUT,SEED_PUMPKINSHELL}) {
         Board lawn; Plant saved{&lawn}; saved.mSeedType = seed;
         const int oldMax = seed == SEED_TALLNUT ? 8000 : 4000;
-        const int newMax = seed == SEED_TALLNUT ? 12000 : 6000;
+        const int newMax = seed == SEED_TALLNUT ? 12000 : seed == SEED_PUMPKINSHELL ? 5000 : 6000;
         for (int health : {1,oldMax/2,oldMax}) {
             saved.mDead = false;
             saved.mPlantHealth = health; saved.mPlantMaxHealth = oldMax;
@@ -202,6 +259,86 @@ int main() {
             assert(saved.mPlantMaxHealth == newMax && saved.mPlantHealth == expected);
             saved.TakeDamage(1); saved.ApplyNutHealthBalance();
             assert(saved.mPlantHealth == expected-1 && saved.mPlantMaxHealth == newMax);
+        }
+        for (auto seed : {SEED_PUMPKINSHELL,SEED_IMITATER}) for (int health : {5000,3500,2500,1000,1})
+        for (int path=0;path<8;++path) for (bool shellFirst : {false,true}) {
+            Board lawn; Plant shell{&lawn}, inside{&lawn}, support{&lawn}, guard{&lawn};
+            shell.mSeedType=seed; shell.mImitaterType=SEED_PUMPKINSHELL;
+            shell.mPlantHealth=health; shell.mPlantMaxHealth=5000;
+            inside.mSeedType=SEED_SUNFLOWER; inside.mPlantHealth=300;
+            support.mSeedType=SEED_FLOWERPOT; support.mPlantHealth=300;
+            guard.mPlantCol=3;
+            lawn.mPlants=shellFirst?std::vector<Plant*>{&shell,&inside,&support,&guard}:
+                std::vector<Plant*>{&inside,&support,&shell,&guard};
+            const int guardHealth=guard.mPlantHealth;
+            Zombie attacker; attacker.mBoard=&lawn;
+            Challenge graves{&lawn};
+            auto attack = [&] {
+                if(path==0) attacker.SquishAllInSquare(4,2,ATTACKTYPE_CHEW,true);
+                if(path==1) lawn.KillAllPlantsInRadius(440,250,10);
+                if(path==2) assert(attacker.CrushSquareAndRaiseGrave(4,2,1500));
+                if(path==3) graves.GraveDangerSpawnGraveAt(4,2);
+                if(path==4) inside.Squish();
+                if(path==5) {
+                    PlantHazard hazard(&lawn);
+                    for(Plant* plant:lawn.mPlants)
+                        if(plant->mPlantCol==4 && !hazard.Protect(plant)) plant->Squish();
+                }
+                if(path==6) Bite(&inside,ZOMBIE_SNORKEL);
+                if(path==7) attacker.TestGargSmash(&inside);
+            };
+            attack();
+            assert(shell.mPlantHealth==std::max(0,health-2500));
+            assert(shell.mDead==(health<=2500) && !shell.mSquished);
+            assert(!inside.mDead && !inside.mSquished && inside.mPlantHealth==300);
+            assert(!support.mDead && !support.mSquished && support.mPlantHealth==300);
+            assert(guard.mPlantHealth==guardHealth && !lawn.hasGrave);
+            if(health>2500) {
+                attack();
+                assert(shell.mDead && !inside.mDead && !inside.mSquished && !lawn.hasGrave);
+            }
+            attack(); // A subsequent independent hazard is not blocked by a dead shell.
+            if(path==1 || path==3) assert(inside.mDead);
+            else if(path==6) assert(inside.mPlantHealth==0);
+            else assert(inside.mSquished);
+            if(path==2 || path==3) assert(lawn.hasGrave);
+        }
+        for(auto seed:{SEED_PUMPKINSHELL,SEED_IMITATER}) {
+            Board lawn; Plant shell{&lawn}; shell.mSeedType=seed;
+            shell.mImitaterType=SEED_PUMPKINSHELL;
+            shell.mPlantHealth=2000; shell.mPlantMaxHealth=4000;
+            HealthContext old; SyncHealth(old,shell);
+            Plant resumed{&lawn}; resumed.mSeedType=seed; resumed.mImitaterType=SEED_PUMPKINSHELL;
+            old.reading=true; SyncHealth(old,resumed); resumed.ApplyNutHealthBalance();
+            assert(resumed.mPlantHealth==2500 && resumed.mPlantMaxHealth==5000);
+            resumed.ApplyNutHealthBalance(); assert(resumed.mPlantHealth==2500);
+            lawn.mPlants={&resumed}; assert(PlantHazard(&lawn).Protect(4,2));
+            assert(resumed.mDead && resumed.mPlantHealth==0);
+            shell.mPlantHealth=5000; shell.mPlantMaxHealth=5000;
+            lawn.mPlants={&shell}; assert(PlantHazard(&lawn).Protect(4,2));
+            HealthContext current; SyncHealth(current,shell);
+            resumed.mDead=false; current.reading=true; SyncHealth(current,resumed);
+            resumed.ApplyNutHealthBalance(); lawn.mPlants={&resumed};
+            assert(resumed.mPlantHealth==2500 && resumed.mPlantMaxHealth==5000);
+            assert(PlantHazard(&lawn).Protect(4,2) && resumed.mDead);
+        }
+        for(int state=0;state<6;++state) {
+            Board lawn; Plant shell{&lawn}; shell.mSeedType=SEED_PUMPKINSHELL;
+            shell.mPlantHealth=5000; lawn.mPlants={&shell};
+            if(state==0) shell.mDead=true;
+            if(state==1) shell.mPlantHealth=0;
+            if(state==2) shell.airborne=true;
+            if(state==3) shell.onBoard=false;
+            if(state==4) shell.mSquished=true;
+            if(state==5) lawn.app.mGameMode=GAMEMODE_CHALLENGE_ZEN_GARDEN;
+            assert(!PlantHazard(&lawn).Protect(4,2));
+        }
+        {
+            Board lawn; Plant shell{&lawn},guard{&lawn};
+            shell.mSeedType=SEED_PUMPKINSHELL; shell.mPlantHealth=5000;
+            lawn.mPlants={&shell}; shell.TakeDamage(40); assert(shell.mPlantHealth==4960);
+            lawn.mPlants.push_back(&guard); shell.TakeDamage(40);
+            assert(shell.mPlantHealth==4960 && guard.mPlantHealth==11960);
         }
     }
     {
@@ -228,6 +365,9 @@ int main() {
         assert(protector.mPlantHealth == (active ? 11960 : 8000));
         assert(enemy.damage == (active ? 30 : 0));
         assert(Plant::draws.size() == (active ? 3 : 0));
+        Plant shell{&lawn}; shell.mSeedType=SEED_PUMPKINSHELL; shell.mPlantHealth=5000;
+        lawn.mPlants={&shell}; assert(PlantHazard(&lawn).Protect(4,2)==active);
+        assert(shell.mPlantHealth==(active?2500:5000));
     }
     Plant::draws.clear();
     for (int dr = -2; dr <= 2; ++dr) for (int dc = -2; dc <= 2; ++dc) {
@@ -328,7 +468,7 @@ int main() {
     }
     Plant::draws.clear(); saved.mDead = true; saved.DrawTallnutOrbit(&graphics,7);
     assert(Plant::draws.empty());
-    std::cout << "Passed: same-lane Tall-nuts block Ender teleport paths, contact and stacked shells without interrupting eating or particles; other lanes, plants and inactive barriers do not block; teleport eligibility preserved. Real Adventure/minigame activation and unsupported-mode exclusions; centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; 1.5x vanilla Peashooter DPS throughout the 3x3 including own tile, 2x only directly ahead, amplification, saved cooldown and unchanged 144-tick Wall-nut orbits.\n";
+    std::cout << "Passed: normal/Imitater Pumpkin 5000-HP proportional migration and saved health; exactly one direct 2500 hit per crush, Garg smash, explosion, Snorkel bite or grave event; all tile layers survive even on shell death, no Tall-nut redirection/overflow/grave, later independent hazards work, ordinary numeric hits and supported-mode gates preserved. Same-lane Tall-nuts block Ender teleport paths, contact and stacked shells without interrupting eating or particles; other lanes, plants and inactive barriers do not block; teleport eligibility preserved. Real Adventure/minigame activation and unsupported-mode exclusions; centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; 1.5x vanilla Peashooter DPS throughout the 3x3 including own tile, 2x only directly ahead, amplification, saved cooldown and unchanged 144-tick Wall-nut orbits.\n";
 }
 """
 

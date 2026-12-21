@@ -34,6 +34,10 @@ harness = r"""
 #include <vector>
 constexpr int MAX_GRID_SIZE_X = 9, MAX_GRID_SIZE_Y = 6;
 enum class FoleyType { FOLEY_EXPLOSION };
+struct PlantHazard {
+    explicit PlantHazard(void*) {}
+    bool Protect(void*) { return false; }
+};
 struct Color { Color(int, int, int, int = 255) {} };
 struct Image { int GetWidth() { return 80; } int GetHeight() { return 80; } };
 struct Graphics {

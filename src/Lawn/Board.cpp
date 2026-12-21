@@ -5257,9 +5257,11 @@ void Board::TriggerBreachForWave(int theWave)
 
 	const int aX = GridToPixelX(aBreach.col, aBreach.row);
 	const int aY = GridToPixelY(aBreach.col, aBreach.row);
+	PlantHazard aHazard(this);
 	for (Plant* aPlant : mPlants)
 	{
-		if (!aPlant->mDead && aPlant->mRow == aBreach.row && aPlant->mPlantCol == aBreach.col)
+		if (!aPlant->mDead && aPlant->mRow == aBreach.row && aPlant->mPlantCol == aBreach.col &&
+			!aHazard.Protect(aPlant))
 			aPlant->Squish();
 	}
 
@@ -9517,11 +9519,12 @@ bool GetCircleRectOverlap(int theCircleX, int theCircleY, int theRadius, const R
 
 void Board::KillAllPlantsInRadius(int theX, int theY, int theRadius)
 {
+	PlantHazard aHazard(this);
 	for (Plant* aPlant : mPlants)
 	{
 		if (aPlant->mDead)
 			continue;
-		if (GetCircleRectOverlap(theX, theY, theRadius, aPlant->GetPlantRect()))
+		if (GetCircleRectOverlap(theX, theY, theRadius, aPlant->GetPlantRect()) && !aHazard.Protect(aPlant))
 		{
 			mPlantsEaten++;
 			aPlant->mPlantHealth = 0;

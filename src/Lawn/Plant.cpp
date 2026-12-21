@@ -2478,6 +2478,8 @@ void Plant::Squish()
 {
 	if (NotOnGround())
 		return;
+	if (PlantHazard(mBoard).Protect(this))
+		return;
 
 	if (mSeedType == SEED_WALLNUT && Cataclysm::IsDay(mBoard) && !mApp->IsWallnutBowlingLevel())
 	{
@@ -4834,6 +4836,8 @@ void Plant::ImitaterMorph()
 {
 	Die();
 	Plant* aPlant = mBoard->AddPlant(mPlantCol, mRow, mImitaterType, SeedType::SEED_IMITATER);
+	if (IsPumpkinShell() && Cataclysm::HasZombieAbilities(mBoard))
+		aPlant->mPlantHealth = std::min(aPlant->mPlantHealth, mPlantHealth);
 
 	FilterEffect aFilter = FilterEffect::FILTER_EFFECT_WASHED_OUT;
 	if (mImitaterType == SeedType::SEED_HYPNOSHROOM || mImitaterType == SeedType::SEED_SQUASH || mImitaterType == SeedType::SEED_POTATOMINE ||
@@ -5407,8 +5411,9 @@ int Plant::DistanceToClosestZombie()
 
 void Plant::ApplyNutHealthBalance()
 {
-	const int aMaxHealth = mSeedType == SEED_TALLNUT ? Cataclysm::TALLNUT_MAX_HEALTH : Cataclysm::WALLNUT_MAX_HEALTH;
-	if ((mSeedType != SEED_WALLNUT && mSeedType != SEED_TALLNUT) || mPlantMaxHealth <= 0 || mPlantMaxHealth == aMaxHealth ||
+	const int aMaxHealth = IsPumpkinShell() ? Cataclysm::PUMPKIN_MAX_HEALTH :
+		mSeedType == SEED_TALLNUT ? Cataclysm::TALLNUT_MAX_HEALTH : Cataclysm::WALLNUT_MAX_HEALTH;
+	if ((mSeedType != SEED_WALLNUT && mSeedType != SEED_TALLNUT && !IsPumpkinShell()) || mPlantMaxHealth <= 0 || mPlantMaxHealth == aMaxHealth ||
 		mDead || mPlantHealth <= 0 || !IsInPlay() || Cataclysm::ForBoard(mBoard).number == 0 ||
 		(mSeedType == SEED_WALLNUT && mApp->IsWallnutBowlingLevel()))
 		return;
@@ -5416,6 +5421,41 @@ void Plant::ApplyNutHealthBalance()
 	const int64_t aScaledHealth = static_cast<int64_t>(mPlantHealth) * aMaxHealth / mPlantMaxHealth;
 	mPlantHealth = static_cast<int>(std::clamp<int64_t>(aScaledHealth, 1, aMaxHealth));
 	mPlantMaxHealth = aMaxHealth;
+}
+
+bool Plant::IsPumpkinShell() const
+{
+	return mSeedType == SEED_PUMPKINSHELL || (mSeedType == SEED_IMITATER && mImitaterType == SEED_PUMPKINSHELL);
+}
+
+bool PlantHazard::Protect(Plant* thePlant)
+{
+	return Protect(thePlant->mPlantCol, thePlant->mRow);
+}
+
+bool PlantHazard::Protect(int theCol, int theRow)
+{
+	if (!mBoard || !Cataclysm::HasZombieAbilities(mBoard))
+		return false;
+	const auto aTile = std::pair{theCol, theRow};
+	if (std::find(mProtectedTiles.begin(), mProtectedTiles.end(), aTile) != mProtectedTiles.end())
+		return true;
+	for (Plant* aPlant : mBoard->mPlants)
+	{
+		if (!aPlant->IsPumpkinShell() || aPlant->mDead || aPlant->mPlantHealth <= 0 ||
+			aPlant->mPlantCol != theCol || aPlant->mRow != theRow ||
+			!aPlant->IsInPlay() || aPlant->NotOnGround())
+			continue;
+		// Record protection before death effects can trigger other attacks.
+		mProtectedTiles.push_back(aTile);
+		aPlant->mPlantHealth = std::max(0, aPlant->mPlantHealth - Cataclysm::PUMPKIN_HAZARD_DAMAGE);
+		aPlant->mRecentlyEatenCountdown = 50;
+		aPlant->mEatenFlashCountdown = 25;
+		if (aPlant->mPlantHealth == 0)
+			aPlant->Die();
+		return true;
+	}
+	return false;
 }
 
 void Plant::RollDestroyedWallnut()
@@ -5468,7 +5508,7 @@ void Plant::Die()
 	}
 
 	mDead = true;
-	if (mSeedType == SEED_PUMPKINSHELL && mPlantHealth <= 0 && IsInPlay() &&
+	if (IsPumpkinShell() && mPlantHealth <= 0 && IsInPlay() &&
 		Cataclysm::HasZombieAbilities(mBoard))
 		ExplodePumpkin();
 	if (mPlantHealth <= 0 && mSeedType == SEED_WALLNUT && IsInPlay() &&

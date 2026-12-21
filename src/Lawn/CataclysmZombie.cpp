@@ -129,10 +129,11 @@ void Zombie::ExplodeCataclysmJack(bool theFinalBlast)
         const int aCol = mBoard->PixelToGridXKeepOnBoard(mX + 60, mY);
         const int aLeft = mBoard->GridToPixelX(std::max(0, aCol - 2), mRow);
         const int aRight = mBoard->GridToPixelX(std::min(MAX_GRID_SIZE_X - 1, aCol + 2), mRow) + 80;
+        PlantHazard aHazard(mBoard);
         for (Plant* aPlant : mBoard->mPlants)
         {
             if (!aPlant->mDead && std::abs(aPlant->mRow - mRow) <= 2 &&
-                std::abs(aPlant->mPlantCol - aCol) <= 2)
+                std::abs(aPlant->mPlantCol - aCol) <= 2 && !aHazard.Protect(aPlant))
             {
                 ++mBoard->mPlantsEaten;
                 aPlant->mPlantHealth = 0;
@@ -260,6 +261,8 @@ void Zombie::UpdateCataclysmAbilities()
 bool Zombie::CrushSquareAndRaiseGrave(int theCol, int theRow, int theSpawnCooldown)
 {
     PVZP_ASSERT(theCol >= 0 && theCol < MAX_GRID_SIZE_X && theRow >= 0 && theRow < MAX_GRID_SIZE_Y);
+    if (PlantHazard(mBoard).Protect(theCol, theRow))
+        return true;
     SquishAllInSquare(theCol, theRow, ATTACKTYPE_CHEW, true);
     for (GridItem* aItem : mBoard->mGridItems)
     {

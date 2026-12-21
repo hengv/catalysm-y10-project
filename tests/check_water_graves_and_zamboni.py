@@ -54,6 +54,9 @@ constexpr int MAX_GRID_SIZE_X = 9, MAX_GRID_SIZE_Y = 6;
 constexpr int SOUND_BALLOON_POP = 1;
 bool TestBit(unsigned flags, int bit) { return (flags & (1U << bit)) != 0; }
 enum ZombieAttackType { ATTACKTYPE_CHEW, ATTACKTYPE_DRIVE_OVER };
+struct Board;
+struct Plant;
+""" + block((root / "src/Lawn/Plant.h").read_text(), "class PlantHazard") + r""";
 int choice = 0;
 int Rand(int count) { assert(count > 0); return choice % count; }
 namespace Sexy { int Rand(int count) { return ::Rand(count); } }
@@ -71,6 +74,12 @@ void PvzpTraceWithoutSpamming(const char*) { ++logs; }
 struct Plant {
     bool mDead = false, mSquished = false;
     SeedType mSeedType = SEED_PEASHOOTER;
+    SeedType mImitaterType = SEED_NONE;
+    int mPlantHealth=5000,mRecentlyEatenCountdown=0,mEatenFlashCountdown=0;
+    bool IsInPlay() { return true; }
+    bool NotOnGround() { return mDead||mSquished; }
+    bool IsPumpkinShell() const;
+    void Die() { mDead=true; }
     int mPlantCol = 2, mRow = 2;
     Rect GetPlantRect() { return {mPlantCol * 80 + 10, mRow * 100, 60, 80}; }
     bool IsSpiky() { return false; }
@@ -333,6 +342,10 @@ harness += "\n" + block(zombie, "void Zombie::LandFlyer(")
 harness += "\n" + block(zombie, "int Zombie::TakeFlyingDamage(")
 harness += "\n" + block(board, "void Board::SpawnZombiesFromGraves()")
 harness += "\n" + block(board, "void Board::UpdateGridItems()")
+plant_source = (root / "src/Lawn/Plant.cpp").read_text()
+harness += "\n".join(block(plant_source, marker) for marker in (
+    "bool Plant::IsPumpkinShell()", "bool PlantHazard::Protect(Plant*", "bool PlantHazard::Protect(int",
+))
 harness += r"""
 struct SaveReader {
     bool atEnd = false;
@@ -385,14 +398,14 @@ void MigrateZamboni(Board* theBoard, Zombie* aZombie) {
 }
 
 int main() {
-    for (bool variant : {false,true}) for (int col : {0,4,8})
+    for (bool variant : {false,true}) for (bool shield : {false,true}) for (int col : {0,4,8})
         for (auto terrain : {GRIDSQUARE_GRASS,GRIDSQUARE_POOL,GRIDSQUARE_HIGH_GROUND})
         for (auto obstacle : {GRIDITEM_NONE,GRIDITEM_CRATER,GRIDITEM_LADDER,GRIDITEM_GRAVESTONE}) {
             Board lawn;
             lawn.mGridSquareType[col][2] = terrain;
             if (terrain == GRIDSQUARE_POOL) lawn.mPlantRow[2] = PLANTROW_POOL;
             Plant lower, upper, pumpkin, spikes, neighbor;
-            lower.mSeedType = SEED_FLOWERPOT; pumpkin.mSeedType = SEED_PUMPKINSHELL;
+            lower.mSeedType = SEED_FLOWERPOT; pumpkin.mSeedType = shield?SEED_PUMPKINSHELL:SEED_WALLNUT;
             spikes.mSeedType = SEED_SPIKEROCK;
             for (auto* p : {&lower,&upper,&pumpkin,&spikes}) p->mPlantCol = col;
             neighbor.mPlantCol = col == 8 ? 7 : col + 1;
@@ -406,21 +419,22 @@ int main() {
             balloon.mVariant = variant; balloon.mZombiePhase = PHASE_BALLOON_FLYING;
             balloon.mPosX = col * 80 + 40 - 60;
             balloon.LandFlyer(0U);
-            assert(lower.mDead && upper.mDead && pumpkin.mDead && spikes.mDead && !neighbor.mDead);
-            assert(lawn.mPlantsEaten == 4 && lawn.mEnableGraveStones);
+            assert(lower.mDead==!shield && upper.mDead==!shield && pumpkin.mDead==!shield && spikes.mDead==!shield && !neighbor.mDead);
+            assert(pumpkin.mPlantHealth==(shield?2500:5000) && lawn.mPlantsEaten == (shield?0:4));
             auto* grave = lawn.GetGraveStoneAt(col,2);
-            assert(grave && grave->mBungeeGraveSpawnCooldown == (obstacle == GRIDITEM_GRAVESTONE ? 723 : 0));
+            assert((grave!=nullptr)==(!shield||obstacle==GRIDITEM_GRAVESTONE));
+            if(grave) assert(grave->mBungeeGraveSpawnCooldown==(obstacle==GRIDITEM_GRAVESTONE?723:0));
             assert(lawn.bungeePayloadRises.empty() && lawn.app.pops == 1);
             assert(balloon.mDead == (terrain == GRIDSQUARE_POOL));
             assert(balloon.mZombiePhase == PHASE_BALLOON_POPPING);
             if (terrain != GRIDSQUARE_POOL) assert(balloon.mZombieHeight == HEIGHT_FALLING);
-            if (old) assert(old->mDead == (obstacle != GRIDITEM_GRAVESTONE));
+            if (old) assert(old->mDead == (!shield && obstacle != GRIDITEM_GRAVESTONE));
             Plant replacement; replacement.mPlantCol = col; lawn.mPlants.push_back(&replacement);
             balloon.LandFlyer(0U);
-            assert(!replacement.mDead && lawn.mPlantsEaten == 4 && lawn.app.pops == 1);
+            assert(!replacement.mDead && lawn.mPlantsEaten == (shield?0:4) && lawn.app.pops == 1);
             assert(std::count_if(lawn.mGridItems.begin(),lawn.mGridItems.end(),[](auto* item) {
                 return !item->mDead && item->mGridItemType == GRIDITEM_GRAVESTONE;
-            }) == 1);
+            }) == (!shield||obstacle == GRIDITEM_GRAVESTONE ? 1 : 0));
         }
     {
         Board lawn; Zombie balloon{lawn.mApp,&lawn};
