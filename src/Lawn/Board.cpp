@@ -681,7 +681,7 @@ void Board::PickZombieWaves()
 	{
 		if (mLevel == 7)
 		{
-			mNumWaves = 8;
+			mNumWaves = 18;
 		}
 		else if (mApp->IsWhackAZombieLevel())
 		{
@@ -5929,7 +5929,7 @@ void Board::UpdateProgressMeter()
 		bool aHasFlags = ProgressMeterHasFlags();  // flag waves occupy extra meter length when flags are drawn
 		if (aHasFlags)
 		{
-			aTotalWidth -= 12 * mNumWaves / aNumWavesPerFlag;
+			aTotalWidth -= 12 * (mNumWaves / aNumWavesPerFlag);
 		}
 
 		int aWaveLength = aTotalWidth / (mNumWaves - 1);

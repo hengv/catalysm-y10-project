@@ -11,6 +11,8 @@ root = Path(__file__).resolve().parents[1]
 source = (root / "src/Lawn/Board.cpp").read_text()
 header = (root / "src/Lawn/Challenge.h").read_text()
 tuning = (root / "src/Lawn/Cataclysm.h").read_text()
+save = (root / "src/Lawn/System/SaveGame.cpp").read_text()
+zombie = (root / "src/Lawn/Zombie.cpp").read_text()
 bungee_cap = next(line for line in tuning.splitlines() if "inline constexpr int MAX_BUNGEES_PER_WAVE =" in line)
 
 
@@ -38,6 +40,10 @@ harness = r"""
 #include <vector>
 constexpr int NUM_LEVELS = 50;
 constexpr int MAX_ZOMBIE_WAVES = 100, MAX_ZOMBIE_FOLLOWERS = 4, FLAG_RAISE_TIME = 100;
+constexpr int ZOMBIE_COUNTDOWN_BEFORE_REPICK=100, ZOMBIE_COUNTDOWN_BEFORE_FLAG=500;
+constexpr int ZOMBIE_COUNTDOWN=1000, ZOMBIE_COUNTDOWN_RANGE=100;
+int Rand(int) { return 0; }
+float RandRangeFloat(float low,float) { return low; }
 #define PVZP_ASSERT(condition) assert(condition)
 """ + wave_table + r"""
 struct Zombie {
@@ -81,6 +87,8 @@ struct LawnApp {
     bool IsSurvivalEndless(GameMode) { return false; }
     bool IsSurvivalMode() { return false; }
     bool IsContinuousChallenge() { return false; }
+    bool IsWallnutBowlingLevel() { return false; }
+    bool IsLittleTroubleLevel() { return false; }
 };
 struct Board {
     LawnApp* mApp;
@@ -88,6 +96,8 @@ struct Board {
     int mCurrentWave = 0, mTotalSpawnedWaves = 0;
     int mPendingZombieWave = -1, mPendingZombieIndex = 0, mPendingBobsledZombies = 0;
     int mRiseFromGraveCounter = 0, mFlagRaiseCounter = 0;
+    int mZombieHealthToNextWave=0,mZombieHealthWaveStart=100;
+    int mZombieCountDown=0,mZombieCountDownStart=0;
     int waveGraveCalls = 0, breachCalls = 0;
     Challenge challenge;
     Challenge* mChallenge = &challenge;
@@ -95,6 +105,7 @@ struct Board {
     bool mZombieAllowed[NUM_ZOMBIE_TYPES]{};
     std::deque<Zombie> storage;
     std::vector<Zombie*> mZombies;
+    ZombieType mZombiesInWave[MAX_ZOMBIE_WAVES][4]{};
     void PickZombieWaves();
     ZombieType PickZombieType(int,int,ZombiePicker*);
     int TestBungeeFlag(bool);
@@ -105,6 +116,11 @@ struct Board {
     int GetNumWavesPerFlag();
     bool IsFlagWave(int);
     void SpawnZombieWave();
+    int TestProgressWidth();
+    bool TestSpawningStopped();
+    void TestNextCountdown();
+    bool TestAwardBlocked(bool);
+    bool IsFinalSurvivalStage() { return false; }
     void SpawnAdventureWaveGrave() { ++waveGraveCalls; }
     void SetupBungeeDrop(BungeeDropGrid*) {}
     void BungeeDropZombie(BungeeDropGrid*, ZombieType type) { AddZombie(type, mCurrentWave); }
@@ -136,6 +152,26 @@ harness += block(source, "bool Board::IsFlagWave(int theWaveNumber)")
 harness += "\n" + block(source, "void Board::SpawnZombieWave()")
 harness += "\n" + block(source, "ZombieType Board::PickZombieType(")
 harness += "\n" + block(source, "void ZombiePickerInitForWave(")
+harness += "\n" + block(save, "static int GetSavedWavesPerFlag(")
+progress = block(source, "void Board::UpdateProgressMeter()")
+progress = progress[progress.index("\t\tint aTotalWidth = 150;"):
+                    progress.index("\n\t\tint aWaveLength")]
+harness += "\nint Board::TestProgressWidth() { bool aHasFlags = true;\n"
+harness += progress.replace("bool aHasFlags = ProgressMeterHasFlags();",
+                           "aHasFlags = true;") + "\nreturn aTotalWidth;\n}\n"
+spawning = block(source, "void Board::UpdateZombieSpawning()")
+stop = block(spawning, "if (mCurrentWave == mNumWaves)")
+harness += "\nbool Board::TestSpawningStopped() {\n"
+harness += stop.replace("return;", "return true;") + "\nreturn false;\n}\n"
+countdown = spawning[spawning.index("\t\tif (mCurrentWave == mNumWaves && mApp->IsSurvivalMode())"):
+                     spawning.index("\n\t\tmZombieCountDownStart =")]
+harness += "\nvoid Board::TestNextCountdown() {\n" + countdown + "\n}\n"
+award = block(zombie, "bool Zombie::TrySpawnLevelAward()")
+award = block(award, "else if (mApp->IsContinuousChallenge()")
+harness += "\nbool Board::TestAwardBlocked(bool enemies) {\n"
+harness += award.replace("else if", "if").replace("mBoard->", "").replace(
+    "AreEnemyZombiesOnScreen()", "enemies").replace("return false;", "return true;")
+harness += "\nreturn false;\n}\n"
 harness += r"""
 int Board::TestBungeeFlag(bool aIsFinalWave) {
     bool aIsFlagWave=true; int aWave=9; ZombiePicker aZombiePicker;
@@ -185,18 +221,38 @@ int main() {
         app.first = first;
         Board board{&app};
         board.PickZombieWaves();
-        assert(board.mNumWaves == 8);
+        assert(board.mNumWaves == 18);
         int flags = 0;
         for (int wave = 0; wave < board.mNumWaves; ++wave) {
             flags += board.IsFlagWave(wave);
-            assert(board.IsFlagWave(wave) == (wave == 7));
+            assert(board.IsFlagWave(wave) == (wave == 9));
         }
-        assert(flags == 1 && board.GetNumWavesPerFlag() == 8);
+        assert(flags == 1 && board.GetNumWavesPerFlag() == 10);
+        assert(board.TestProgressWidth() == 138);
+        for (int current=0;current<=18;++current) {
+            board.mCurrentWave=current;
+            assert(board.TestSpawningStopped() == (current==18));
+            assert(board.TestAwardBlocked(false) == (current<18));
+            assert(board.TestAwardBlocked(true));
+            board.TestNextCountdown();
+            assert(board.mZombieCountDown ==
+                   (current==9 ? ZOMBIE_COUNTDOWN_BEFORE_FLAG : ZOMBIE_COUNTDOWN));
+        }
         // Loading reconstructs the cadence from the saved level and wave count.
         Board resumed{&app, board.mLevel, board.mNumWaves, 0};
-        assert(resumed.GetNumWavesPerFlag() == 8 && resumed.IsFlagWave(7));
+        resumed.mZombiesInWave[9][0] = ZOMBIE_FLAG;
+        // Fresh 18-wave saves must not be mistaken for old 9-wave cadences.
+        resumed.mSavedWavesPerFlag = GetSavedWavesPerFlag(resumed);
+        assert(resumed.GetNumWavesPerFlag() == 10 && resumed.IsFlagWave(9));
+        assert(!resumed.IsFlagWave(17));
         Board oldFour{&app,7,4,0};
+        oldFour.mZombiesInWave[3][0] = ZOMBIE_FLAG;
+        oldFour.mSavedWavesPerFlag = GetSavedWavesPerFlag(oldFour);
         assert(oldFour.GetNumWavesPerFlag() == 4 && oldFour.IsFlagWave(3));
+        Board oldEight{&app,7,8,0};
+        oldEight.mZombiesInWave[7][0] = ZOMBIE_FLAG;
+        oldEight.mSavedWavesPerFlag = GetSavedWavesPerFlag(oldEight);
+        assert(oldEight.GetNumWavesPerFlag() == 8 && oldEight.IsFlagWave(7));
         Board legacy{&app, 7, 20, 0};
         assert(legacy.GetNumWavesPerFlag() == 10);
         legacy.mNumWaves = 21;
@@ -229,11 +285,12 @@ int main() {
             app.world = world;
             app.adventure = world > 0;
             app.first = first;
-            Board waves{&app, world <= 1 ? 7 : world * 10 - 3, world == 1 ? 8 : 20};
+            Board waves{&app, world <= 1 ? 7 : world * 10 - 3, world == 1 ? 18 : 20};
             for (int wave = 0; wave < waves.mNumWaves; ++wave) {
                 const int before = waves.mZombies.size();
                 const bool flag = waves.IsFlagWave(wave);
                 const int beforeGraves = waves.challenge.graves;
+                const int beforeFlag = waves.mFlagRaiseCounter;
                 waves.SpawnZombieWave();
                 assert(waves.breachCalls == wave + 1);
                 assert(waves.mZombies.size() == before + waves.planned.size());
@@ -246,14 +303,20 @@ int main() {
                 assert(waves.challenge.graves ==
                        beforeGraves + (flag && world == 2 ? 2 : 0));
                 if (flag) assert(waves.mFlagRaiseCounter == FLAG_RAISE_TIME);
+                else assert(waves.mFlagRaiseCounter == beforeFlag);
                 if (flag && world >= 2) assert(waves.mRiseFromGraveCounter == 240);
+                for (int i=0;i<static_cast<int>(waves.mZombies.size());++i)
+                    assert(waves.mZombies[i]->animUpdates ==
+                           (world > 0 && wave >= waves.GetNumWavesPerFlag()-1 &&
+                            i < waves.GetNumWavesPerFlag()*static_cast<int>(waves.planned.size()) ? 1 : 0));
             }
         }
     }
     std::cout << "Passed: at most three scheduled Bungees per Adventure/minigame wave, "
                  "including flag and fixed Bungee Blitz groups; prior intro spawns count, "
                  "caps reset per wave, other types fill remaining picks, and vanilla rules remain unchanged. "
-                 "Adventure 1-7 has eight waves with one final flag on "
+                 "Adventure 1-7 has eighteen waves with its sole flag on wave ten, "
+                 "eight regular waves afterward and a correctly sized progress meter on "
                  "first play, replay and resume; other level counts and legacy "
                  "saved cadences are unchanged. Scheduled wave spawning, breach "
                  "dispatch, flag and grave hooks remain intact.\n";
