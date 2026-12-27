@@ -99,7 +99,7 @@ struct Board {
     LawnApp app; LawnApp* mApp = &app;
     Challenge challenge; Challenge* mChallenge = &challenge;
     bool roof = true, flag = true, water = false;
-    int mLevel = 41, mCurrentWave = 10, mRiseFromGraveCounter = 0, mFlagRaiseCounter = 0;
+    int mLevel = 41, mCurrentWave = 10, mNumWaves = 20, mRiseFromGraveCounter = 0, mFlagRaiseCounter = 0;
     int mIceTrapCounter = 0, mRoofAmbushCounter = 0, mRoofAmbushDropsRemaining = 0;
     int mPendingZombieWave = -1;
     unsigned capacity = 1000;
