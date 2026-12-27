@@ -157,6 +157,7 @@ public:
 	int32_t                         mRoofAmbushCounter = 0;
 	int32_t                         mRoofAmbushDropsRemaining = 0;
 	std::vector<ZombieType>          mRoofAmbushPayloads;
+	bool                            mAdventureWhackFunMode = false;
 	bool							mPaused;
 	GridSquareType					mGridSquareType[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y];
 	int32_t							mGridCelLook[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y];
@@ -503,6 +504,7 @@ public:
 	bool							ProgressMeterHasFlags();
 	bool					IsLastStandFinalStage();
 	int					GetNumWavesPerFlag();
+	bool                            IsAdventureWhackFunMode() const;
 	int								GetCurrentPlantCost(SeedType theSeedType, SeedType theImitaterType);
 	bool					PlantUsesAcceleratedPricing(SeedType theSeedType);
 	void							FreezeEffectsForCutscene(bool theFreeze);

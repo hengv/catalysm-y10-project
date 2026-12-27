@@ -36,6 +36,8 @@ Regular Adventure seed banks receive 6 slots before 2-3, 7 slots from 2-3 throug
 
 Adventure 2-5 and the standalone Whack-a-Zombie minigame spawn eight times as many zombies in each grave-spawn group, including the final group. Graves can be reused within a group so their count does not cancel the multiplier. Their existing wave timing and random grave-spawn roster remain.
 
+Before a fresh Adventure 2-5 attempt, **Fun Mode?** offers touch-friendly Yes/No choices, including progression, replay/restart and Jump to Level. **No** keeps normal gameplay. **Yes** advances only its spawn scheduler at 5x speed (spawn intervals are one fifth as long, rounded up to a game tick) and releases two independently rolled zombies from the same grave for every normal release, including final groups, on top of the existing 8x group multiplier. Zombie movement and the wave schedule are unchanged. The choice belongs to that attempt and survives saving/continuing without another prompt; older saves default to No. Other Adventure levels and standalone Whack-a-Zombie are unchanged.
+
 Starting at Adventure 2-4, each new wave adds one gravestone on a uniformly random empty legal land or water tile, including wave transitions in Adventure 2-5 and replays. Plants, existing grid items and unavailable lawn rows are excluded. Graves can occupy pool water without a Lily Pad. If no eligible tile remains, that wave adds no grave. These are additional to existing grave mechanics; they do not change wave timing or add waves to levels without scheduled waves. Graves and wave progress persist through saves.
 
 Adventure 3-9 starts with 2,000 sun on new attempts and restarts. Resuming a saved attempt preserves its current sun.

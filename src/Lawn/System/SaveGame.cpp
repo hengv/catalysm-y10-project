@@ -1806,6 +1806,7 @@ enum BoardBaseFieldId : uint32_t
 	BOARD_FIELD_EXTRA_ZOMBIES_IN_WAVE,
 	BOARD_FIELD_PENDING_ZOMBIES,
 	BOARD_FIELD_ROOF_AMBUSH,
+	BOARD_FIELD_ADVENTURE_WHACK_FUN_MODE,
 	BOARD_FIELD_COUNT
 };
 
@@ -1967,6 +1968,7 @@ static constexpr BoardBaseFieldEntry gBoardBaseFields[] = {
 				c.mFailed = true;
 		}
 	} },
+	{ BOARD_FIELD_ADVENTURE_WHACK_FUN_MODE, [](PortableSaveContext& c, Board* theBoard){ c.SyncBool(theBoard->mAdventureWhackFunMode); } },
 };
 
 // The enum is contiguous starting at 1: the table must cover every id, in id order, so readers can index it directly.

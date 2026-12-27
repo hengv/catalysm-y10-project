@@ -590,6 +590,11 @@ void Board::AddGraveStones(int theGridX, int theCount, MTRand& theLevelRNG)
 	}
 }
 
+bool Board::IsAdventureWhackFunMode() const
+{
+	return mAdventureWhackFunMode && mApp->IsAdventureMode() && mLevel == 15;
+}
+
 int Board::GetNumWavesPerFlag()
 {
 	if (mSavedWavesPerFlag > 0)

@@ -151,6 +151,7 @@ public:
 	void                    DrawSlotMachine(Graphics* g);
 	int                    UpdateToolTip(int theX, int theY, const HitResult* theHitResult);
 	void                    WhackAZombieSpawning();
+	void                    WhackAZombieSpawningTick();
 	bool                   UpdateZombieSpawning();
 	void                    BeghouledClearCrater(int theCount);
 	void                    MouseDownWhackAZombie(int theX, int theY);

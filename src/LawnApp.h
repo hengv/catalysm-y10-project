@@ -163,6 +163,7 @@ public:
 	void							FinishUserDialog(bool isYes);
 	void							DoCreateUserDialog();
 	void							DoCheatDialog(bool theAdventureJump = false);
+	bool							ChooseAdventureWhackFunMode();
 	void							FinishCheatDialog(bool isYes);
 	void							FinishCreateUserDialog(bool isYes);
 	std::string						GetFormattedString(std::string_view theComponentId, std::string_view theDefault, ...);

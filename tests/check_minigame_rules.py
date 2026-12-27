@@ -119,7 +119,7 @@ harness += "\nvoid Board::ApplyStartingSun() {\n" + sun_floor + "\n}\n"
 sun_add = block(board, "void Board::AddSunMoney(")
 sun_add = sun_add[sun_add.index("\tmSunMoney += theAmount;"):sun_add.index("\tif (mSunMoney >= 8000)")]
 harness += "\nvoid Board::AddSunMoney(int theAmount) {\n" + sun_add + "\n}\n"
-whack = block(challenge, "void Challenge::WhackAZombieSpawning()")
+whack = block(challenge, "void Challenge::WhackAZombieSpawningTick()")
 start = whack.index("\t\tif (Cataclysm::HasZombieAbilities(mBoard))\n\t\t\taZombieCount *=")
 end = whack.index("\n\n\t\tfor (int i = 0;", start)
 harness += "\nint WhackGroupSize(Board* mBoard, int aZombieCount) {\n" + whack[start:end] + "\nreturn aZombieCount;\n}\n"

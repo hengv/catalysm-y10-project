@@ -428,11 +428,23 @@ bool LawnApp::TryLoadGame()
 	return false;
 }
 
+bool LawnApp::ChooseAdventureWhackFunMode()
+{
+	if (!IsAdventureMode() || !mPlayerInfo || mPlayerInfo->GetLevel() != 15)
+		return false;
+
+	return LawnMessageBox(Dialogs::DIALOG_MESSAGE, "Fun Mode?",
+		"Spawn zombies 5 times as often, with two zombies from each grave release?",
+		"[DIALOG_BUTTON_YES]", "[DIALOG_BUTTON_NO]", Dialog::BUTTONS_YES_NO) == Dialog::ID_YES;
+}
+
 void LawnApp::NewGame()
 {
 	mFirstTimeGameSelector = false;
 
+	const bool aWhackFunMode = ChooseAdventureWhackFunMode();
 	MakeNewBoard();
+	mBoard->mAdventureWhackFunMode = aWhackFunMode;
 	mBoard->InitLevel();
 	mBoardResult = BoardResult::BOARDRESULT_NONE;
 	mGameScene = GameScenes::SCENE_LEVEL_INTRO;

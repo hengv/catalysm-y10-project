@@ -2525,6 +2525,13 @@ void Challenge::WhackAZombiePlaceGraves(int theGraveCount)
 
 void Challenge::WhackAZombieSpawning()
 {
+	const int aSpawnTicks = mBoard->IsAdventureWhackFunMode() ? 5 : 1;
+	for (int aTick = 0; aTick < aSpawnTicks; ++aTick)
+		WhackAZombieSpawningTick();
+}
+
+void Challenge::WhackAZombieSpawningTick()
+{
 	if (mBoard->mCurrentWave == mBoard->mNumWaves && mBoard->mZombieCountDown == 0)
 		return;
 
@@ -2616,16 +2623,26 @@ void Challenge::WhackAZombieSpawning()
 			GridItem* aGraveStone = reinterpret_cast<GridItem*>(aGrid->mItem);
 			aGrid->mWeight = 0;
 
-			auto* aZombie = mBoard->SpawnZombieFromGrave(aGraveStone->mGridX, aGraveStone->mGridY, mBoard->mCurrentWave);
-			if (aZombie == nullptr)
-				break;
-
-			if (aZombie->mZombiePhase == PHASE_RISING_FROM_GRAVE)
+			const int aReleases = mBoard->IsAdventureWhackFunMode() ? 2 : 1;
+			bool aSpawnFailed = false;
+			for (int aRelease = 0; aRelease < aReleases; ++aRelease)
 			{
-				aZombie->mPhaseCounter = 50;
-				aZombie->mVelX = RandRangeFloat(0.5f, aMaxSpeed);
-				aZombie->UpdateAnimSpeed();
+				auto* aZombie = mBoard->SpawnZombieFromGrave(aGraveStone->mGridX, aGraveStone->mGridY, mBoard->mCurrentWave);
+				if (aZombie == nullptr)
+				{
+					aSpawnFailed = true;
+					break;
+				}
+
+				if (aZombie->mZombiePhase == PHASE_RISING_FROM_GRAVE)
+				{
+					aZombie->mPhaseCounter = 50;
+					aZombie->mVelX = RandRangeFloat(0.5f, aMaxSpeed);
+					aZombie->UpdateAnimSpeed();
+				}
 			}
+			if (aSpawnFailed)
+				break;
 		}
 
 		int aStateCounterMin = PvzpAnimateCurve(1, 12, mBoard->mCurrentWave, 100, 30, CURVE_LINEAR);
