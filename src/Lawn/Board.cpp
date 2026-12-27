@@ -681,7 +681,7 @@ void Board::PickZombieWaves()
 	{
 		if (mLevel == 7)
 		{
-			mNumWaves = 18;
+			mNumWaves = 16;
 		}
 		else if (mApp->IsWhackAZombieLevel())
 		{

@@ -227,7 +227,7 @@ int main() {
         app.first = first;
         Board board{&app};
         board.PickZombieWaves();
-        assert(board.mNumWaves == 18);
+        assert(board.mNumWaves == 16);
         int flags = 0;
         for (int wave = 0; wave < board.mNumWaves; ++wave) {
             flags += board.IsFlagWave(wave);
@@ -235,10 +235,10 @@ int main() {
         }
         assert(flags == 1 && board.GetNumWavesPerFlag() == 10);
         assert(board.TestProgressWidth() == 138);
-        for (int current=0;current<=18;++current) {
+        for (int current=0;current<=16;++current) {
             board.mCurrentWave=current;
-            assert(board.TestSpawningStopped() == (current==18));
-            assert(board.TestAwardBlocked(false) == (current<18));
+            assert(board.TestSpawningStopped() == (current==16));
+            assert(board.TestAwardBlocked(false) == (current<16));
             assert(board.TestAwardBlocked(true));
             board.TestNextCountdown();
             assert(board.mZombieCountDown ==
@@ -247,10 +247,19 @@ int main() {
         // Loading reconstructs the cadence from the saved level and wave count.
         Board resumed{&app, board.mLevel, board.mNumWaves, 0};
         resumed.mZombiesInWave[9][0] = ZOMBIE_FLAG;
-        // Fresh 18-wave saves must not be mistaken for old 9-wave cadences.
+        // Fresh saves reconstruct the ten-wave cadence without changing the plan.
         resumed.mSavedWavesPerFlag = GetSavedWavesPerFlag(resumed);
         assert(resumed.GetNumWavesPerFlag() == 10 && resumed.IsFlagWave(9));
-        assert(!resumed.IsFlagWave(17));
+        assert(!resumed.IsFlagWave(15));
+        Board oldEighteen{&app,7,18,0};
+        oldEighteen.mZombiesInWave[9][0] = ZOMBIE_FLAG;
+        oldEighteen.mSavedWavesPerFlag = GetSavedWavesPerFlag(oldEighteen);
+        assert(oldEighteen.mNumWaves==18 && oldEighteen.GetNumWavesPerFlag()==10);
+        assert(oldEighteen.IsFlagWave(9) && !oldEighteen.IsFlagWave(17));
+        oldEighteen.mCurrentWave=16;
+        assert(!oldEighteen.TestSpawningStopped() && oldEighteen.TestAwardBlocked(false));
+        oldEighteen.mCurrentWave=18;
+        assert(oldEighteen.TestSpawningStopped() && !oldEighteen.TestAwardBlocked(false));
         Board oldFour{&app,7,4,0};
         oldFour.mZombiesInWave[3][0] = ZOMBIE_FLAG;
         oldFour.mSavedWavesPerFlag = GetSavedWavesPerFlag(oldFour);
@@ -285,7 +294,7 @@ int main() {
     Board nonAdventure{&challenge, 7, 4};
     assert(nonAdventure.GetNumWavesPerFlag() == 10);
     for(bool adventure:{false,true}) for(bool first:{false,true})
-        for(int level:{7,8,17}) for(int count:{4,8,18,20})
+        for(int level:{7,8,17}) for(int count:{4,8,16,18,20})
             for(int timer:{1,50,200}) {
         LawnApp app; app.adventure=adventure; app.first=first;
         Board pending{&app,level,count};
@@ -315,7 +324,7 @@ int main() {
             app.world = world;
             app.adventure = world > 0;
             app.first = first;
-            Board waves{&app, world <= 1 ? 7 : world * 10 - 3, world == 1 ? 18 : 20};
+            Board waves{&app, world <= 1 ? 7 : world * 10 - 3, world == 1 ? 16 : 20};
             for (int wave = 0; wave < waves.mNumWaves; ++wave) {
                 const int before = waves.mZombies.size();
                 const bool flag = waves.IsFlagWave(wave);
@@ -347,8 +356,8 @@ int main() {
     std::cout << "Passed: at most three scheduled Bungees per Adventure/minigame wave, "
                  "including flag and fixed Bungee Blitz groups; prior intro spawns count, "
                  "caps reset per wave, other types fill remaining picks, and vanilla rules remain unchanged. "
-                 "Adventure 1-7 has eighteen waves with its sole flag on wave ten, "
-                 "eight regular waves afterward and a correctly sized progress meter on "
+                 "Adventure 1-7 has sixteen waves with its sole flag on wave ten, "
+                 "six regular waves afterward and a correctly sized progress meter on "
                  "first play, replay and resume; other level counts and legacy "
                  "saved cadences are unchanged. Scheduled wave spawning, breach "
                  "dispatch, flag and grave hooks remain intact; 1-7 final grave timers "
