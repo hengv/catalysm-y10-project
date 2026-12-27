@@ -69,4 +69,12 @@ for (let session = 0; session < 2; ++session) {
 }
 assert.equal(listeners.get('button:click').length, 1);
 assert.equal(listeners.get('canvas:touchend').length, 1);
+start(document, Module);
+input.value = '2-6';
+dispatch('button', 'click');
+assert.equal(focusedDuringGesture, true);
+dispatch('input', 'input');
+assert.equal(input.value, '2-6');
+assert.deepEqual(Module.wasmSoftKeyboardState.pendingChars, [50, 45, 54]);
+stop(document, Module);
 console.log('Passed: tap-triggered soft-keyboard focus preserves typed text and queued input, hides on close, ignores gameplay taps and installs listeners only once.');

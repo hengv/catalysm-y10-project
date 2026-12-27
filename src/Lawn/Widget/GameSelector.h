@@ -64,7 +64,8 @@ private:
 		GameSelector_ZenGarden,
 		GameSelector_Survival,
 		GameSelector_Zombatar,
-		GameSelector_Achievements
+		GameSelector_Achievements,
+		GameSelector_AdventureJump
 	};
 
 public:
@@ -83,6 +84,7 @@ public:
 	NewLawnButton*              mChangeUserButton;
 	NewLawnButton*              mZombatarButton;             //+0xC0
 	NewLawnButton*              mAchievementsButton;        //+0xC4
+	LawnStoneButton*            mAdventureJumpButton;
 	Widget*                     mOverlayWidget;
 	bool                        mStartingGame;
 	int                         mStartingGameCounter;
@@ -134,6 +136,9 @@ public:
 	void                        MouseDown(int x, int y, int theClickCount) override;
 	void                        TrackButton(DialogButton* theButton, const char* theTrackName, float theOffsetX, float theOffsetY);
 	void                        SyncButtons();
+	bool                        CanOpenAdventureJump() const;
+	void                        OpenAdventureJump();
+	void                        SyncAdventureJumpButton();
 	void                        AddTrophySparkle();
 	void                        ClickedAdventure();
 	void                        UpdateTooltip();

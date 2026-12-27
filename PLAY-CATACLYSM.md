@@ -62,6 +62,8 @@ Zombie variants are disabled in levels 1-1 and 1-2 and begin appearing in level 
 
 On the main menu, press **S** and enter an Adventure level such as **2-6** or **16**. Confirm to replace the current Adventure board and start the chosen level on that profile. Levels 1-1 through 5-10 are available.
 
+On the main menu, tap **Jump to Level** (or press **S**) to open the Adventure level picker. Enter a stage such as **2-6** or a level number such as **16**, then confirm. On phones/iPads, tap the text field or the browser player's **Keyboard** button to enter the level. The button is available only while the main menu is idle with an active profile and no other dialog; the picker retains its existing validation and Adventure save replacement behavior.
+
 In Adventure 1-5, select **Skip Level** next to **Menu** to continue to 1-6.
 
 In Adventure 2-5, press **P** during gameplay to skip to 2-6 on first play or replay. No developer tools or debug keys are required. The shortcut is inactive while paused, in menus, or after the level has already ended.

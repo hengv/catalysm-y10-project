@@ -281,6 +281,11 @@ GameSelector::GameSelector(LawnApp* theApp)
 	mAlmanacButton->mClip = false; // fixes drawing issues
 	mAlmanacButton->mMouseVisible = false;
 
+	mAdventureJumpButton = MakeButton(GameSelector_AdventureJump, this, "Jump to Level").release();
+	mAdventureJumpButton->Resize(30, 180, 220, 46);
+	mAdventureJumpButton->SetVisible(false);
+	mAdventureJumpButton->SetDisabled(true);
+
 	mApp->mMusic->MakeSureMusicIsPlaying(MusicTune::MUSIC_TUNE_TITLE_CRAZY_DAVE_MAIN_THEME);
 
 	mStartingGame = false;
@@ -363,6 +368,7 @@ GameSelector::GameSelector(LawnApp* theApp)
 	AddWidget(mHelpButton);
 	AddWidget(mStoreButton);
 	AddWidget(mAlmanacButton);
+	AddWidget(mAdventureJumpButton);
 	AddWidget(mOverlayWidget);
 }
 
@@ -737,6 +743,7 @@ void GameSelector::UpdateTooltip()
 void GameSelector::Update()
 {
 	Widget::Update();
+	SyncAdventureJumpButton();
 	MarkDirty();
 	UpdateTooltip();
 
@@ -1054,10 +1061,9 @@ void GameSelector::KeyChar(char theChar)
 	if (mStartingGame)
 		return;
 
-	if ((theChar == 's' || theChar == 'S') && mSelectorState == SELECTOR_IDLE &&
-		mSlideCounter == 0 && mX == 0 && mY == 0 && mApp->mPlayerInfo && mApp->GetDialogCount() == 0)
+	if (theChar == 's' || theChar == 'S')
 	{
-		mApp->DoCheatDialog(true);
+		OpenAdventureJump();
 		return;
 	}
 
@@ -1121,6 +1127,27 @@ void GameSelector::ButtonMouseEnter(int theId)
 	mApp->PlayFoley(FoleyType::FOLEY_BLEEP);
 }
 
+bool GameSelector::CanOpenAdventureJump() const
+{
+	return !mStartingGame && !mLoading && mSelectorState == SELECTOR_IDLE &&
+		mSlideCounter == 0 && mX == 0 && mY == 0 && mApp->mPlayerInfo && mApp->GetDialogCount() == 0;
+}
+
+void GameSelector::SyncAdventureJumpButton()
+{
+	const bool aAvailable = CanOpenAdventureJump();
+	mAdventureJumpButton->SetVisible(aAvailable);
+	mAdventureJumpButton->SetDisabled(!aAvailable);
+}
+
+void GameSelector::OpenAdventureJump()
+{
+	if (!CanOpenAdventureJump())
+		return;
+	mApp->DoCheatDialog(true);
+	SyncAdventureJumpButton();
+}
+
 void GameSelector::ButtonPress(int theId)
 {
 	if (theId == GameSelector::GameSelector_Adventure || theId == GameSelector::GameSelector_Minigame ||
@@ -1153,6 +1180,7 @@ void GameSelector::ClickedAdventure()
 	mApp->mMusic->StopAllMusic();
 	mApp->PlaySample(Sexy::SOUND_LOSEMUSIC);
 	mStartingGame = true;
+	SyncAdventureJumpButton();
 	mAdventureButton->SetDisabled(true);
 	mMinigameButton->SetDisabled(true);
 	mPuzzleButton->SetDisabled(true);
@@ -1183,6 +1211,12 @@ bool GameSelector::ShouldDoZenTuturialBeforeAdventure()
 
 void GameSelector::ButtonDepress(int theId)
 {
+	if (theId == GameSelector_AdventureJump)
+	{
+		OpenAdventureJump();
+		return;
+	}
+
 	if (mSlideCounter > 0)
 		return;
 
@@ -1373,6 +1407,7 @@ void GameSelector::SlideTo(int theX, int theY)
 		return;
 
 	mSlideCounter = 75;
+	SyncAdventureJumpButton();
 	mDestX = theX;
 	mDestY = theY;
 	mStartX = mX;
