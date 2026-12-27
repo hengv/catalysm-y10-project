@@ -156,6 +156,8 @@ Download the unsigned IPA from [Releases](https://github.com/wszqkzqk/PvZ-Portab
 
 To self-host the WebAssembly build, download the WASM archive from [Releases](https://github.com/wszqkzqk/PvZ-Portable/releases) and serve it over HTTP (for example, `python3 -m http.server`). Opening the `.html` file directly via `file://` will not work due to browser security restrictions.
 
+If startup stalls, the player identifies whether engine JavaScript is still downloading or WebAssembly is loading/compiling. After 90 seconds it restores Start Game so you can retry; initialization continues in the background and selected resources and browser saves are unchanged. Download failures and runtime errors are reported separately. Check that your connection or VPN route can reach the player and its engine files, then retry; if necessary reload and reselect resources, or use an up-to-date browser. Do not clear browser saves to troubleshoot startup.
+
 ---
 
 ## Save Data & Conversion Tools

@@ -216,10 +216,83 @@ canvas#canvas {
 
 <!-- Module must be defined BEFORE the Emscripten glue script -->
 <script>
+window.runtimeStartup = { status: 'pending', phase: 'Downloading engine JavaScript' };
 window.moduleReadyPromise = new Promise(function(resolve, reject) {
-    window._resolveModuleReady = resolve;
-    window._rejectModuleReady = reject;
+    function cleanup() {
+        window.removeEventListener('error', onEngineError, true);
+        window.removeEventListener('load', onEngineLoad, true);
+        window.removeEventListener('unhandledrejection', onEngineRejection);
+    }
+    window._resolveModuleReady = function() {
+        if (window.runtimeStartup.status !== 'pending') return;
+        window.runtimeStartup.status = 'ready';
+        cleanup();
+        resolve();
+    };
+    window._rejectModuleReady = function(error) {
+        if (window.runtimeStartup.status !== 'pending') return;
+        window.runtimeStartup.status = 'failed';
+        cleanup();
+        reject(error);
+    };
+    function isEngineScript(url) {
+        return /(?:^|\/)pvz-portable(?:\.[a-f0-9]+)?\.js(?:[?#:]|$)/i.test(url || '');
+    }
+    function onEngineError(event) {
+        const script = event.target;
+        if (script && script.tagName === 'SCRIPT' && isEngineScript(script.src)) {
+            window._rejectModuleReady(new Error('Engine JavaScript download failed: ' + script.src
+                + '. Check the connection or VPN route, then reload this page. Browser saves are not cleared.'));
+        } else if (isEngineScript(event.filename)) {
+            window._rejectModuleReady(new Error('Engine JavaScript could not initialize: '
+                + event.message + '. Try an up-to-date browser and reload. Browser saves are not cleared.'));
+        }
+    }
+    function onEngineLoad(event) {
+        if (event.target && event.target.tagName === 'SCRIPT' && isEngineScript(event.target.src))
+            window.runtimeStartup.phase = 'Loading and compiling WebAssembly';
+    }
+    function onEngineRejection(event) {
+        const error = event.reason;
+        const wasm = window.WebAssembly;
+        if ((wasm && (error instanceof wasm.CompileError || error instanceof wasm.LinkError ||
+                     error instanceof wasm.RuntimeError)) ||
+            (error && isEngineScript(error.stack))) {
+            window._rejectModuleReady(new Error('WebAssembly initialization failed: '
+                + (error.message || error) + '. Try an up-to-date browser and reload. Browser saves are not cleared.'));
+        }
+    }
+    window.addEventListener('error', onEngineError, true);
+    window.addEventListener('load', onEngineLoad, true);
+    window.addEventListener('unhandledrejection', onEngineRejection);
+    if (!window.WebAssembly)
+        window._rejectModuleReady(new Error('This browser does not support WebAssembly. Use an up-to-date browser.'));
 });
+// Startup can fail before the user has selected resources.
+window.moduleReadyPromise.catch(function(error) { console.error('Engine startup failed:', error); });
+
+window.waitForModuleReady = function(onProgress) {
+    const timeoutMs = 90000;
+    let timeout;
+    let progress;
+    const stalled = new Promise(function(resolve, reject) {
+        timeout = window.setTimeout(function() {
+            reject(new Error(window.runtimeStartup.phase + ' is still pending after 90 seconds. '
+                + 'Check the connection or VPN route, then tap Start Game again. '
+                + 'Initialization continues in the background; selected resources and browser saves are unchanged. '
+                + 'If it keeps waiting, reload this page and reselect resources.'));
+        }, timeoutMs);
+        if (onProgress) {
+            const update = function() { onProgress(window.runtimeStartup.phase + '...'); };
+            update();
+            progress = window.setInterval(update, 1000);
+        }
+    });
+    return Promise.race([window.moduleReadyPromise, stalled]).finally(function() {
+        window.clearTimeout(timeout);
+        window.clearInterval(progress);
+    });
+};
 
 var Module = {
     canvas: document.getElementById('canvas'),
@@ -228,7 +301,8 @@ var Module = {
         window._resolveModuleReady();
     },
     onAbort: function(what) {
-        window._rejectModuleReady(new Error(what));
+        window._rejectModuleReady(new Error('WebAssembly startup aborted: ' + what
+            + '. Check the connection or VPN route and browser compatibility, then reload. Browser saves are not cleared.'));
     },
     print: function(text) { console.log(text); },
     printErr: function(text) { console.warn(text); }
@@ -452,9 +526,10 @@ function reportSaveSyncError(err) {
 
 async function ensureSaveFsReady() {
     if (saveFsReadyPromise) return saveFsReadyPromise;
+    await window.waitForModuleReady();
+    if (saveFsReadyPromise) return saveFsReadyPromise;
 
     saveFsReadyPromise = (async () => {
-        await window.moduleReadyPromise;
         try { Module.FS.mkdir('/saves'); } catch (e) {}
         Module.FS.mount(Module.IDBFS, {}, '/saves');
         savesMounted = true;
@@ -515,8 +590,7 @@ async function startGame() {
     loadStatus.style.display = 'block';
     loadStatus.classList.remove('has-error');
     try {
-        loadStatus.textContent = 'Preparing WebAssembly runtime…';
-        await window.moduleReadyPromise;
+        await window.waitForModuleReady(function(status) { loadStatus.textContent = status; });
 
         const files = Array.from(collectedFiles.entries());
         let processedBytes = 0;
