@@ -5395,7 +5395,7 @@ void Board::SpawnZombieWave()
 
 	if (mCurrentWave == mNumWaves - 1 && !mApp->IsContinuousChallenge())
 	{
-		mRiseFromGraveCounter = 200;
+		mRiseFromGraveCounter = mApp->IsAdventureMode() && mLevel == 7 ? 0 : 200;
 	}
 	if (IsFlagWave(mCurrentWave))
 	{
@@ -5735,6 +5735,8 @@ void Board::UpdateZombieSpawning()
 		return;
 
 	UpdateRoofAmbush();
+	if (mApp->IsAdventureMode() && mLevel == 7 && mCurrentWave >= mNumWaves)
+		mRiseFromGraveCounter = 0;
 	if (mRiseFromGraveCounter > 0)
 	{
 		mRiseFromGraveCounter--;

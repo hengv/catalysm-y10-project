@@ -99,6 +99,7 @@ struct Board {
     int mZombieHealthToNextWave=0,mZombieHealthWaveStart=100;
     int mZombieCountDown=0,mZombieCountDownStart=0;
     int waveGraveCalls = 0, breachCalls = 0;
+    int graveAmbushes = 0;
     Challenge challenge;
     Challenge* mChallenge = &challenge;
     std::vector<ZombieType> planned{ZOMBIE_NORMAL, ZOMBIE_TRAFFIC_CONE, ZOMBIE_PAIL};
@@ -119,6 +120,8 @@ struct Board {
     int TestProgressWidth();
     bool TestSpawningStopped();
     void TestNextCountdown();
+    void TestGraveTimer();
+    void SpawnZombiesFromGraves() { ++graveAmbushes; }
     bool TestAwardBlocked(bool);
     bool IsFinalSurvivalStage() { return false; }
     void SpawnAdventureWaveGrave() { ++waveGraveCalls; }
@@ -160,6 +163,9 @@ harness += "\nint Board::TestProgressWidth() { bool aHasFlags = true;\n"
 harness += progress.replace("bool aHasFlags = ProgressMeterHasFlags();",
                            "aHasFlags = true;") + "\nreturn aTotalWidth;\n}\n"
 spawning = block(source, "void Board::UpdateZombieSpawning()")
+grave_timer = spawning[spawning.index("\n\tif (mApp->IsAdventureMode() && mLevel == 7"):
+                       spawning.index("\n\tif (mHugeWaveCountDown > 0)")]
+harness += "\nvoid Board::TestGraveTimer() {\n" + grave_timer + "\n}\n"
 stop = block(spawning, "if (mCurrentWave == mNumWaves)")
 harness += "\nbool Board::TestSpawningStopped() {\n"
 harness += stop.replace("return;", "return true;") + "\nreturn false;\n}\n"
@@ -278,6 +284,30 @@ int main() {
     challenge.adventure = false;
     Board nonAdventure{&challenge, 7, 4};
     assert(nonAdventure.GetNumWavesPerFlag() == 10);
+    for(bool adventure:{false,true}) for(bool first:{false,true})
+        for(int level:{7,8,17}) for(int count:{4,8,18,20})
+            for(int timer:{1,50,200}) {
+        LawnApp app; app.adventure=adventure; app.first=first;
+        Board pending{&app,level,count};
+        pending.mCurrentWave=count;
+        pending.mRiseFromGraveCounter=timer;
+        const bool suppressed=adventure && level==7;
+        for(int tick=0;tick<timer;++tick) pending.TestGraveTimer();
+        assert(pending.graveAmbushes==(suppressed?0:1));
+        assert(pending.mRiseFromGraveCounter==0);
+        // Non-final timers and existing scheduled zombies/grave sources are untouched.
+        pending.mCurrentWave=count-1;
+        pending.mRiseFromGraveCounter=1;
+        pending.TestGraveTimer();
+        assert(pending.graveAmbushes==(suppressed?1:2));
+        pending.mCurrentWave=count-1;
+        pending.mRiseFromGraveCounter=50;
+        pending.SpawnZombieWave();
+        assert(pending.mRiseFromGraveCounter==(suppressed?0:
+               (pending.IsFlagWave(count-1) && app.world>=2?240:200)));
+        assert(pending.mZombies.size()==pending.planned.size());
+        assert(pending.breachCalls==1 && pending.waveGraveCalls==1);
+    }
 
     for (int world = 0; world <= 5; ++world) {
         for (bool first : {false, true}) {
@@ -305,6 +335,8 @@ int main() {
                 if (flag) assert(waves.mFlagRaiseCounter == FLAG_RAISE_TIME);
                 else assert(waves.mFlagRaiseCounter == beforeFlag);
                 if (flag && world >= 2) assert(waves.mRiseFromGraveCounter == 240);
+                if (world==1 && wave==waves.mNumWaves-1)
+                    assert(waves.mRiseFromGraveCounter==0);
                 for (int i=0;i<static_cast<int>(waves.mZombies.size());++i)
                     assert(waves.mZombies[i]->animUpdates ==
                            (world > 0 && wave >= waves.GetNumWavesPerFlag()-1 &&
@@ -319,7 +351,9 @@ int main() {
                  "eight regular waves afterward and a correctly sized progress meter on "
                  "first play, replay and resume; other level counts and legacy "
                  "saved cadences are unchanged. Scheduled wave spawning, breach "
-                 "dispatch, flag and grave hooks remain intact.\n";
+                 "dispatch, flag and grave hooks remain intact; 1-7 final grave timers "
+                 "are neither scheduled nor dispatched from saved pending timers, "
+                 "without changing non-final timers or other levels/modes.\n";
 }
 """
 
