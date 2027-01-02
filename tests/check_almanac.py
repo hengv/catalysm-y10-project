@@ -270,7 +270,8 @@ int main() {
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "1800 per zombie in a 1x3 blast");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "Health: 5000 HP");
     Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "Tall-nut cannot absorb this hit");
-    Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "only the shell dies");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "exactly 5,000 damage directly to Pumpkin");
+    Has(Cataclysm::PlantAlmanacDescription(SEED_PUMPKINSHELL), "full shell breaks on the first instant kill");
     auto jack = Cataclysm::ZombieAlmanacDescription(ZOMBIE_JACK_IN_THE_BOX);
     Has(jack, "one life"); Has(jack, "permanent death"); Has(jack, "90-pixel plant blast");
     Has(jack, "no orbiting life boxes"); Has(jack, "entire ordinary collapsing death animation");

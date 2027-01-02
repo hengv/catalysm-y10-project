@@ -288,15 +288,11 @@ int main() {
                 if(path==7) attacker.TestGargSmash(&inside);
             };
             attack();
-            assert(shell.mPlantHealth==std::max(0,health-2500));
-            assert(shell.mDead==(health<=2500) && !shell.mSquished);
+            assert(shell.mPlantHealth==0);
+            assert(shell.mDead && !shell.mSquished);
             assert(!inside.mDead && !inside.mSquished && inside.mPlantHealth==300);
             assert(!support.mDead && !support.mSquished && support.mPlantHealth==300);
             assert(guard.mPlantHealth==guardHealth && !lawn.hasGrave);
-            if(health>2500) {
-                attack();
-                assert(shell.mDead && !inside.mDead && !inside.mSquished && !lawn.hasGrave);
-            }
             attack(); // A subsequent independent hazard is not blocked by a dead shell.
             if(path==1 || path==3) assert(inside.mDead);
             else if(path==6) assert(inside.mPlantHealth==0);
@@ -315,11 +311,10 @@ int main() {
             lawn.mPlants={&resumed}; assert(PlantHazard(&lawn).Protect(4,2));
             assert(resumed.mDead && resumed.mPlantHealth==0);
             shell.mPlantHealth=5000; shell.mPlantMaxHealth=5000;
-            lawn.mPlants={&shell}; assert(PlantHazard(&lawn).Protect(4,2));
             HealthContext current; SyncHealth(current,shell);
             resumed.mDead=false; current.reading=true; SyncHealth(current,resumed);
             resumed.ApplyNutHealthBalance(); lawn.mPlants={&resumed};
-            assert(resumed.mPlantHealth==2500 && resumed.mPlantMaxHealth==5000);
+            assert(resumed.mPlantHealth==5000 && resumed.mPlantMaxHealth==5000);
             assert(PlantHazard(&lawn).Protect(4,2) && resumed.mDead);
         }
         for(int state=0;state<6;++state) {
@@ -367,7 +362,7 @@ int main() {
         assert(Plant::draws.size() == (active ? 3 : 0));
         Plant shell{&lawn}; shell.mSeedType=SEED_PUMPKINSHELL; shell.mPlantHealth=5000;
         lawn.mPlants={&shell}; assert(PlantHazard(&lawn).Protect(4,2)==active);
-        assert(shell.mPlantHealth==(active?2500:5000));
+        assert(shell.mPlantHealth==(active?0:5000));
     }
     Plant::draws.clear();
     for (int dr = -2; dr <= 2; ++dr) for (int dc = -2; dc <= 2; ++dc) {
@@ -468,7 +463,7 @@ int main() {
     }
     Plant::draws.clear(); saved.mDead = true; saved.DrawTallnutOrbit(&graphics,7);
     assert(Plant::draws.empty());
-    std::cout << "Passed: normal/Imitater Pumpkin 5000-HP proportional migration and saved health; exactly one direct 2500 hit per crush, Garg smash, explosion, Snorkel bite or grave event; all tile layers survive even on shell death, no Tall-nut redirection/overflow/grave, later independent hazards work, ordinary numeric hits and supported-mode gates preserved. Same-lane Tall-nuts block Ender teleport paths, contact and stacked shells without interrupting eating or particles; other lanes, plants and inactive barriers do not block; teleport eligibility preserved. Real Adventure/minigame activation and unsupported-mode exclusions; centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; 1.5x vanilla Peashooter DPS throughout the 3x3 including own tile, 2x only directly ahead, amplification, saved cooldown and unchanged 144-tick Wall-nut orbits.\n";
+    std::cout << "Passed: normal/Imitater Pumpkin 5000-HP proportional migration and saved health; full shells break on the first direct 5000 hit per crush, Garg smash, explosion, Snorkel bite or grave event; all tile layers survive shell death, no Tall-nut redirection/overflow/grave, later independent hazards work, ordinary numeric hits and supported-mode gates preserved. Same-lane Tall-nuts block Ender teleport paths, contact and stacked shells without interrupting eating or particles; other lanes, plants and inactive barriers do not block; teleport eligibility preserved. Real Adventure/minigame activation and unsupported-mode exclusions; centered 3x3 Tall-nut protection, nearest-guard selection, no recursive sharing, excess damage, disabled guards; 1.5x vanilla Peashooter DPS throughout the 3x3 including own tile, 2x only directly ahead, amplification, saved cooldown and unchanged 144-tick Wall-nut orbits.\n";
 }
 """
 

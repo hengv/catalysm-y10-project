@@ -419,8 +419,8 @@ int main() {
             balloon.mVariant = variant; balloon.mZombiePhase = PHASE_BALLOON_FLYING;
             balloon.mPosX = col * 80 + 40 - 60;
             balloon.LandFlyer(0U);
-            assert(lower.mDead==!shield && upper.mDead==!shield && pumpkin.mDead==!shield && spikes.mDead==!shield && !neighbor.mDead);
-            assert(pumpkin.mPlantHealth==(shield?2500:5000) && lawn.mPlantsEaten == (shield?0:4));
+            assert(lower.mDead==!shield && upper.mDead==!shield && pumpkin.mDead && spikes.mDead==!shield && !neighbor.mDead);
+            assert(pumpkin.mPlantHealth==(shield?0:5000) && lawn.mPlantsEaten == (shield?0:4));
             auto* grave = lawn.GetGraveStoneAt(col,2);
             assert((grave!=nullptr)==(!shield||obstacle==GRIDITEM_GRAVESTONE));
             if(grave) assert(grave->mBungeeGraveSpawnCooldown==(obstacle==GRIDITEM_GRAVESTONE?723:0));

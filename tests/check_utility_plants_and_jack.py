@@ -367,8 +367,7 @@ int main() {
         b.mPlants={&pumpkin}; pumpkin.mPlantHealth=5000;
         if(crushed) {
             pumpkin.Crush();
-            assert(!pumpkin.mDead && pumpkin.mPlantHealth==2500 && left.damage==0);
-            pumpkin.Crush();
+            assert(pumpkin.mDead && pumpkin.mPlantHealth==0 && left.damage==1800);
         } else { pumpkin.mPlantHealth=0; pumpkin.Die(); }
         assert(pumpkin.mDead && left.damage==1800 && right.damage==1800);
         assert(outside.damage==0 && otherLane.damage==0 && immune.damage==0);
